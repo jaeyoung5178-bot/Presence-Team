@@ -314,10 +314,10 @@ async function behavior(browser,engine) {
   });
 }
 
-async function fullAppSetup(page,role) {
+async function fullAppSetup(page,role,{records={}}={}) {
   await page.goto(asset('/'),{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.PresenceWorkspace);
-  const ready=await page.evaluate(({role,fx,actors,configs})=>{
+  const ready=await page.evaluate(({role,fx,actors,configs,records})=>{
     PresenceWorkspace.dispose();
     window.__presenceWorkspaceBaseReady={sales:true,users:true,dossier:true};
     __firebaseReady=true;__booting=false;__previewRole=null;__adminOff=role!=='admin';
@@ -339,8 +339,10 @@ async function fullAppSetup(page,role) {
     state.recapStudioCanonicalReady=true;state.recapStudioError='';
     state.recapStudioAccess={uid:me.uid,active:true,scope:role==='admin'?'all':'team',teamKey:key};
     state.teamWeeklyOps={};state.teamCalendarEvents={};state.teamLeaderAccess={};
-    window.__qaSDKReads=[];window.__qaSDKWrites=[];window.__qaSDKDocs={};window.__qaSDKSubscribers=new Map();
+    window.__qaSDKReads=[];window.__qaSDKWrites=[];window.__qaSDKDocs=structuredClone(records);window.__qaSDKSubscribers=new Map();window.__qaSDKCallbacks=new Map();window.__qaSDKFailReads=new Set();
     const read=path=>{
+      if(__qaSDKFailReads.has(path)){const error=Error('Permission denied');error.code='PERMISSION_DENIED';throw error;}
+      if(path.startsWith('userPreferences/')&&path.includes('/weeklyCatchups/')&&me.uid!=='admin'&&path.split('/')[1]!==me.uid){const error=Error('Permission denied');error.code='PERMISSION_DENIED';throw error;}
       if(path==='recapStudioTeams')return fx.teams;
       if(path.startsWith('recapStudioTeams/'))return path.split('/').slice(1).reduce((value,key)=>value?.[key],fx.teams)||null;
       if(path.startsWith('recapStudioAccess/viewers/'))return state.recapStudioAccess;
@@ -351,7 +353,8 @@ async function fullAppSetup(page,role) {
     DB.get=async path=>{__qaSDKReads.push(path);return structuredClone(read(path));};
     DB.on=(path,callback,onError)=>{
       __qaSDKReads.push(path);const item={callback,onError},set=__qaSDKSubscribers.get(path)||new Set();set.add(item);__qaSDKSubscribers.set(path,set);
-      queueMicrotask(()=>{if(set.has(item))callback(structuredClone(read(path)));});return ()=>set.delete(item);
+      const all=__qaSDKCallbacks.get(path)||[];all.push(item);__qaSDKCallbacks.set(path,all);
+      queueMicrotask(()=>{if(set.has(item))try{callback(structuredClone(read(path)));}catch(error){onError?.(error);}});return ()=>set.delete(item);
     };
     DB.set=DB.update=async path=>{throw Error('Synthetic fixture blocks non-CAS write: '+path);};
     DB.tx=async(path,updater,options)=>{
@@ -369,7 +372,7 @@ async function fullAppSetup(page,role) {
     for(const id of ['authGate','presenceGameLoader','presenceEntryLobby','ffAskModal'])document.getElementById(id)?.style.setProperty('display','none','important');
     goTab(role==='member'?'home':'tlhome');
     return {live:typeof LIVE==='undefined'?null:LIVE};
-  },{role,fx:fixture(),actors:ACTORS,configs:CONFIGS});
+  },{role,fx:fixture(),actors:ACTORS,configs:CONFIGS,records});
   assert.equal(ready.live,true,'local mock backend readiness switch');
   await page.waitForTimeout(200);
   // Existing lazy assignment adapters can initialize/reset their caches while
@@ -463,7 +466,9 @@ async function fullAppMatrix(browser,engine) {
   });
 }
 
-try {
+export {newPage,fullAppSetup,geometry,assertStats,asset,base,output};
+export async function closeFixtureServer(){await new Promise(resolve=>server.close(resolve));}
+if(process.env.QA_LIBRARY_ONLY!=='1')try {
   for(const engine of engines){
     const browser=await(engine==='webkit'?webkit.launch({headless:true}):chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'}));
     try {

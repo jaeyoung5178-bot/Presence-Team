@@ -14,6 +14,26 @@ export const CONFIGS = {
   leader: {uid:'umqn54ujf',teamKey:'fuse',teamName:'퓨즈',leaderName:'고윤경',kind:'team'},
   youngwave: {uid:'umqna7jpj',teamKey:'youngwave',teamName:'YoungWave',leaderName:'윤채영',kind:'team'},
 };
+export const ACCESS_SCOPES = [
+  {teamKey:'presence',teamName:'Presence',ownerUid:'admin'},
+  {teamKey:'fuse',teamName:'FUSE',ownerUid:'umqn54ujf'},
+  {teamKey:'youngwave',teamName:'YOUNG WAVE',ownerUid:'umqna7jpj'},
+];
+
+export function catchupRecord(teamKey,weekStart=WEEK_START,patch={}) {
+  const scope=ACCESS_SCOPES.find(item=>item.teamKey===teamKey);
+  const weekEnd=new Date(Date.parse(weekStart+'T00:00:00Z')+6*86400000).toISOString().slice(0,10);
+  return {
+    version:1,ownerUid:scope.ownerUid,teamKey,weekStart,weekEnd,
+    notes:{good:'합성 '+teamKey+' 좋은 점',regret:'합성 '+teamKey+' 보완점',people:'합성 '+teamKey+' 인원 케어',request:'',action:'합성 '+teamKey+' 다음 액션'},
+    manualOverride:{sales:null,fieldDays:null,avg:null},revision:2,
+    ...patch,
+  };
+}
+
+export function catchupStore() {
+  return Object.fromEntries(ACCESS_SCOPES.map(scope=>['userPreferences/'+scope.ownerUid+'/weeklyCatchups/'+WEEK_START,catchupRecord(scope.teamKey)]));
+}
 
 export function fixture() {
   const people = [

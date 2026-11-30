@@ -1,0 +1,16 @@
+{
+  "name": "pptxgenjs",
+  "version": "3.12.0",
+  "license": "MIT",
+  "registry": "https://registry.npmjs.org/pptxgenjs/3.12.0",
+  "tarball": "https://registry.npmjs.org/pptxgenjs/-/pptxgenjs-3.12.0.tgz",
+  "tarballIntegrity": "sha512-ZozkYKWb1MoPR4ucw3/aFYlHkVIJxo9czikEclcUVnS4Iw/M+r+TEwdlB3fyAWO9JY1USxJDt0Y0/r15IR/RUA==",
+  "tarballSha1": "dc31baa53bb97aa69bc8ef8a906220fedc31489a",
+  "gitHead": "5a30b0f5c75a1b7495202155064e5b8595ecf8f8",
+  "bundleFile": "package/dist/pptxgen.bundle.js",
+  "bundleBytes": 477529,
+  "bundleSha256": "cd078ca9e91c6f9e061ee0a3c310d6ff157c3a71b1dea7f40fd53818017266ff",
+  "bundleSha512": "f0d70540c5aef5b1a5726af6490b51ccab75d5f13d45dd0d6ab7b7e86714f41e1ae511e76afdd51f707eb0b48149f2deae4198368f889f4ecc26e6819c26ba18",
+  "retrievedOn": "2026-11-30",
+  "modified": false
+}

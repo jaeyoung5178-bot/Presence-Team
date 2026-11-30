@@ -58,10 +58,13 @@
     });
     return notes;
   }
-  function normalizeRecord(raw, teamKey, weekStart, core) {
+  function normalizeRecord(raw, teamKey, weekStart, core, expectedOwnerUid) {
     var record = blankRecord(teamKey, weekStart, core);
+    if (expectedOwnerUid !== undefined && (typeof expectedOwnerUid !== 'string' || !expectedOwnerUid || /[.#$\[\]\/\u0000-\u001f]/.test(expectedOwnerUid))) throw new Error('기록 작성자 정보를 확인해 주세요.');
+    if (expectedOwnerUid) record.ownerUid = expectedOwnerUid;
     if (raw === null || raw === undefined) return record;
     if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('저장된 주간 기록의 형식을 확인해 주세요.');
+    if (expectedOwnerUid && (raw.teamKey !== teamKey || raw.weekStart !== weekStart || raw.weekEnd !== record.weekEnd || raw.ownerUid !== undefined && raw.ownerUid !== expectedOwnerUid)) throw new Error('선택한 팀·작성자·주간과 저장 기록이 일치하지 않아요.');
     if (raw.teamKey !== undefined && raw.teamKey !== teamKey || raw.weekStart !== undefined && raw.weekStart !== weekStart || raw.weekEnd !== undefined && raw.weekEnd !== record.weekEnd) throw new Error('다른 팀이나 주간의 기록은 덮어쓸 수 없어요.');
     if (raw.version !== undefined && raw.version !== 1) throw new Error('새 버전의 기록이에요. 페이지를 새로고침해 주세요.');
     record.notes = normalizeNotes(raw.notes);
