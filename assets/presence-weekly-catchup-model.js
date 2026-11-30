@@ -97,6 +97,10 @@
     if (!parsed.valid) throw new Error(parsed.error);
     return parsed.value === null ? '—' : parsed.value.toLocaleString('ko-KR', {maximumFractionDigits: field === 'avg' ? 2 : 0});
   }
+  function displayMemberAvg(row) {
+    var avg=row.sales!==null&&row.fieldDays!==null&&row.fieldDays>0?row.sales/row.fieldDays:row.avg;if(avg===null)return '—';
+    return (avg<=Number.MAX_SAFE_INTEGER/10?Math.round((avg+Number.EPSILON)*10)/10:avg).toFixed(1);
+  }
   function normalizePeriod(period) {
     var dates=workspace();period=period||{};
     if(![period.start,period.end].every(function(day){return dates.validDate(day);})||dates.monday(period.start)!==period.start||dates.add(period.start,6)!==period.end)throw new Error('복사할 주간을 확인해 주세요.');
@@ -142,7 +146,7 @@
     var start = period.start.slice(2).replace(/-/g, '.'), end = period.end.slice(2).replace(/-/g, '.');
     if (typeof value.teamName !== 'string' || !value.teamName.trim()) throw new Error('팀 이름을 확인해 주세요.');
     var detail='';
-    if(value.rows!==undefined){var rows=normalizeRows(value.rows);detail+='\n\n[팀원별 실적 · 원본 기록]\n'+(rows.length?rows.map(function(row){return row.name+' · 필드 '+displayMetric('fieldDays',row.fieldDays)+'일 · 세일즈 '+displayMetric('sales',row.sales)+'건 · AVG '+displayMetric('avg',row.avg);}).join('\n'):'확인된 필드 기록 없음');if(metrics.salesManual||metrics.fieldDaysManual||metrics.avgManual)detail+='\n※ 전체 수치는 직접 입력 반영 · 팀원별 실적은 원본 기록 기준';}
+    if(value.rows!==undefined){var rows=normalizeRows(value.rows);detail+='\n'+(rows.length?rows.map(function(row){return row.name+' : '+displayMetric('sales',row.sales)+(row.sales===null?'':'개')+' / '+displayMetric('fieldDays',row.fieldDays)+(row.fieldDays===null?'':'일')+' / Avg '+displayMemberAvg(row);}).join('\n'):'확인된 필드 기록 없음');if(metrics.salesManual||metrics.fieldDaysManual||metrics.avgManual)detail+='\n※ 전체 수치는 직접 입력 반영 · 팀원별 실적은 원본 기록 기준';}
     var recruiting=normalizeRecruiting(value.recruiting);
     if(recruiting.enabled&&recruiting.mode==='camp'){
       detail+='\n\n📨 임재영 개인 리쿠르팅 · Crew Camp\n'+recruitingRows(recruiting).map(function(row){return row.label+': '+row.display;}).join('\n')+'\n'+recruitingCaption(recruiting);
