@@ -17,6 +17,7 @@
     const M=root.PresenceWeeklyCatchupModel,C=root.PresenceWorkspaceCore;
     if(!M||!C)throw Error('캐치업 화면을 준비하지 못했어요. 다시 열어 주세요.');
     let currentEnv=env,period=M.weekForDate(env.weekStart||M.defaultWeek(env.now?.()??Date.now(),C).start,C),off=null,epoch=0,copyEpoch=0,stopped=false,sourceError='',copied=false;
+    let shareGeneration=0,shareKey='',imageArtifact=null,imageBusy=false,imageMessage='';
     const owner=env.actor.uid;let teamKey=env.config.teamKey,recordOwner=env.recordOwnerUid||owner;
     const cacheKey=start=>owner+'|'+recordOwner+'|'+teamKey+'|'+start,readOnly=()=>currentEnv.readOnly===true||recordOwner!==owner;
     let state;
@@ -26,15 +27,30 @@
       try{sourceError='';return currentEnv.metrics(period)||{sales:null,fieldDays:null,avg:null,participants:null,days:[]};}catch(error){sourceError=safeError(error);return {sales:null,fieldDays:null,avg:null,participants:null,days:[]};}
     }
     function metrics(){return M.effectiveMetrics(source(),state.record.manualOverride);}
-    function isCurrent(){return !stopped&&host.isConnected&&authorized(currentEnv)&&currentEnv.actor.uid===owner&&currentEnv.config.teamKey===teamKey&&(currentEnv.recordOwnerUid||owner)===recordOwner;}
+    function isCurrent(){if(stopped||!host.isConnected||!authorized(currentEnv)||currentEnv.actor.uid!==owner||currentEnv.config.teamKey!==teamKey||(currentEnv.recordOwnerUid||owner)!==recordOwner)return false;try{return typeof currentEnv.assertCurrent!=='function'||currentEnv.assertCurrent()!==false;}catch(error){return false;}}
     function clearCopyPreview(){copyEpoch++;host.querySelector('[data-catchup-copy-preview]')?.remove();}
+    function recruiting(){try{return typeof currentEnv.recruiting==='function'?currentEnv.recruiting(period):{enabled:false};}catch(error){return {enabled:teamKey==='presence'&&recordOwner===owner,status:'error',total:null};}}
+    function memberRows(auto){return Array.isArray(auto.rows)?auto.rows.map(row=>({uid:String(row.uid||''),name:String(row.name||''),sales:row.sales,fieldDays:row.fieldDays??row.days,avg:row.avg})):[];}
+    function waitingForOwnRecord(){return !readOnly()&&!state.loaded&&!state.dirty;}
+    function shareAllowed(){return isCurrent()&&!Object.values(state.invalid).some(Boolean)&&!waitingForOwnRecord()&&!(readOnly()&&(!state.loaded||state.error||!state.exists));}
+    function snapshot(){const auto=source(),warnings=[host.querySelector('[data-catchup-source-warning]')?.textContent||''];if(!readOnly()&&!state.loaded&&state.dirty)warnings.push('저장본 미확인 · 아래 메모는 이 화면에서 작성한 미저장 초안입니다.');const value={teamName:currentEnv.config.teamName||currentEnv.teamName,period:{...period},metrics:M.effectiveMetrics(auto,state.record.manualOverride),auto:{sales:auto.sales,fieldDays:auto.fieldDays,avg:auto.avg},rows:memberRows(auto),recruiting:recruiting(),notes:{...state.record.notes},sourceStatus:sourceError?'error':currentEnv.sourceStatus,sourceWarning:warnings.filter(Boolean).join('\n'),unsaved:state.dirty,readOnly:readOnly()};return M.createShareSnapshot?M.createShareSnapshot(value):value;}
+    function invalidateImages(message){shareGeneration++;imageBusy=false;if(imageArtifact){for(const page of imageArtifact.pages||[])if(page.url)URL.revokeObjectURL(page.url);imageArtifact=null;}imageMessage=message||'';const panel=host.querySelector('[data-catchup-image-results]');if(panel)panel.replaceChildren();paintShareState();}
+    function snapshotKey(value){return owner+'|'+recordOwner+'|'+teamKey+'|'+[readOnly(),state.loaded,state.exists,state.error].join('|')+'|'+(M.fingerprint?M.fingerprint(value):JSON.stringify(value));}
+    function refreshShareSnapshot(){const next=snapshotKey(snapshot());if(shareKey&&shareKey!==next)invalidateImages('내용이 바뀌었어요. 최신 내용으로 이미지를 다시 만들어 주세요.');shareKey=next;}
     function render(){
       clearCopyPreview();
+      invalidateImages();shareKey='';
       state=getState();const title=esc(currentEnv.config.teamName||currentEnv.teamName||'우리 팀');
       host.innerHTML='<section class="pwc" aria-labelledby="pwc-title"><header class="pwc-heading"><div><p class="pwc-eyebrow">WEEKLY CATCH-UP</p><h1 id="pwc-title">한 주를 돌아보고,<br class="pwc-mobile-break"> 다음을 함께 준비해요.</h1><p class="pwc-intro"><b>'+title+'</b><span>팀장님의 주간 기록</span></p></div><span class="pwc-team-tag">'+title+'</span></header><section class="pwc-calendar" aria-label="캐치업 주간 선택"><div class="pwc-week-toolbar"><div><span class="pwc-label">돌아볼 주간</span><strong data-catchup-period></strong></div><div class="pwc-week-buttons"><button type="button" data-catchup-prev aria-label="이전 주">'+icon('arrow')+'</button><label class="pwc-week-picker">'+icon('calendar')+'<span class="pwc-sr">날짜를 선택하면 해당 주가 열려요</span><input type="date" data-catchup-week value="'+period.start+'" aria-label="캐치업 날짜 선택"></label><button type="button" data-catchup-next aria-label="다음 주">'+icon('arrow')+'</button><button type="button" data-catchup-last>지난주</button></div></div><ol class="pwc-days" aria-label="선택한 주간 달력" data-catchup-days></ol></section><section class="pwc-performance" aria-labelledby="pwc-performance-title"><div class="pwc-section-heading"><div><p class="pwc-eyebrow">THE WEEK IN NUMBERS</p><h2 id="pwc-performance-title">우리 팀의 한 주</h2></div><span class="pwc-source-tag" data-catchup-source></span></div><div class="pwc-metrics">'+[['sales','달성 세일즈','건'],['fieldDays','총 필드 인원','명'],['avg','AVG','']].map(([key,label,unit])=>'<article class="pwc-metric"><span class="pwc-metric-icon">'+icon(key)+'</span><div><span class="pwc-metric-label">'+label+'</span><strong data-catchup-stat="'+key+'">—</strong><span class="pwc-metric-unit">'+unit+'</span></div><span class="pwc-manual-tag" data-catchup-manual="'+key+'" hidden>수동 조정</span></article>').join('')+'</div><p class="pwc-stat-caption" data-catchup-caption></p><p class="pwc-source-warning" data-catchup-source-warning role="status" hidden></p><details class="pwc-adjust"><summary><span>공유할 수치 조정</span><small>원본 세일즈 기록은 바뀌지 않아요</small></summary><div class="pwc-adjust-grid">'+[['sales','세일즈','1'],['fieldDays','총 필드 인원','1'],['avg','AVG','0.01']].map(([key,label,step])=>'<label>'+label+'<input type="number" inputmode="'+(key==='avg'?'decimal':'numeric')+'" min="0" step="'+step+'" data-catchup-override="'+key+'" aria-describedby="pwc-error-'+key+'"><small data-catchup-auto="'+key+'">자동값 확인 중</small><span class="pwc-field-error" id="pwc-error-'+key+'" data-catchup-error="'+key+'" role="alert"></span></label>').join('')+'</div><div class="pwc-adjust-footer"><p>빈칸은 자동값을 사용해요. AVG를 비워 두면 세일즈 ÷ 누적 필드 인원으로 계산합니다.</p><button type="button" data-catchup-reset>'+icon('refresh')+'최신 자동값으로</button></div></details></section><section class="pwc-notes" aria-labelledby="pwc-notes-title"><div class="pwc-section-heading"><div><p class="pwc-eyebrow">REFLECT · LEARN · MOVE FORWARD</p><h2 id="pwc-notes-title">이번 주, 나누고 싶은 이야기</h2></div><span class="pwc-private-tag">본인 기록</span></div><div class="pwc-note-grid">'+noteFields.map(([key,label,placeholder],index)=>'<label class="pwc-note pwc-note-'+key+'"><span><i>'+(index+1).toString().padStart(2,'0')+'</i><b>'+label+'</b>'+(key==='request'?'<small>선택사항</small>':'')+'</span><textarea rows="'+(key==='action'?5:4)+'" maxlength="5000" data-catchup-note="'+key+'" placeholder="'+placeholder+'"></textarea></label>').join('')+'</div></section><footer class="pwc-footer"><div class="pwc-save-state"><span class="pwc-save-dot" data-catchup-save-dot></span><p data-catchup-status role="status" aria-live="polite"></p></div><div class="pwc-main-actions"><button type="button" class="pwc-button-secondary" data-catchup-copy>'+icon('copy')+'템플릿 복사</button><button type="button" class="pwc-button-primary" data-catchup-save>'+icon('save')+'캐치업 저장</button></div><button type="button" class="pwc-reload" data-catchup-reload hidden>최신 저장본 다시 확인</button><p class="pwc-copy-hint" data-catchup-copy-hint>복사하면 선택한 기간·팀명·수치와 다섯 가지 메모가 함께 담겨요.</p></footer></section>';
       for(const [key]of noteFields)host.querySelector('[data-catchup-note="'+key+'"]').value=state.record.notes[key]||'';
       for(const key of ['sales','fieldDays','avg'])host.querySelector('[data-catchup-override="'+key+'"]').value=state.record.manualOverride[key]??'';
-      configureAccess();bind();paintMetrics();paintStatus();
+      installShareSections();configureAccess();bind();paintMetrics();paintStatus();
+    }
+    function installShareSections(){
+      const members=document.createElement('section');members.className='pwc-members';members.setAttribute('aria-labelledby','pwc-members-title');members.innerHTML='<div class="pwc-subheading"><h3 id="pwc-members-title">팀원별 필드 기록</h3><span>원본 자동 집계</span></div><div data-catchup-members></div><p class="pwc-source-caption" data-catchup-members-caption></p>';host.querySelector('[data-catchup-caption]').after(members);
+      if(recruiting().enabled){const recruit=document.createElement('section');recruit.className='pwc-recruiting';recruit.setAttribute('aria-labelledby','pwc-recruiting-title');recruit.innerHTML='<div class="pwc-subheading"><h3 id="pwc-recruiting-title">지난주 리쿠르팅</h3><span data-catchup-recruiting-status>연결 확인 중</span></div><div class="pwc-recruiting-values"><div><span>본인 기록</span><strong data-catchup-recruiting="total">—</strong><small>건</small></div></div><p class="pwc-source-caption" data-catchup-recruiting-caption></p>';host.querySelector('.pwc-performance').after(recruit);}
+      const copy=host.querySelector('[data-catchup-copy]');copy.innerHTML=icon('copy')+'카톡용 복사';const actions=host.querySelector('.pwc-main-actions');const share=document.createElement('button');share.type='button';share.dataset.catchupShareText='';share.textContent='공유';share.hidden=typeof navigator.share!=='function';actions.insertBefore(share,copy.nextSibling);
+      const images=document.createElement('section');images.className='pwc-image-share';images.setAttribute('aria-labelledby','pwc-image-share-title');images.innerHTML='<div><h3 id="pwc-image-share-title">캐치업을 이미지로</h3><p>기간·팀 실적·팀원별 기록·메모를 한눈에 보는 공유 카드로 만들어요.</p></div><button type="button" data-catchup-image-prepare>공유 이미지 만들기</button><p data-catchup-image-status role="status" aria-live="polite"></p><div class="pwc-image-results" data-catchup-image-results></div>';host.querySelector('.pwc-footer').append(images);
     }
     function configureAccess(){
       const options=currentEnv.scopeOptions||[];
@@ -66,17 +82,32 @@
       else if(auto.missingDays)text='근무 여부를 확인할 항목이 '+auto.missingDays+'건 있어요. 확인된 실적만 반영합니다.';
       else if(auto.sales===null&&auto.fieldDays===null)text='이 주간의 실근무 기록을 기다리고 있어요. 입력이 없는 수치는 —로 표시합니다.';
       warning.textContent=text;warning.hidden=!text;
+      paintMembers(auto,effective,pending);paintRecruiting();refreshShareSnapshot();paintShareState();
+    }
+    function paintMembers(auto,effective,pending){
+      const rows=memberRows(auto),table=host.querySelector('[data-catchup-members]');
+      if(pending)table.innerHTML='<p class="pwc-empty">'+(currentEnv.sourceStatus==='error'||sourceError?'팀원별 기록을 불러오지 못했어요. 연결을 확인해 주세요.':'팀원별 기록을 불러오고 있어요.')+'</p>';
+      else if(!rows.length)table.innerHTML='<p class="pwc-empty">확인된 실근무 기록이 아직 없어요. 미입력을 0으로 채우지 않습니다.</p>';
+      else table.innerHTML='<div class="pwc-member-table" role="table" aria-label="팀원별 실제 필드 실적"><div class="pwc-member-row pwc-member-head" role="row"><span role="columnheader">팀원</span><span role="columnheader">필드일수</span><span role="columnheader">세일즈</span><span role="columnheader">AVG</span></div>'+rows.map(row=>'<div class="pwc-member-row" role="row" data-catchup-member="'+esc(row.uid)+'"><b role="rowheader">'+esc(row.name)+'</b><span role="cell"><strong data-catchup-member-stat="fieldDays">'+fmt(row.fieldDays)+'</strong><small>일</small></span><span role="cell"><strong data-catchup-member-stat="sales">'+fmt(row.sales)+'</strong><small>건</small></span><span role="cell"><strong data-catchup-member-stat="avg">'+fmt(row.avg)+'</strong></span></div>').join('')+'</div>';
+      host.querySelector('[data-catchup-members-caption]').textContent=effective.salesManual||effective.fieldDaysManual||effective.avgManual?'위 총계에는 수동 조정값이 있어요. 팀원별 표는 원본 기록이므로 합계가 다를 수 있습니다.':'실제 입력이 확인된 근무일만 합산해요. 0건을 입력한 근무일은 포함하고 NA는 제외합니다.';
+    }
+    function paintRecruiting(){
+      const value=recruiting(),section=host.querySelector('.pwc-recruiting');if(!section)return;if(!value.enabled){section.remove();return;}const status=value.status||'loading',ready=status==='ready';
+      host.querySelector('[data-catchup-recruiting="total"]').textContent=ready?fmt(value.total):'—';
+      host.querySelector('[data-catchup-recruiting-status]').textContent=status==='error'?'연결 확인 필요':status==='loading'?'불러오는 중':value.missingDays?'확인된 기록':'주간 기록';
+      host.querySelector('[data-catchup-recruiting-caption]').textContent=value.message||(status==='error'?'리쿠르팅 기록을 불러오지 못했어요. 미입력으로 표시하지 않습니다.':status==='loading'?'선택한 주간의 리쿠르팅 기록을 확인하고 있어요.':value.total===null?'이 주간의 리쿠르팅 입력을 기다리고 있어요.':value.missingDays?'입력이 확인된 '+value.knownDays+'일만 반영했어요. 미입력 '+value.missingDays+'일은 0으로 계산하지 않습니다.':'선택한 주간에 본인이 입력한 리쿠르팅 기록입니다.');
     }
     function paintStatus(){
       const status=host.querySelector('[data-catchup-status]'),save=host.querySelector('[data-catchup-save]'),copy=host.querySelector('[data-catchup-copy]'),invalid=Object.values(state.invalid).some(Boolean);
       status.textContent=state.error||(readOnly()?(!state.loaded?'팀 기록을 불러오는 중…':state.exists?'저장된 팀 기록 · 읽기 전용':'이 팀은 선택한 주간의 캐치업을 아직 저장하지 않았어요.'):(state.saving?'저장하고 있어요…':!state.loaded?'저장된 캐치업을 불러오는 중…':state.dirty?'작성 중 · 아직 저장하지 않았어요.':state.baseRevision>0?'저장됨 · 작성 내용은 본인 계정에 보관돼요.':'아직 저장한 기록이 없어요. 한 주의 이야기를 남겨 주세요.'));
       status.classList.toggle('is-error',!!state.error);host.querySelector('[data-catchup-save-dot]').dataset.state=state.error?'error':state.saving||!state.loaded?'loading':state.dirty?'draft':'saved';
-      save.disabled=readOnly()||state.saving||!state.loaded||!!state.error||invalid;copy.disabled=invalid||readOnly()&&(!state.loaded||!!state.error||!state.exists);
+      save.disabled=readOnly()||state.saving||!state.loaded||!!state.error||invalid;copy.disabled=!shareAllowed();
       const notice=host.querySelector('[data-catchup-record-notice]');if(readOnly()){notice.textContent=state.error?'이 팀의 캐치업을 조회하지 못했어요. 권한과 연결을 확인해 주세요.':!state.loaded?'팀 기록을 불러오는 중이에요.':state.exists?'저장된 팀장 기록을 읽기 전용으로 보고 있어요.':'이 팀은 선택한 주간의 캐치업을 아직 저장하지 않았어요.';for(const [key]of noteFields)host.querySelector('[data-catchup-note="'+key+'"]').placeholder=state.loaded&&state.exists?'남긴 내용이 없어요.':state.error?'기록을 조회할 수 없어요.':state.loaded?'아직 저장한 기록이 없어요.':'불러오는 중이에요.';}
       host.querySelector('[data-catchup-reload]').hidden=!state.error;
-      host.querySelector('[data-catchup-copy-hint]').textContent=copied?'템플릿을 복사했어요. 필요한 곳에 붙여넣어 주세요.':'복사하면 선택한 기간·팀명·수치와 다섯 가지 메모가 함께 담겨요.';
+      host.querySelector('[data-catchup-copy-hint]').textContent=copied?'카톡용 문구를 복사했어요. 원하는 대화방에 붙여넣어 주세요.':waitingForOwnRecord()?'저장된 캐치업을 확인한 뒤 복사하거나 공유할 수 있어요.':'기간·팀 실적·팀원별 기록'+(recruiting().enabled?'·리쿠르팅':'')+'과 다섯 가지 메모를 복사해요. 카톡으로 자동 전송되지는 않아요.';
+      paintShareState();
     }
-    function changed(refresh){if(readOnly())return;clearCopyPreview();state.dirty=true;state.version++;if(state.loaded&&!state.conflict)state.error='';copied=false;if(refresh!==false)paintMetrics();paintStatus();}
+    function changed(refresh){if(readOnly())return;clearCopyPreview();state.dirty=true;state.version++;if(state.loaded&&!state.conflict)state.error='';copied=false;if(refresh!==false)paintMetrics();else refreshShareSnapshot();paintStatus();}
     function bind(){
       host.querySelector('[data-catchup-prev]').onclick=()=>selectWeek(C.add(period.start,-7));
       host.querySelector('[data-catchup-next]').onclick=()=>selectWeek(C.add(period.start,7));
@@ -87,6 +118,8 @@
       host.querySelector('[data-catchup-reset]').onclick=()=>{if(readOnly())return;state.record.manualOverride={sales:null,fieldDays:null,avg:null};state.invalid={};for(const key of ['sales','fieldDays','avg']){const input=host.querySelector('[data-catchup-override="'+key+'"]');input.value='';input.removeAttribute('aria-invalid');host.querySelector('[data-catchup-error="'+key+'"]').textContent='';}changed();};
       host.querySelector('[data-catchup-save]').onclick=save;
       host.querySelector('[data-catchup-copy]').onclick=copy;
+      host.querySelector('[data-catchup-share-text]').onclick=shareText;
+      host.querySelector('[data-catchup-image-prepare]').onclick=prepareImages;
       host.querySelector('[data-catchup-reload]').onclick=()=>subscribe(false);
     }
     function selectWeek(value){if(state.saving)return;try{period=M.weekForDate(value,C);copied=false;render();subscribe();}catch(error){state.error=safeError(error);paintStatus();}}
@@ -106,7 +139,7 @@
         paintMetrics();paintStatus();
       },error=>{if(!isCurrent()||ticket!==epoch)return;readFailure(item,error);});}catch(error){readFailure(item,error);}
     }
-    function readFailure(item,error){clearCopyPreview();item.error=safeError(error);item.loaded=false;if(readOnly()){item.record=M.blankRecord(teamKey,period.start,C);item.exists=false;for(const [key]of noteFields)host.querySelector('[data-catchup-note="'+key+'"]').value='';for(const key of ['sales','fieldDays','avg'])host.querySelector('[data-catchup-override="'+key+'"]').value='';paintMetrics();}paintStatus();}
+    function readFailure(item,error){clearCopyPreview();invalidateImages('저장 기록 연결을 확인한 뒤 다시 만들어 주세요.');item.error=safeError(error);item.loaded=false;if(readOnly()){item.record=M.blankRecord(teamKey,period.start,C);item.exists=false;for(const [key]of noteFields)host.querySelector('[data-catchup-note="'+key+'"]').value='';for(const key of ['sales','fieldDays','avg'])host.querySelector('[data-catchup-override="'+key+'"]').value='';paintMetrics();}paintStatus();}
     async function save(){
       if(readOnly()||state.saving||!state.loaded||state.error||Object.values(state.invalid).some(Boolean))return;
       const item=state,start=period.start,version=item.version,expected=item.baseRevision,saveTeam=teamKey,saveOwner=currentEnv.recordOwnerUid;
@@ -122,11 +155,40 @@
       panel.querySelector('button').onclick=()=>{if(root.confirm('작성 중인 내용 대신 최신 저장본을 열까요? 저장하지 않은 내용은 사라집니다.')){panel.remove();subscribe(true);}};
     }
     async function copy(){
-      if(Object.values(state.invalid).some(Boolean)||readOnly()&&(!state.loaded||state.error||!state.exists))return;const text=M.copyTemplate({period,teamName:currentEnv.config.teamName||currentEnv.teamName,metrics:metrics(),notes:state.record.notes});
+      if(!shareAllowed())return;const value=snapshot(),text=M.copyTemplate(value),key=snapshotKey(value);
       clearCopyPreview();const ticket=copyEpoch;
-      try{if(currentEnv.copy)await currentEnv.copy(text);else await navigator.clipboard.writeText(text);if(isCurrent()&&ticket===copyEpoch){copied=true;paintStatus();}}catch(error){if(isCurrent()&&ticket===copyEpoch){const hint=host.querySelector('[data-catchup-copy-hint]');hint.textContent='복사 권한을 확인해 주세요. 아래 문구를 직접 선택해서 복사할 수 있어요.';let preview=host.querySelector('[data-catchup-copy-preview]');if(!preview){preview=document.createElement('textarea');preview.dataset.catchupCopyPreview='';preview.readOnly=true;preview.setAttribute('aria-label','복사할 캐치업 문구');host.querySelector('.pwc-footer').append(preview);}preview.value=text;preview.focus();preview.select();}}
+      try{if(currentEnv.copy)await currentEnv.copy(text);else await navigator.clipboard.writeText(text);if(isCurrent()&&ticket===copyEpoch&&key===snapshotKey(snapshot())){copied=true;paintStatus();}}catch(error){if(isCurrent()&&ticket===copyEpoch&&key===snapshotKey(snapshot())){const hint=host.querySelector('[data-catchup-copy-hint]');hint.textContent='복사 권한을 확인해 주세요. 아래 문구를 직접 선택해서 복사할 수 있어요.';let preview=host.querySelector('[data-catchup-copy-preview]');if(!preview){preview=document.createElement('textarea');preview.dataset.catchupCopyPreview='';preview.readOnly=true;preview.setAttribute('aria-label','복사할 캐치업 문구');host.querySelector('.pwc-footer').append(preview);}preview.value=text;preview.focus();preview.select();}}
     }
-    const controller={actor:owner,update(next){clearCopyPreview();if(!authorized(next)||next.actor.uid!==owner){dispose(host,{forget:true});return;}const changedScope=next.config.teamKey!==teamKey||(next.recordOwnerUid||owner)!==recordOwner||!!next.readOnly!==!!currentEnv.readOnly;currentEnv=next;if(changedScope){if(off){try{off();}catch(error){}off=null;}epoch++;teamKey=next.config.teamKey;recordOwner=next.recordOwnerUid||owner;copied=false;render();subscribe();}else{paintMetrics();paintStatus();}},dispose(options){clearCopyPreview();stopped=true;epoch++;if(off){try{off();}catch(error){}off=null;}if(options?.forget)for(const key of drafts.keys())if(key.startsWith(owner+'|'))drafts.delete(key);host.replaceChildren();}};
+    async function shareText(){
+      if(!shareAllowed()||typeof navigator.share!=='function')return;
+      const value=snapshot(),key=snapshotKey(value);try{if(!isCurrent()||key!==snapshotKey(snapshot()))return;await navigator.share({title:value.teamName+' 주간 캐치업',text:M.copyTemplate(value)});if(isCurrent()&&key===snapshotKey(snapshot())){imageMessage='공유 창을 열었어요. 선택한 앱에서 전송을 마무리해 주세요.';paintShareState();}}catch(error){if(isCurrent()&&key===snapshotKey(snapshot())){imageMessage=error?.name==='AbortError'?'공유를 취소했어요. 필요할 때 다시 공유할 수 있어요.':'공유 창을 열지 못했어요. 카톡용 복사를 이용해 주세요.';paintShareState();}}
+    }
+    function paintShareState(){
+      const prepare=host.querySelector('[data-catchup-image-prepare]');if(!prepare)return;
+      const allowed=state&&shareAllowed();prepare.disabled=!allowed||imageBusy;prepare.textContent=imageBusy?'이미지를 만들고 있어요…':imageArtifact?'최신 내용으로 다시 만들기':'공유 이미지 만들기';
+      const native=host.querySelector('[data-catchup-share-text]');if(native)native.disabled=!allowed;
+      host.querySelector('[data-catchup-image-status]').textContent=imageMessage||(waitingForOwnRecord()?'저장된 캐치업을 확인한 뒤 이미지를 만들 수 있어요.':imageBusy?'한글과 줄바꿈을 확인하며 이미지를 준비하고 있어요.':imageArtifact?(imageArtifact.pages.length===1?'이미지 1장이 준비됐어요. 아래 버튼으로 저장하거나 공유하세요.':'총 '+imageArtifact.pages.length+'장으로 나눴어요. 모든 페이지에 내용이 빠짐없이 담겨 있어요.'):'이미지를 만든 뒤 저장 또는 공유를 선택해 주세요.');
+    }
+    async function prepareImages(){
+      if(!shareAllowed()||imageBusy)return;
+      if(typeof root.PresenceWeeklyCatchupShare?.render!=='function'){imageMessage='이미지 도구를 불러오지 못했어요. 화면을 다시 연 뒤 시도해 주세요.';paintShareState();return;}
+      const value=snapshot(),key=snapshotKey(value);invalidateImages();const ticket=shareGeneration;imageBusy=true;imageMessage='';paintShareState();
+      try{const result=await root.PresenceWeeklyCatchupShare.render(value);if(!isCurrent()||!shareAllowed()||ticket!==shareGeneration||key!==snapshotKey(snapshot()))return;
+        if(!result?.pages?.length)throw Error('empty_image');const pages=[];try{for(const page of result.pages){if(!(page.blob instanceof Blob)||page.blob.type!=='image/png'||!page.blob.size)throw Error('invalid_image');pages.push({...page,url:URL.createObjectURL(page.blob)});}}catch(error){for(const page of pages)URL.revokeObjectURL(page.url);throw error;}
+        imageArtifact={key,pages};imageBusy=false;imageMessage='';renderImages();paintShareState();
+      }catch(error){if(isCurrent()&&ticket===shareGeneration){imageBusy=false;imageMessage='이미지를 만들지 못했어요. 작성 내용은 그대로예요. 다시 시도해 주세요.';paintShareState();}}
+      finally{if(isCurrent()&&ticket===shareGeneration&&imageBusy){imageBusy=false;paintShareState();}}
+    }
+    function freshArtifact(){if(!shareAllowed()||!imageArtifact||imageArtifact.key!==snapshotKey(snapshot())){invalidateImages('내용이 바뀌었어요. 최신 내용으로 이미지를 다시 만들어 주세요.');return null;}return imageArtifact;}
+    function renderImages(){
+      const panel=host.querySelector('[data-catchup-image-results]');panel.replaceChildren();imageArtifact.pages.forEach((page,index)=>{const card=document.createElement('article');card.className='pwc-image-page';const image=document.createElement('img');image.src=page.url;image.alt=(currentEnv.config.teamName||'팀')+' '+period.start+' 주간 캐치업 '+(index+1)+'/'+imageArtifact.pages.length+' 페이지';card.append(image);const line=document.createElement('div');line.className='pwc-image-page-actions';const label=document.createElement('strong');label.textContent=imageArtifact.pages.length>1?'페이지 '+(index+1)+' / '+imageArtifact.pages.length:'공유 카드';line.append(label);const save=document.createElement('button');save.type='button';save.dataset.catchupImageDownload=String(index);save.textContent=imageArtifact.pages.length>1?(index+1)+'장 저장':'이미지 저장';save.onclick=()=>{const artifact=freshArtifact();if(!artifact)return;const selected=artifact.pages[index],link=document.createElement('a');link.href=selected.url;link.download=selected.fileName;document.body.append(link);link.click();link.remove();};line.append(save);
+        if(typeof navigator.share==='function'&&typeof navigator.canShare==='function'){try{const file=new File([page.blob],page.fileName,{type:'image/png'});if(navigator.canShare({files:[file]})){const share=document.createElement('button');share.type='button';share.dataset.catchupImageShare=String(index);share.textContent='이미지 공유';share.onclick=()=>shareImage(index);line.append(share);}}catch(error){}}
+        card.append(line);panel.append(card);});
+    }
+    async function shareImage(index){
+      const artifact=freshArtifact();if(!artifact)return;const page=artifact.pages[index],key=artifact.key;try{const file=new File([page.blob],page.fileName,{type:'image/png'});if(!navigator.canShare?.({files:[file]}))throw Error('unsupported');await navigator.share({title:(currentEnv.config.teamName||'팀')+' 주간 캐치업',files:[file]});if(isCurrent()&&imageArtifact?.key===key){imageMessage='공유 창을 열었어요. 선택한 앱에서 전송을 마무리해 주세요.';paintShareState();}}catch(error){if(isCurrent()&&imageArtifact?.key===key){imageMessage=error?.name==='AbortError'?'이미지 공유를 취소했어요. 준비된 이미지는 다시 저장·공유할 수 있어요.':'이미지 공유를 지원하지 않는 환경이에요. 이미지 저장을 이용해 주세요.';paintShareState();}}
+    }
+    const controller={actor:owner,update(next){clearCopyPreview();if(!authorized(next)||next.actor.uid!==owner){dispose(host,{forget:true});return;}const changedScope=next.config.teamKey!==teamKey||(next.recordOwnerUid||owner)!==recordOwner||!!next.readOnly!==!!currentEnv.readOnly;currentEnv=next;if(changedScope){if(off){try{off();}catch(error){}off=null;}epoch++;teamKey=next.config.teamKey;recordOwner=next.recordOwnerUid||owner;copied=false;render();subscribe();}else{paintMetrics();paintStatus();}},dispose(options){clearCopyPreview();invalidateImages();stopped=true;epoch++;if(off){try{off();}catch(error){}off=null;}if(options?.forget)for(const key of drafts.keys())if(key.startsWith(owner+'|'))drafts.delete(key);host.replaceChildren();}};
     sessions.set(host,controller);render();subscribe();return controller;
   }
   function update(host,env){return mount(host,env);}

@@ -97,14 +97,45 @@
     if (!parsed.valid) throw new Error(parsed.error);
     return parsed.value === null ? '—' : parsed.value.toLocaleString('ko-KR', {maximumFractionDigits: field === 'avg' ? 2 : 0});
   }
+  function normalizePeriod(period) {
+    var dates=workspace();period=period||{};
+    if(![period.start,period.end].every(function(day){return dates.validDate(day);})||dates.monday(period.start)!==period.start||dates.add(period.start,6)!==period.end)throw new Error('복사할 주간을 확인해 주세요.');
+    return {start:period.start,end:period.end};
+  }
+  function normalizeRows(value) {
+    if(value===undefined||value===null)return [];
+    if(!Array.isArray(value))throw new Error('팀원별 원본 실적을 확인해 주세요.');
+    return value.map(function(row){
+      if(!row||typeof row.name!=='string'||!row.name.trim()||row.name.length>200)throw new Error('팀원 이름을 확인해 주세요.');
+      return {uid:typeof row.uid==='string'?row.uid:'',name:row.name,sales:metricValue('sales',row.sales),fieldDays:metricValue('fieldDays',row.fieldDays),avg:metricValue('avg',row.avg)};
+    });
+  }
+  function normalizeRecruiting(value) {
+    if(!value||value.enabled!==true)return {enabled:false,status:'disabled',total:null,knownDays:0,missingDays:0,ownerName:''};
+    var status=value.status==='ready'?'ready':value.status==='error'?'error':'loading',known=metricValue('fieldDays',value.knownDays);
+    if(known===null)known=0;if(known>7)throw new Error('리쿠르팅 기록 일수를 확인해 주세요.');
+    return {enabled:true,status:status,total:status==='ready'&&known>0?metricValue('sales',value.total):null,knownDays:status==='ready'?known:0,missingDays:status==='ready'?7-known:7,ownerName:'임재영'};
+  }
+  function createShareSnapshot(value) {
+    value=value||{};var metrics=value.metrics||{};
+    if(typeof value.teamName!=='string'||!value.teamName.trim()||value.teamName.length>200)throw new Error('팀 이름을 확인해 주세요.');
+    var snapshot={version:1,period:normalizePeriod(value.period),teamName:value.teamName,metrics:{sales:metricValue('sales',metrics.sales),fieldDays:metricValue('fieldDays',metrics.fieldDays),avg:metricValue('avg',metrics.avg),participants:metricValue('fieldDays',metrics.participants),salesManual:metrics.salesManual===true,fieldDaysManual:metrics.fieldDaysManual===true,avgManual:metrics.avgManual===true},rows:normalizeRows(value.rows),recruiting:normalizeRecruiting(value.recruiting),notes:normalizeNotes(value.notes),sourceStatus:value.sourceStatus==='ready'?'ready':value.sourceStatus==='error'?'error':'loading',sourceWarning:typeof value.sourceWarning==='string'?value.sourceWarning:'',unsaved:value.unsaved===true,readOnly:value.readOnly===true};
+    function freeze(object){Object.keys(object).forEach(function(key){if(object[key]&&typeof object[key]==='object')freeze(object[key]);});return Object.freeze(object);}
+    return freeze(snapshot);
+  }
+  function fingerprint(value) { return JSON.stringify(createShareSnapshot(value)); }
   function copyTemplate(value) {
     value = value || {};
-    var period = value.period || {}, metrics = value.metrics || {}, notes = normalizeNotes(value.notes);
-    var dates = workspace();
-    if (![period.start, period.end].every(function (day) { return dates.validDate(day); }) || dates.monday(period.start) !== period.start || dates.add(period.start, 6) !== period.end) throw new Error('복사할 주간을 확인해 주세요.');
+    var period = normalizePeriod(value.period), metrics = value.metrics || {}, notes = normalizeNotes(value.notes);
     var start = period.start.slice(2).replace(/-/g, '.'), end = period.end.slice(2).replace(/-/g, '.');
     if (typeof value.teamName !== 'string' || !value.teamName.trim()) throw new Error('팀 이름을 확인해 주세요.');
-    return '💪 ' + start + ' ~ ' + end + ' 💪\n\n✔️ ' + value.teamName + ' ✔️\n\n🥊 지난주 달성 세일즈: ' + displayMetric('sales', metrics.sales) + '\n👍 지난주 총 필드 인원: ' + displayMetric('fieldDays', metrics.fieldDays) + '\n🫡 지난주 AVG : ' + displayMetric('avg', metrics.avg) + '\n\n1. 좋았던 점\n' + notes.good + '\n\n2. 아쉬웠던 점\n' + notes.regret + '\n\n3. 특이사항 있는 인원\n' + notes.people + '\n\n4. 오너에게 요청하고 싶은거(선택사항)\n' + notes.request + '\n\n5. 액션플랜\n' + notes.action;
+    var detail='';
+    if(value.rows!==undefined){var rows=normalizeRows(value.rows);detail+='\n\n[팀원별 실적 · 원본 기록]\n'+(rows.length?rows.map(function(row){return row.name+' · 필드 '+displayMetric('fieldDays',row.fieldDays)+'일 · 세일즈 '+displayMetric('sales',row.sales)+'건 · AVG '+displayMetric('avg',row.avg);}).join('\n'):'확인된 필드 기록 없음');if(metrics.salesManual||metrics.fieldDaysManual||metrics.avgManual)detail+='\n※ 전체 수치는 직접 입력 반영 · 팀원별 실적은 원본 기록 기준';}
+    var recruiting=normalizeRecruiting(value.recruiting);
+    if(recruiting.enabled)detail+='\n\n📨 임재영 개인 리쿠르팅: '+(recruiting.status==='error'?'확인 불가':recruiting.status==='loading'?'불러오는 중':displayMetric('sales',recruiting.total)+(recruiting.total===null?'':'건'))+'\n기록 확인 '+recruiting.knownDays+'/7일 · 미입력 '+recruiting.missingDays+'일';
+    if(value.sourceWarning)detail+='\n\n※ '+value.sourceWarning;
+    if(value.unsaved)detail+='\n※ 미저장 작성 내용 포함';
+    return '💪 ' + start + ' ~ ' + end + ' 💪\n\n✔️ ' + value.teamName + ' ✔️\n\n🥊 지난주 달성 세일즈: ' + displayMetric('sales', metrics.sales) + '\n👍 지난주 총 필드 인원: ' + displayMetric('fieldDays', metrics.fieldDays) + '\n🫡 지난주 AVG : ' + displayMetric('avg', metrics.avg) + detail + '\n\n1. 좋았던 점\n' + notes.good + '\n\n2. 아쉬웠던 점\n' + notes.regret + '\n\n3. 특이사항 있는 인원\n' + notes.people + '\n\n4. 오너에게 요청하고 싶은거(선택사항)\n' + notes.request + '\n\n5. 액션플랜\n' + notes.action;
   }
-  return {weekForDate: weekForDate, defaultWeek: defaultWeek, blankRecord: blankRecord, normalizeRecord: normalizeRecord, effectiveMetrics: effectiveMetrics, parseMetric: parseMetric, copyTemplate: copyTemplate};
+  return {weekForDate: weekForDate, defaultWeek: defaultWeek, blankRecord: blankRecord, normalizeRecord: normalizeRecord, effectiveMetrics: effectiveMetrics, parseMetric: parseMetric, copyTemplate: copyTemplate,createShareSnapshot:createShareSnapshot,fingerprint:fingerprint};
 });
