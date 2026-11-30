@@ -60,7 +60,7 @@ async function newPage(browser,width,timezoneId='Asia/Seoul') {
   return {page,context,errors};
 }
 
-async function componentSetup(page,role,{sourceStatus='ready',docError=false,docs={},weekStart,now,teamName}={}) {
+async function componentSetup(page,role,{sourceStatus='ready',docError=false,docPending=false,docs={},weekStart,now,teamName}={}) {
   await page.goto(asset('/__presence_weekly_catchup_qa__.html'));
   // Only real component assets load here. Full-app integration is a separate
   // pass, so background timers cannot masquerade as component behavior.
@@ -70,10 +70,10 @@ async function componentSetup(page,role,{sourceStatus='ready',docError=false,doc
   await page.addScriptTag({url:asset('/assets/presence-team-weekly-recap.js')});
   await page.addScriptTag({url:asset('/assets/presence-weekly-catchup-model.js')});
   await page.addScriptTag({url:asset('/assets/presence-weekly-catchup.js')});
-  await page.evaluate(({role,fx,actors,configs,sourceStatus,docError,docs,weekStart,now,teamName})=>{
+  await page.evaluate(({role,fx,actors,configs,sourceStatus,docError,docPending,docs,weekStart,now,teamName})=>{
     const host=document.getElementById('qa-catchup');
     window.__qaFx=fx;window.__qaRole=role;window.__qaSourceStatus=sourceStatus;
-    window.__qaDocs=structuredClone(docs);window.__qaDocError=docError;
+    window.__qaDocs=structuredClone(docs);window.__qaDocError=docError;window.__qaDocPending=docPending;
     window.__qaWriteFail=false;window.__qaConflict=false;window.__qaOptimisticFailure=false;window.__qaOptimisticStatus=null;window.__qaWrites=[];
     window.__qaReads=[];window.__qaListeners=new Map();
     const actor=actors[role],config={...(configs[role]||{teamKey:'fuse',teamName:'퓨즈'}),...(teamName?{teamName}:{})};
@@ -83,7 +83,7 @@ async function componentSetup(page,role,{sourceStatus='ready',docError=false,doc
       if(__qaSourceStatus!=='ready')return {sales:null,fieldDays:null,avg:null,participants:null,missingDays:0,conflictDays:0,recordedDays:0,days:[],sourceStatus:__qaSourceStatus};
       const sum=PresenceTeamWeeklyRecap.summarize(source(),period,30);
       const days=Array.from({length:7},(_,offset)=>{const date=advance(period.start,offset),day=PresenceTeamWeeklyRecap.summarize(source(),{start:date,end:date},30);return {date,sales:day.avg==null?null:day.sales,fieldDays:day.days,missing:0,conflicts:0,status:date>'2026-11-30'?'future':day.days?'complete':'missing'};});
-      return {sales:sum.avg==null?null:sum.sales,fieldDays:sum.avg==null?null:sum.days,avg:sum.avg,participants:sum.participants,missingDays:0,conflictDays:0,recordedDays:sum.days,days,sourceStatus:'ready'};
+      return {sales:sum.avg==null?null:sum.sales,fieldDays:sum.avg==null?null:sum.days,avg:sum.avg,participants:sum.participants,rows:sum.rows.map(row=>({uid:row.uid,name:row.name,sales:row.sales,days:row.days,avg:row.avg})),missingDays:0,conflictDays:0,recordedDays:sum.days,days,sourceStatus:'ready'};
     };
     window.__qaEmit=(week,value)=>{for(const item of __qaListeners.get(week)||[])item.onValue(structuredClone(value));};
     window.__qaMakeEnv=()=>({
@@ -92,7 +92,7 @@ async function componentSetup(page,role,{sourceStatus='ready',docError=false,doc
       metrics:__qaMetrics,
       subscribe:(week,onValue,onError)=>{
         __qaReads.push(week);const item={onValue,onError},set=__qaListeners.get(week)||new Set();set.add(item);__qaListeners.set(week,set);
-        queueMicrotask(()=>{if(!set.has(item))return;if(__qaDocError){const error=Error('Permission denied');error.code='PERMISSION_DENIED';onError(error);}else onValue(structuredClone(__qaDocs[week]||null));});
+        queueMicrotask(()=>{if(!set.has(item)||__qaDocPending)return;if(__qaDocError){const error=Error('Permission denied');error.code='PERMISSION_DENIED';onError(error);}else onValue(structuredClone(__qaDocs[week]||null));});
         return ()=>set.delete(item);
       },
       save:async(week,value,expectedRevision)=>{
@@ -113,7 +113,7 @@ async function componentSetup(page,role,{sourceStatus='ready',docError=false,doc
     window.__qaUpdate=()=>PresenceWeeklyCatchup.update(host,__qaMakeEnv());
     window.__qaRemount=()=>{PresenceWeeklyCatchup.dispose(host);PresenceWeeklyCatchup.mount(host,__qaMakeEnv());};
     PresenceWeeklyCatchup.mount(host,__qaMakeEnv());
-  },{role,fx:fixture(),actors:ACTORS,configs:CONFIGS,sourceStatus,docError,docs,weekStart,now,teamName});
+  },{role,fx:fixture(),actors:ACTORS,configs:CONFIGS,sourceStatus,docError,docPending,docs,weekStart,now,teamName});
   if(role!=='member')await page.locator('[data-catchup-week]').waitFor();
   await page.waitForTimeout(60);
 }
@@ -319,7 +319,7 @@ async function fullAppSetup(page,role,{records={}}={}) {
   await page.waitForFunction(()=>window.PresenceWorkspace);
   const ready=await page.evaluate(({role,fx,actors,configs,records})=>{
     PresenceWorkspace.dispose();
-    window.__presenceWorkspaceBaseReady={sales:true,users:true,dossier:true};
+    window.__presenceWorkspaceBaseReady={sales:true,users:true,dossier:true,recruiting:true};
     __firebaseReady=true;__booting=false;__previewRole=null;__adminOff=role!=='admin';
     // LIVE is a mutable SDK readiness switch in the existing QA integration.
     // There is still no Firebase SDK/network path: every DB method is mocked.
@@ -327,6 +327,7 @@ async function fullAppSetup(page,role,{records={}}={}) {
     me=actors[role];
     state.users=structuredClone(fx.users);state.sales=structuredClone(fx.sales);
     state.dossier=structuredClone(fx.dossier);state.memberInfo=Object.fromEntries(fx.people.map(person=>[person.name,{join:person.firstField}]));
+    state.daisoRecruitDaily=structuredClone(records.daisoRecruitDaily||{});state.weeklyCatchupRecruitingError='';
     state.removedMembers=[];state.departedMembers=[];state.teamWeeklySalesError='';
     state.callbackProfiles=Object.fromEntries(fx.people.map(person=>[person.uid,{uid:person.uid,accessKey:'synthetic-only-not-a-credential'}]));
     __cbPw0001=1;state.recapStudioTeams=structuredClone(fx.teams);
@@ -347,6 +348,7 @@ async function fullAppSetup(page,role,{records={}}={}) {
       if(path.startsWith('recapStudioTeams/'))return path.split('/').slice(1).reduce((value,key)=>value?.[key],fx.teams)||null;
       if(path.startsWith('recapStudioAccess/viewers/'))return state.recapStudioAccess;
       if(path.startsWith('userPreferences/')&&path.includes('/weeklyCatchups/'))return __qaSDKDocs[path]||null;
+      if(Object.prototype.hasOwnProperty.call(__qaSDKDocs,path))return __qaSDKDocs[path];
       if(path==='users')return fx.users;if(path==='dossier')return fx.dossier;
       return null;
     };
@@ -378,16 +380,17 @@ async function fullAppSetup(page,role,{records={}}={}) {
   // Existing lazy assignment adapters can initialize/reset their caches while
   // TL Home opens. Feed the ready synthetic source after those adapters settle;
   // this tests the feature's integration, not real auth or migration services.
-  await page.evaluate(({role,fx,configs})=>{
-    window.__presenceWorkspaceBaseReady={sales:true,users:true,dossier:true};
+  await page.evaluate(({role,fx,configs,records})=>{
+    window.__presenceWorkspaceBaseReady={sales:true,users:true,dossier:true,recruiting:true};
     state.users=structuredClone(fx.users);state.sales=structuredClone(fx.sales);state.dossier=structuredClone(fx.dossier);
     state.recapStudioTeams=structuredClone(fx.teams);
     const key=configs[role]?.teamKey||'fuse';
     state.recapStudioTeamKey=key;state.recapStudioTeam=structuredClone(fx.teams[key]);
     state.recapStudioCanonicalReady=true;state.recapStudioError='';state.teamWeeklySalesError='';
+    state.daisoRecruitDaily=structuredClone(records.daisoRecruitDaily||{});state.weeklyCatchupRecruitingError='';
     state.recapStudioAccess={uid:me.uid,active:true,scope:role==='admin'?'all':'team',teamKey:key};
     renderTLHome();paintMePill();
-  },{role,fx:fixture(),configs:CONFIGS});
+  },{role,fx:fixture(),configs:CONFIGS,records});
 }
 
 async function fullAppMatrix(browser,engine) {
@@ -466,7 +469,7 @@ async function fullAppMatrix(browser,engine) {
   });
 }
 
-export {newPage,fullAppSetup,geometry,assertStats,asset,base,output};
+export {newPage,fullAppSetup,componentSetup,geometry,assertStats,asset,base,output};
 export async function closeFixtureServer(){await new Promise(resolve=>server.close(resolve));}
 if(process.env.QA_LIBRARY_ONLY!=='1')try {
   for(const engine of engines){

@@ -5494,11 +5494,14 @@ function weeklyCatchupSelectedConfig(own){return weeklyCatchupIsOwner(me)?weekly
 function weeklyCatchupSelectTeam(key){if(!weeklyCatchupIsOwner(me)||!weeklyCatchupScopes().some(function(scope){return scope.teamKey===key;}))return;weeklyCatchupAdminTeam=key;renderTLHome();}
 function weeklyCatchupDispose(forget){if(weeklyCatchupMount)window.PresenceWeeklyCatchup?.dispose(weeklyCatchupMount,{forget:!!forget});if(forget){window.PresenceWeeklyCatchup?.forgetActor(tlHomeViewActor);weeklyCatchupAdminTeam='presence';}weeklyCatchupMount=null;}
 function ensureWeeklyCatchupAssets(){
-  if(window.PresenceWeeklyCatchup&&window.PresenceWeeklyCatchupModel&&window.PresenceTeamWeeklyRecap)return Promise.resolve();
-  if(!weeklyCatchupAssetsPromise)weeklyCatchupAssetsPromise=Promise.all([ensureTeamWeeklyAssets(),new Promise(function(resolve,reject){const link=document.createElement('link');link.rel='stylesheet';link.href='assets/presence-weekly-catchup.css?v=20261130-access-download1';link.onload=resolve;link.onerror=reject;document.head.appendChild(link);}),new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-weekly-catchup-model.js?v=20261130-access-download1';script.onload=resolve;script.onerror=reject;document.head.appendChild(script);})]).then(function(){return new Promise(function(resolve,reject){if(window.PresenceWeeklyCatchup){resolve();return;}const script=document.createElement('script');script.src='assets/presence-weekly-catchup.js?v=20261130-access-download1';script.onload=resolve;script.onerror=reject;document.head.appendChild(script);});}).catch(function(error){weeklyCatchupAssetsPromise=null;throw error;});
+  if(window.PresenceWeeklyCatchup&&window.PresenceWeeklyCatchupModel&&window.PresenceTeamWeeklyRecap&&window.PresenceWeeklyCatchupShare&&window.PresenceWeeklyCatchupRecruiting)return Promise.resolve();
+  const script=function(src){return new Promise(function(resolve,reject){const node=document.createElement('script');node.src=src+'?v=20261201-share-recruiting1';node.onload=resolve;node.onerror=reject;document.head.appendChild(node);});};
+  if(!weeklyCatchupAssetsPromise)weeklyCatchupAssetsPromise=Promise.all([ensureTeamWeeklyAssets(),new Promise(function(resolve,reject){const link=document.createElement('link');link.rel='stylesheet';link.href='assets/presence-weekly-catchup.css?v=20261201-share-recruiting1';link.onload=resolve;link.onerror=reject;document.head.appendChild(link);}),script('assets/presence-weekly-catchup-model.js'),script('assets/presence-weekly-catchup-recruiting.js')]).then(function(){return script('assets/presence-weekly-catchup-share.js');}).then(function(){return script('assets/presence-weekly-catchup.js');}).catch(function(error){weeklyCatchupAssetsPromise=null;throw error;});
   return weeklyCatchupAssetsPromise;
 }
 function weeklyCatchupSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.teamWeeklySalesError)return 'error';return LIVE&&window.__firebaseReady&&ready.sales&&ready.users&&ready.dossier?'ready':'loading';}
+function weeklyCatchupRecruitingSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.weeklyCatchupRecruitingError)return 'error';return LIVE&&window.__firebaseReady&&ready.recruiting?'ready':'loading';}
+function weeklyCatchupRecruiting(cfg,period){const scope=weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return PresenceWeeklyCatchupRecruiting.summarize(state.daisoRecruitDaily,period,{actorUid:me&&me.uid,recordOwnerUid:scope&&scope.ownerUid,teamKey:cfg.teamKey,sourceStatus:weeklyCatchupRecruitingSourceStatus()},PresenceWorkspaceCore);}
 function weeklyCatchupRoster(cfg,period){
   const C=window.PresenceWorkspaceCore,previous=PresenceTeamWeeklyRecap.previousWeek(),current=C.monday(C.dateKey()),users=state.users||{},byUid=new Map(),currentNames=new Set(tlhMembers(cfg).map(function(x){return nk(x.name);}));let unknown=0,employmentUnknown=0;
   const add=function(uid,raw,intervals){const u=users[uid]||{},name=raw.name||u.name;if(!name||isTestName_(name)||isTestBot(u))return;const info=miInfo(name),member=byUid.get(uid)||{uid:uid,name:name,role:raw.role||u.role||'IC',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};member.intervals.push.apply(member.intervals,intervals||[]);byUid.set(uid,member);};
@@ -5529,7 +5532,7 @@ function weeklyCatchupMetrics(cfg,period){
   const stats=PresenceTeamWeeklyRecap.summarize(env,period,30),daily=Array.from({length:7},function(_,i){return {date:PresenceWorkspaceCore.add(period.start,i),recorded:0,missing:0,conflicts:0};});
   env.members.forEach(function(member){PresenceTeamWeeklyRecap.weeklyDays(env,member,period).forEach(function(day,i){if(['complete','na','rally'].includes(day.status))daily[i].recorded++;else if(day.status==='missing')daily[i].missing++;else if(day.status==='conflict')daily[i].conflicts++;});});
   const recorded=daily.reduce(function(sum,d){return sum+d.recorded;},0),known=recorded>0;
-  return {sales:known?stats.sales:null,fieldDays:known?stats.days:null,avg:known?stats.avg:null,participants:known?stats.participants:null,recordedDays:recorded,missingDays:daily.reduce(function(s,d){return s+d.missing;},0),conflictDays:daily.reduce(function(s,d){return s+d.conflicts;},0),membershipUnknown:roster.unknown,employmentUnknown:roster.employmentUnknown,membershipPending:!!state.recapStudioError||cfg.teamKey!=='presence'&&!recapStudioTeamSnapshot(cfg.teamKey),days:daily.map(function(d){return Object.assign(d,{status:d.conflicts?'conflict':d.recorded?(d.missing?'partial':'complete'):'missing'});})};
+  return {sales:known?stats.sales:null,fieldDays:known?stats.days:null,avg:known?stats.avg:null,participants:known?stats.participants:null,rows:stats.rows.map(function(row){return {uid:row.uid,name:row.name,sales:row.sales,fieldDays:row.days,avg:row.avg};}),recordedDays:recorded,missingDays:daily.reduce(function(s,d){return s+d.missing;},0),conflictDays:daily.reduce(function(s,d){return s+d.conflicts;},0),membershipUnknown:roster.unknown,employmentUnknown:roster.employmentUnknown,membershipPending:!!state.recapStudioError||cfg.teamKey!=='presence'&&!recapStudioTeamSnapshot(cfg.teamKey),days:daily.map(function(d){return Object.assign(d,{status:d.conflicts?'conflict':d.recorded?(d.missing?'partial':'complete'):'missing'});})};
 }
 function weeklyCatchupEnv(cfg){
   const actor=me,uid=actor.uid,teamKey=cfg.teamKey,scope=weeklyCatchupScopes().find(function(item){return item.teamKey===teamKey;}),recordOwnerUid=scope&&scope.ownerUid;
@@ -5537,8 +5540,9 @@ function weeklyCatchupEnv(cfg){
   const canEdit=function(){const own=tlHomeConfig(me);return valid()&&uid===recordOwnerUid&&own&&own.teamKey===teamKey;};
   const path=function(start){if(!valid())throw Error('로그인 계정이나 조회 팀이 변경됐어요. 다시 열어 주세요.');const week=PresenceWeeklyCatchupModel.weekForDate(start,PresenceWorkspaceCore);if(week.start!==start)throw Error('주간 시작일을 확인해 주세요.');return 'userPreferences/'+recordOwnerUid+'/weeklyCatchups/'+start;};
   return {
-    actor:actor,config:cfg,recordOwnerUid:recordOwnerUid,readOnly:!canEdit(),authorized:valid(),sourceStatus:weeklyCatchupSourceStatus(),scopeOptions:weeklyCatchupIsOwner(actor)?weeklyCatchupScopes():[],onSelectScope:weeklyCatchupSelectTeam,
+    actor:actor,config:cfg,recordOwnerUid:recordOwnerUid,readOnly:!canEdit(),authorized:valid(),assertCurrent:valid,sourceStatus:weeklyCatchupSourceStatus(),scopeOptions:weeklyCatchupIsOwner(actor)?weeklyCatchupScopes():[],onSelectScope:weeklyCatchupSelectTeam,
     metrics:function(period){return weeklyCatchupMetrics(cfg,period);},
+    recruiting:function(period){if(!valid())return {enabled:false,status:'disabled',total:null,knownDays:0,missingDays:0,ownerName:''};return weeklyCatchupRecruiting(cfg,period);},
     subscribe:function(start,onValue,onError){
       if(!LIVE||!window.__firebaseReady){queueMicrotask(function(){onError(Error('로그인 연결을 확인한 뒤 다시 열어 주세요.'));});return function(){};}
       let alive=true;
@@ -5909,7 +5913,7 @@ async function reconcileAuthProfiles(){
   else window.__authProfileRetryCount=0;
 }
 async function logout(){
-  presenceUsageDispose();
+  presenceUsageDispose();state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   document.body.classList.remove('presence-recap-lab-route');
   window.PresenceTeamWeeklyNotice?.dispose?.();
   window.PresenceTeamWeeklyRecap?.dispose?.(document.getElementById('teamWeeklyRecapRoot'));
@@ -10807,7 +10811,7 @@ async function waitForFirebaseReady(ms){
 }
 async function initFirebase(generation){
   if(!LIVE){window.__firebaseReady=true;return true;}
-  window.__firebaseReady=false;
+  window.__firebaseReady=false;state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   try{
   const appMod=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
   const fb=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
@@ -10891,7 +10895,7 @@ async function initFirebase(generation){
   DB.on('comp',v=>{if(v)state.comp=v;renderComp();if(typeof renderCoopRank==='function'){try{renderCoopRank();}catch(e){}}});
   DB.on('daisoCompetition',v=>{state.daisoCompetition=v||{};renderDaisoCompetition();});
   subscribeTeamContacts();
-  DB.on('daisoRecruitDaily',v=>{state.daisoRecruitDaily=v||{};if(me)renderRecruitDaily();renderDaisoCompetition();});
+  DB.on('daisoRecruitDaily',v=>{state.daisoRecruitDaily=v||{};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=true;if(me)renderRecruitDaily();renderDaisoCompetition();if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();},function(){state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=true;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
   if(me&&isFounder(me))DB.on('recruitingDeskBookings/admin',v=>{state.recruitingDeskBookings=state.recruitingDeskBookings||{};state.recruitingDeskBookings.admin=v||{};renderRecruitDaily();});
   DB.on('notices',v=>{state.notices=v?Object.values(v):[];renderNotices()});
   DB.on('gb',v=>{state.gb=v?Object.values(v):[];renderGb()});
