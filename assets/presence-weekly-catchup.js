@@ -29,7 +29,7 @@
     function metrics(){return M.effectiveMetrics(source(),state.record.manualOverride);}
     function isCurrent(){if(stopped||!host.isConnected||!authorized(currentEnv)||currentEnv.actor.uid!==owner||currentEnv.config.teamKey!==teamKey||(currentEnv.recordOwnerUid||owner)!==recordOwner)return false;try{return typeof currentEnv.assertCurrent!=='function'||currentEnv.assertCurrent()!==false;}catch(error){return false;}}
     function clearCopyPreview(){copyEpoch++;host.querySelector('[data-catchup-copy-preview]')?.remove();}
-    function recruiting(){try{return typeof currentEnv.recruiting==='function'?currentEnv.recruiting(period):{enabled:false};}catch(error){return {enabled:teamKey==='presence'&&recordOwner===owner,status:'error',total:null};}}
+    function recruiting(){try{return typeof currentEnv.recruiting==='function'?currentEnv.recruiting(period):{enabled:false};}catch(error){return {enabled:owner==='admin'&&teamKey==='presence'&&recordOwner==='admin',mode:'camp',status:'error',fields:{}};}}
     function memberRows(auto){return Array.isArray(auto.rows)?auto.rows.map(row=>({uid:String(row.uid||''),name:String(row.name||''),sales:row.sales,fieldDays:row.fieldDays??row.days,avg:row.avg})):[];}
     function waitingForOwnRecord(){return !readOnly()&&!state.loaded&&!state.dirty;}
     function shareAllowed(){return isCurrent()&&!Object.values(state.invalid).some(Boolean)&&!waitingForOwnRecord()&&!(readOnly()&&(!state.loaded||state.error||!state.exists));}
@@ -48,7 +48,7 @@
     }
     function installShareSections(){
       const members=document.createElement('section');members.className='pwc-members';members.setAttribute('aria-labelledby','pwc-members-title');members.innerHTML='<div class="pwc-subheading"><h3 id="pwc-members-title">팀원별 필드 기록</h3><span>원본 자동 집계</span></div><div data-catchup-members></div><p class="pwc-source-caption" data-catchup-members-caption></p>';host.querySelector('[data-catchup-caption]').after(members);
-      if(recruiting().enabled){const recruit=document.createElement('section');recruit.className='pwc-recruiting';recruit.setAttribute('aria-labelledby','pwc-recruiting-title');recruit.innerHTML='<div class="pwc-subheading"><h3 id="pwc-recruiting-title">지난주 리쿠르팅</h3><span data-catchup-recruiting-status>연결 확인 중</span></div><div class="pwc-recruiting-values"><div><span>본인 기록</span><strong data-catchup-recruiting="total">—</strong><small>건</small></div></div><p class="pwc-source-caption" data-catchup-recruiting-caption></p>';host.querySelector('.pwc-performance').after(recruit);}
+      if(recruiting().enabled){const recruit=document.createElement('section');recruit.className='pwc-recruiting';recruit.setAttribute('aria-labelledby','pwc-recruiting-title');recruit.innerHTML='<div class="pwc-subheading"><div><p class="pwc-eyebrow">RECRUITING · CREW CAMP</p><h3 id="pwc-recruiting-title">선택 주간 리쿠르팅</h3></div><span data-catchup-recruiting-status>연결 확인 중</span></div><div class="pwc-funnel" data-catchup-funnel></div><p class="pwc-source-caption" data-catchup-recruiting-caption></p><div class="pwc-recruiting-daily" data-catchup-recruiting-daily hidden></div><button type="button" data-catchup-recruiting-retry hidden>리쿠르팅 다시 연결</button>';host.querySelector('.pwc-performance').after(recruit);}
       const copy=host.querySelector('[data-catchup-copy]');copy.innerHTML=icon('copy')+'카톡용 복사';const actions=host.querySelector('.pwc-main-actions');const share=document.createElement('button');share.type='button';share.dataset.catchupShareText='';share.textContent='공유';share.hidden=typeof navigator.share!=='function';actions.insertBefore(share,copy.nextSibling);
       const images=document.createElement('section');images.className='pwc-image-share';images.setAttribute('aria-labelledby','pwc-image-share-title');images.innerHTML='<div><h3 id="pwc-image-share-title">캐치업을 이미지로</h3><p>기간·팀 실적·팀원별 기록·메모를 한눈에 보는 공유 카드로 만들어요.</p></div><button type="button" data-catchup-image-prepare>공유 이미지 만들기</button><p data-catchup-image-status role="status" aria-live="polite"></p><div class="pwc-image-results" data-catchup-image-results></div>';host.querySelector('.pwc-footer').append(images);
     }
@@ -92,10 +92,12 @@
       host.querySelector('[data-catchup-members-caption]').textContent=effective.salesManual||effective.fieldDaysManual||effective.avgManual?'위 총계에는 수동 조정값이 있어요. 팀원별 표는 원본 기록이므로 합계가 다를 수 있습니다.':'실제 입력이 확인된 근무일만 합산해요. 0건을 입력한 근무일은 포함하고 NA는 제외합니다.';
     }
     function paintRecruiting(){
-      const value=recruiting(),section=host.querySelector('.pwc-recruiting');if(!section)return;if(!value.enabled){section.remove();return;}const status=value.status||'loading',ready=status==='ready';
-      host.querySelector('[data-catchup-recruiting="total"]').textContent=ready?fmt(value.total):'—';
-      host.querySelector('[data-catchup-recruiting-status]').textContent=status==='error'?'연결 확인 필요':status==='loading'?'불러오는 중':value.missingDays?'확인된 기록':'주간 기록';
-      host.querySelector('[data-catchup-recruiting-caption]').textContent=value.message||(status==='error'?'리쿠르팅 기록을 불러오지 못했어요. 미입력으로 표시하지 않습니다.':status==='loading'?'선택한 주간의 리쿠르팅 기록을 확인하고 있어요.':value.total===null?'이 주간의 리쿠르팅 입력을 기다리고 있어요.':value.missingDays?'입력이 확인된 '+value.knownDays+'일만 반영했어요. 미입력 '+value.missingDays+'일은 0으로 계산하지 않습니다.':'선택한 주간에 본인이 입력한 리쿠르팅 기록입니다.');
+      const value=recruiting(),section=host.querySelector('.pwc-recruiting');if(!section)return;if(!value.enabled){section.remove();return;}const status=value.status||'loading';
+      const rows=M.recruitingRows(value),item=(row)=>'<strong data-catchup-recruiting="'+row.key+'">'+(status==='ready'?fmt(row.total):'—')+'</strong><small>'+row.unit+'</small>';host.querySelector('[data-catchup-funnel]').innerHTML=rows.slice(0,4).map(row=>'<article class="pwc-funnel-card"><span>'+esc(row.label)+'</span><div>'+item(row)+'</div></article>').join('')+'<p class="pwc-funnel-outcomes">'+rows.slice(4).map(row=>'<span>'+row.label+' '+item(row)+'</span>').join('')+'</p>';
+      host.querySelector('[data-catchup-recruiting-status]').textContent=status==='error'?'연결 확인 필요':status==='loading'?'불러오는 중':'성장 기록 연동';
+      host.querySelector('[data-catchup-recruiting-caption]').textContent=M.recruitingCaption(value);
+      const daily=host.querySelector('[data-catchup-recruiting-daily]'),records=Array.isArray(value.daily)?value.daily:[];daily.hidden=!records.length;daily.innerHTML=records.length?'<b>일별 입력 참고</b><p>위 성장 기록에 합산하지 않은 별도 입력입니다.</p>'+records.map(field=>'<span>'+({recruit:'리쿠르팅',showup:'쇼업',starter:'스타터'})[field.key]+' <strong>'+fmt(field.total)+'건</strong><small>기록 '+field.knownDays+'/7일 · 미입력 '+field.missingDays+'일</small></span>').join(''):'';
+      host.querySelector('[data-catchup-recruiting-retry]').hidden=status!=='error';
     }
     function paintStatus(){
       const status=host.querySelector('[data-catchup-status]'),save=host.querySelector('[data-catchup-save]'),copy=host.querySelector('[data-catchup-copy]'),invalid=Object.values(state.invalid).some(Boolean);
@@ -120,6 +122,7 @@
       host.querySelector('[data-catchup-copy]').onclick=copy;
       host.querySelector('[data-catchup-share-text]').onclick=shareText;
       host.querySelector('[data-catchup-image-prepare]').onclick=prepareImages;
+      const recruitingRetry=host.querySelector('[data-catchup-recruiting-retry]');if(recruitingRetry)recruitingRetry.onclick=()=>{if(isCurrent())currentEnv.retryRecruiting?.();};
       host.querySelector('[data-catchup-reload]').onclick=()=>subscribe(false);
     }
     function selectWeek(value){if(state.saving)return;try{period=M.weekForDate(value,C);copied=false;render();subscribe();}catch(error){state.error=safeError(error);paintStatus();}}

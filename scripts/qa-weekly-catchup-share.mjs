@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {ACTORS,fixture,catchupStore,catchupRecord,WEEK_START} from './fixtures/weekly-catchup-fixture.mjs';
-import {expectedRows,assertIndependentRowTotals,LONG_NOTES,LONG_TEAM_NAME,LONG_MEMBER_NAME,recruitingRecords,RECRUITING_DAYS,RECRUITING_TOTAL} from './fixtures/weekly-catchup-share-fixture.mjs';
+import {expectedRows,assertIndependentRowTotals,LONG_NOTES,LONG_TEAM_NAME,LONG_MEMBER_NAME,recruitingRecords} from './fixtures/weekly-catchup-share-fixture.mjs';
 import {inspectCanvasPng} from './fixtures/png-proof.mjs';
+import {CAMP_PATH,campCandidates,funnelRecords,EXPECTED_FUNNEL} from './fixtures/weekly-catchup-funnel-fixture.mjs';
 process.env.QA_LIBRARY_ONLY='1';process.env.PRESENCE_QA_OUT||='/Users/jaeyoung5178/Documents/ChatGPT/리캡/output/weekly-catchup-share-20261201/local';
 const qa=await import('./qa-weekly-catchup.mjs');
 const require=createRequire(import.meta.url),{chromium,webkit}=require('/Users/jaeyoung5178/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
@@ -12,7 +13,7 @@ const groups=new Set((process.env.QA_GROUPS||'matrix,files,source,stale,recruit,
 const normalized=value=>String(value).normalize('NFC').replace(/\s+/g,'');
 async function check(name,fn){try{await fn();reports.push({name,pass:true});console.log('PASS',name);}catch(error){reports.push({name,pass:false,error:error.stack});console.error('FAIL',name,error.message);}}
 async function enter(page,role,{records={}}={}){
- await qa.fullAppSetup(page,role,{records:{...catchupStore(),...recruitingRecords(),...records}});
+ await qa.fullAppSetup(page,role,{records:{...catchupStore(),...recruitingRecords(),...funnelRecords(),...records}});
  await installCapture(page);
  await page.evaluate(()=>window.__qaCatchupReadStart=__qaSDKReads.length);
  if(role!=='member'){await page.locator('[data-tlh-view="catchup"]').click();await page.locator('[data-catchup-note="good"]').waitFor();await page.waitForTimeout(80);}
@@ -41,7 +42,8 @@ async function assertRows(page,role,expected=expectedRows(role)){
 async function copyText(page){await page.locator('[data-catchup-copy]').click();return page.evaluate(()=>__qaCopies.at(-1));}
 async function prepareImage(page){await page.locator('[data-catchup-image-prepare]').click();await page.locator('[data-catchup-image-download]').first().waitFor({timeout:25000});}
 async function emitDoc(page,owner,value,error=false){const path='userPreferences/'+owner+'/weeklyCatchups/'+WEEK_START;await page.evaluate(({path,value,error})=>{for(const item of __qaSDKSubscribers.get(path)||[])if(error){const e=Error('Permission denied');e.code='PERMISSION_DENIED';item.onError?.(e);}else item.callback(value);},{path,value,error});await page.waitForTimeout(35);}
-async function assertNoRecruit(page){assert.equal(await page.locator('[data-catchup-recruiting]').count(),0);assert.doesNotMatch(await page.locator('#tlWeeklyCatchupMount').innerText(),/리쿠르팅/);assert.equal(await page.evaluate(()=>__qaSDKReads.slice(__qaCatchupReadStart).filter(path=>path.startsWith('daisoRecruitDaily')).length),0,'feature makes no recruiting reads outside admin own Presence');}
+async function emitCamp(page,value){await page.evaluate(({path,value})=>{__qaSDKDocs[path]=value;for(const item of __qaSDKSubscribers.get(path)||[])item.callback(structuredClone(value));},{path:CAMP_PATH,value});await page.waitForTimeout(35);}
+async function assertNoRecruit(page){assert.equal(await page.locator('[data-catchup-recruiting]').count(),0);assert.doesNotMatch(await page.locator('#tlWeeklyCatchupMount').innerText(),/리쿠르팅/);assert.equal(await page.evaluate(path=>__qaSDKReads.slice(__qaCatchupReadStart).filter(p=>p===path).length,CAMP_PATH),0,'feature makes no private recruiting reads outside admin own Presence');}
 
 try{for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
  const browser=await(engine==='webkit'?webkit.launch({headless:true}):chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'}));
@@ -71,8 +73,8 @@ try{for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
     await qa.assertStats(page,fixture().expected[role]);const actual=await assertRows(page,role);assertIndependentRowTotals(assert,actual,fixture().expected[role]);
     const text=await copyText(page);assert.match(text,/26\.11\.23\s*~\s*26\.11\.29/);assert.match(text,/지난주 달성 세일즈/);assert.match(text,/지난주.*필드/);for(const row of expectedRows(role))assert(text.includes(row.name),'copy includes source member '+row.name);
     if(role==='admin'){
-     await page.locator('[data-catchup-recruiting]').waitFor();assert.match(await page.locator('[data-catchup-recruiting]').innerText(),new RegExp('(?:^|\\D)'+RECRUITING_TOTAL+'(?:\\D|$)'));assert.match(text,/리쿠르팅/);
-     const reads=await page.evaluate(()=>__qaSDKReads.slice(__qaCatchupReadStart).filter(path=>path.startsWith('daisoRecruitDaily')));assert.equal(reads.length,0,'catch-up uses the existing shared state without a new source query');assert.doesNotMatch(text,/999999/,'other user values are not aggregated or copied');
+     await page.locator('[data-catchup-recruiting="opened"]').waitFor();assert.equal(await page.locator('[data-catchup-recruiting="opened"]').innerText(),String(EXPECTED_FUNNEL.opened));assert.match(text,/리쿠르팅/);
+     const reads=await page.evaluate(path=>__qaSDKReads.slice(__qaCatchupReadStart).filter(p=>p===path),CAMP_PATH);assert.equal(reads.length,1,'catch-up lazily subscribes once to the actual personal Crew Camp source');assert.doesNotMatch(text,/999999/,'other user values are not aggregated or copied');
      for(const [team,rowRole]of[['fuse','leader'],['youngwave','youngwave']]){await page.evaluate(()=>window.__qaCatchupReadStart=__qaSDKReads.length);await page.locator('[data-catchup-team]').selectOption(team);await page.waitForTimeout(65);await assertRows(page,rowRole);await assertNoRecruit(page);const foreignCopy=await copyText(page);assert.doesNotMatch(foreignCopy,/리쿠르팅/);assert(await page.locator('[data-catchup-note]').evaluateAll(rows=>rows.every(row=>row.readOnly)));}
      await page.locator('[data-catchup-team]').selectOption('presence');await page.waitForTimeout(65);
     }else{await assertNoRecruit(page);assert.doesNotMatch(text,/리쿠르팅/);}
@@ -128,15 +130,14 @@ try{for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
     await prepareImage(page);await emitDoc(page,'umqn54ujf',null,true);assert.equal(await page.locator('[data-catchup-image-download]').count(),0,'private read error clears PNG');assert.deepEqual(errors,[]);
    }finally{await context.close();}
   });
-  if(groups.has('recruit'))await check(engine+' admin-own recruiting coverage, explicit zero, source changes and foreign-scope exclusion',async()=>{
+  if(groups.has('recruit'))await check(engine+' admin-own Crew Camp source, honest zero/error and foreign-scope exclusion',async()=>{
    const {page,context,errors}=await qa.newPage(browser,390);try{
-    await enter(page,'admin');assert.equal(await page.locator('[data-catchup-recruiting="total"]').innerText(),String(RECRUITING_TOTAL));await prepareImage(page);let draw=await page.evaluate(()=>__qaDraws.map(row=>row.text).join(''));assert.match(draw,/리쿠르팅/);assert.doesNotMatch(draw,/999999/);
-    await page.evaluate(()=>{state.daisoRecruitDaily['2026-11-25'].admin.recruit=4;renderTLHome();});assert.equal(await page.locator('[data-catchup-image-download]').count(),0,'recruiting source update invalidates prepared images');assert.equal(await page.locator('[data-catchup-recruiting="total"]').innerText(),'11');
-    await page.evaluate(()=>{for(const record of Object.values(state.daisoRecruitDaily))delete record.admin;renderTLHome();});assert.equal(await page.locator('[data-catchup-recruiting="total"]').innerText(),'—','no records is unknown rather than zero');assert.doesNotMatch(await copyText(page),/리쿠르팅[^\n]*:\s*0(?:\D|$)/);
-    await page.evaluate(days=>{state.daisoRecruitDaily=Object.fromEntries(days.map(date=>[date,{admin:{recruit:0},'synthetic-unrelated-owner':{recruit:999999}}]));renderTLHome();},RECRUITING_DAYS);assert.equal(await page.locator('[data-catchup-recruiting="total"]').innerText(),'0','seven explicit zero days really are zero');
-    await page.evaluate(()=>{state.weeklyCatchupRecruitingError='Synthetic permission denied';renderTLHome();});assert.equal(await page.locator('[data-catchup-recruiting="total"]').innerText(),'—');assert.match(await page.locator('.pwc-recruiting').innerText(),/확인|불러오지|연결/);assert.doesNotMatch(await page.locator('.pwc-recruiting').innerText(),/입력을 기다리/,'read error is not empty data');
-    await page.evaluate(()=>{state.weeklyCatchupRecruitingError='';__presenceWorkspaceBaseReady.recruiting=false;renderTLHome();});assert.equal(await page.locator('[data-catchup-recruiting="total"]').innerText(),'—');assert.match(await page.locator('.pwc-recruiting').innerText(),/불러오|확인/);
-    await page.evaluate(()=>{__presenceWorkspaceBaseReady.recruiting=true;renderTLHome();});await page.locator('[data-catchup-team]').selectOption('fuse');await page.waitForTimeout(50);await assertNoRecruit(page);await page.evaluate(()=>__qaDraws=[]);await prepareImage(page);draw=await page.evaluate(()=>__qaDraws.map(row=>row.text).join(''));assert.doesNotMatch(draw,/리쿠르팅/,'admin foreign team PNG has no recruiting block or placeholder');assert.doesNotMatch(await copyText(page),/리쿠르팅/);
+    await enter(page,'admin');assert.equal(await page.locator('[data-catchup-recruiting="opened"]').innerText(),String(EXPECTED_FUNNEL.opened));await prepareImage(page);let draw=await page.evaluate(()=>__qaDraws.map(row=>row.text).join(''));assert.match(draw,/리쿠르팅/);assert.doesNotMatch(draw,/999999/);
+    const late=campCandidates();late.pending.events.lateOpened={type:'opened',day:'2026-11-29',at:100};await emitCamp(page,late);assert.equal(await page.locator('[data-catchup-image-download]').count(),0,'recruiting source update invalidates prepared images');assert.equal(await page.locator('[data-catchup-recruiting="opened"]').innerText(),'8');
+    await emitCamp(page,{});assert.equal(await page.locator('[data-catchup-recruiting="opened"]').innerText(),'0','successfully read empty event source really is zero');
+    await page.evaluate(()=>{state.weeklyCatchupCampStatus='error';renderTLHome();});assert.equal(await page.locator('[data-catchup-recruiting="opened"]').innerText(),'—');assert.match(await page.locator('.pwc-recruiting').innerText(),/확인|불러오지|연결/);assert.doesNotMatch(await page.locator('.pwc-recruiting').innerText(),/입력을 기다리/,'read error is not empty data');
+    await page.evaluate(()=>{state.weeklyCatchupCampStatus='loading';renderTLHome();});assert.equal(await page.locator('[data-catchup-recruiting="opened"]').innerText(),'—');assert.match(await page.locator('.pwc-recruiting').innerText(),/불러오|확인/);
+    await page.evaluate(()=>{state.weeklyCatchupCampStatus='ready';window.__qaCatchupReadStart=__qaSDKReads.length;renderTLHome();});await page.locator('[data-catchup-team]').selectOption('fuse');await page.waitForTimeout(50);await assertNoRecruit(page);await page.evaluate(()=>__qaDraws=[]);await prepareImage(page);draw=await page.evaluate(()=>__qaDraws.map(row=>row.text).join(''));assert.doesNotMatch(draw,/리쿠르팅/,'admin foreign team PNG has no recruiting block or placeholder');assert.doesNotMatch(await copyText(page),/리쿠르팅/);
     const normalFiles=[];for(let index=0;index<await page.locator('[data-catchup-image-download]').count();index++){const pending=page.waitForEvent('download');await page.locator('[data-catchup-image-download="'+index+'"]').click();const download=await pending,path=qa.output+'/'+engine+'-normal-fuse-page-'+(index+1)+'.png';await download.saveAs(path);normalFiles.push({path,...inspectCanvasPng(await readFile(path))});}reports.push({name:engine+' normal readonly FUSE image evidence',pass:true,files:normalFiles});
     await page.screenshot({path:qa.output+'/'+engine+'-admin-fuse-readonly-image.png',fullPage:true,animations:'disabled'});
     await emitDoc(page,'umqn54ujf',null);assert.equal(await page.locator('[data-catchup-image-download]').count(),0,'readonly document deletion removes cached images');assert.equal(await page.locator('[data-catchup-image-prepare]').isDisabled(),true);

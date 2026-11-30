@@ -79,6 +79,18 @@
     function recruiting(){
       var value=data.recruiting;if(!value.enabled)return;
       section('임재영 개인 리쿠르팅',136);
+      if(value.mode==='camp'){
+        var rows=M.recruitingRows(value),gap=20,w=(CONTENT-gap)/2;
+        for(var i=0;i<4;i+=2){
+          var pair=rows.slice(i,i+2),size=48,pieces=pair.map(function(row){return wrapped(row.display,w-48,size,700);}),h=Math.max.apply(Math,pieces.map(function(part){return part.length;}))*64+100;
+          if(space(h+22))section('임재영 개인 리쿠르팅 (계속)',h+22);
+          pair.forEach(function(row,index){var x=MARGIN+index*(w+gap);rect(x,y,w,h,COLORS.white,18);text(row.label,x+24,y+20,40,600);pieces[index].forEach(function(part,line){text(part,x+24,y+78+line*64,size,700);});});y+=h+22;
+        }
+        lines(rows.slice(4).map(function(row){return row.label+' '+row.display;}).join('   ·   '),{size:40,lineHeight:58,color:COLORS.muted});y+=12;
+        lines(value.status==='ready'?'Crew Camp 성장 기록 · 단계별 발생일 기준':M.recruitingCaption(value),{size:36,lineHeight:52,color:COLORS.muted});if(value.status==='ready'&&value.invalidEvents)lines('날짜 확인이 필요한 이력 '+value.invalidEvents+'건 제외',{size:36,lineHeight:52,color:COLORS.muted});y+=20;
+        if(value.daily.length){section('일별 입력 참고 · 별도 기록',60);lines('위 성장 기록에 합산하지 않은 일별 입력입니다.',{size:36,lineHeight:52,color:COLORS.muted});value.daily.forEach(function(field){lines(({recruit:'리쿠르팅',showup:'쇼업',starter:'스타터'})[field.key]+' '+number(field.total)+'건 · 기록 '+field.knownDays+'/7일 · 미입력 '+field.missingDays+'일',{size:36,lineHeight:52,color:COLORS.muted});});y+=20;}
+        return;
+      }
       var total=value.status==='error'?'확인 불가':value.status==='loading'?'불러오는 중':number(value.total)+(value.total===null?'':'건');
       lines(total,{size:58,lineHeight:76,weight:700});
       lines('기록 확인 '+value.knownDays+'/7일 · 미입력 '+value.missingDays+'일',{size:36,lineHeight:52,color:COLORS.muted});y+=24;
