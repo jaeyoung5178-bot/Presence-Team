@@ -5487,21 +5487,32 @@ function presenceTLWorkspaceOpenRegistration(request){if(!me||!isFounder(me))ret
 let tlHomeView='manage',tlHomeViewActor='';
 function tlhSetView(value){if(!['manage','weekly','catchup'].includes(value))return;tlHomeView=value;renderTLHome();document.querySelector('[data-tlh-view="'+value+'"]')?.focus({preventScroll:true});}
 /* Catch-up documents are private owner leaves; the source sales remain read-only. */
-let weeklyCatchupAssetsPromise=null,weeklyCatchupMount=null,weeklyCatchupAdminTeam='presence';
+let weeklyCatchupAssetsPromise=null,weeklyCatchupMount=null,weeklyCatchupAdminTeam='presence',weeklyCatchupCampSubscription=null,weeklyCatchupCampGeneration=0;
 function weeklyCatchupScopes(){return Object.entries(TL_HOME_CONFIGS).map(function(pair){return Object.assign({},pair[1],{ownerUid:pair[0],uid:pair[0]});});}
 function weeklyCatchupIsOwner(actor){const owner=weeklyCatchupScopes().find(function(scope){return scope.teamKey==='presence';});return !!(actor&&actor.status==='active'&&owner&&actor.uid===owner.ownerUid&&tlHomeConfig(actor));}
 function weeklyCatchupSelectedConfig(own){return weeklyCatchupIsOwner(me)?weeklyCatchupScopes().find(function(scope){return scope.teamKey===weeklyCatchupAdminTeam;})||own:own;}
 function weeklyCatchupSelectTeam(key){if(!weeklyCatchupIsOwner(me)||!weeklyCatchupScopes().some(function(scope){return scope.teamKey===key;}))return;weeklyCatchupAdminTeam=key;renderTLHome();}
-function weeklyCatchupDispose(forget){if(weeklyCatchupMount)window.PresenceWeeklyCatchup?.dispose(weeklyCatchupMount,{forget:!!forget});if(forget){window.PresenceWeeklyCatchup?.forgetActor(tlHomeViewActor);weeklyCatchupAdminTeam='presence';}weeklyCatchupMount=null;}
+function weeklyCatchupDispose(forget){weeklyCatchupRecruitingStop();if(weeklyCatchupMount)window.PresenceWeeklyCatchup?.dispose(weeklyCatchupMount,{forget:!!forget});if(forget){window.PresenceWeeklyCatchup?.forgetActor(tlHomeViewActor);weeklyCatchupAdminTeam='presence';}weeklyCatchupMount=null;}
 function ensureWeeklyCatchupAssets(){
   if(window.PresenceWeeklyCatchup&&window.PresenceWeeklyCatchupModel&&window.PresenceTeamWeeklyRecap&&window.PresenceWeeklyCatchupShare&&window.PresenceWeeklyCatchupRecruiting)return Promise.resolve();
-  const script=function(src){return new Promise(function(resolve,reject){const node=document.createElement('script');node.src=src+'?v=20261201-share-recruiting1';node.onload=resolve;node.onerror=reject;document.head.appendChild(node);});};
-  if(!weeklyCatchupAssetsPromise)weeklyCatchupAssetsPromise=Promise.all([ensureTeamWeeklyAssets(),new Promise(function(resolve,reject){const link=document.createElement('link');link.rel='stylesheet';link.href='assets/presence-weekly-catchup.css?v=20261201-share-recruiting2';link.onload=resolve;link.onerror=reject;document.head.appendChild(link);}),script('assets/presence-weekly-catchup-model.js'),script('assets/presence-weekly-catchup-recruiting.js')]).then(function(){return script('assets/presence-weekly-catchup-share.js');}).then(function(){return script('assets/presence-weekly-catchup.js');}).catch(function(error){weeklyCatchupAssetsPromise=null;throw error;});
+  const script=function(src){return new Promise(function(resolve,reject){const node=document.createElement('script');node.src=src+'?v=20261201-recruiting-funnel1';node.onload=resolve;node.onerror=reject;document.head.appendChild(node);});};
+  if(!weeklyCatchupAssetsPromise)weeklyCatchupAssetsPromise=Promise.all([ensureTeamWeeklyAssets(),new Promise(function(resolve,reject){const link=document.createElement('link');link.rel='stylesheet';link.href='assets/presence-weekly-catchup.css?v=20261201-recruiting-funnel1';link.onload=resolve;link.onerror=reject;document.head.appendChild(link);}),script('assets/presence-weekly-catchup-model.js'),script('assets/presence-weekly-catchup-recruiting.js')]).then(function(){return script('assets/presence-weekly-catchup-share.js');}).then(function(){return script('assets/presence-weekly-catchup.js');}).catch(function(error){weeklyCatchupAssetsPromise=null;throw error;});
   return weeklyCatchupAssetsPromise;
 }
 function weeklyCatchupSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.teamWeeklySalesError)return 'error';return LIVE&&window.__firebaseReady&&ready.sales&&ready.users&&ready.dossier?'ready':'loading';}
 function weeklyCatchupRecruitingSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.weeklyCatchupRecruitingError)return 'error';return LIVE&&window.__firebaseReady&&ready.recruiting?'ready':'loading';}
-function weeklyCatchupRecruiting(cfg,period){const scope=weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return PresenceWeeklyCatchupRecruiting.summarize(state.daisoRecruitDaily,period,{actorUid:me&&me.uid,recordOwnerUid:scope&&scope.ownerUid,teamKey:cfg.teamKey,sourceStatus:weeklyCatchupRecruitingSourceStatus()},PresenceWorkspaceCore);}
+function weeklyCatchupRecruitingAllowed(cfg){const scope=cfg&&weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return !!(me&&me.uid==='admin'&&me.status==='active'&&weeklyCatchupIsOwner(me)&&scope&&scope.ownerUid==='admin'&&cfg.teamKey==='presence'&&weeklyCatchupAdminTeam==='presence'&&curTab==='tlhome'&&tlHomeView==='catchup');}
+function weeklyCatchupRecruitingStop(){weeklyCatchupCampGeneration++;const active=weeklyCatchupCampSubscription;weeklyCatchupCampSubscription=null;if(active&&typeof active.off==='function'){try{active.off();}catch(error){}}state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='loading';}
+function weeklyCatchupRecruitingSubscribe(cfg){
+  if(!weeklyCatchupRecruitingAllowed(cfg)||!LIVE||!window.__firebaseReady){if(weeklyCatchupCampSubscription)weeklyCatchupRecruitingStop();return;}
+  if(weeklyCatchupCampSubscription)return;
+  const ticket=++weeklyCatchupCampGeneration,active={off:null};weeklyCatchupCampSubscription=active;state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='loading';
+  const valid=()=>weeklyCatchupCampSubscription===active&&ticket===weeklyCatchupCampGeneration&&weeklyCatchupRecruitingAllowed(cfg);
+  const refresh=()=>{if(valid())renderTLHome();};
+  try{active.off=DB.on('userPreferences/admin/recruitingCamp/candidates',function(value){if(!valid())return;try{state.weeklyCatchupCampCandidates=PresenceWeeklyCatchupRecruiting.projectCandidates(value);state.weeklyCatchupCampStatus='ready';}catch(error){state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='error';}refresh();},function(){if(!valid())return;state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='error';refresh();});}catch(error){state.weeklyCatchupCampStatus='error';refresh();}
+}
+function weeklyCatchupRecruiting(cfg,period){const scope=weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return PresenceWeeklyCatchupRecruiting.summarizeCamp(state.weeklyCatchupCampCandidates,period,{actorUid:weeklyCatchupRecruitingAllowed(cfg)?me.uid:'',recordOwnerUid:scope&&scope.ownerUid,teamKey:cfg.teamKey,sourceStatus:state.weeklyCatchupCampStatus},PresenceWorkspaceCore,{daily:state.daisoRecruitDaily,dailyStatus:weeklyCatchupRecruitingSourceStatus()});}
+window.addEventListener('presence:firebase-ready',function(){if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
 function weeklyCatchupRoster(cfg,period){
   const C=window.PresenceWorkspaceCore,previous=PresenceTeamWeeklyRecap.previousWeek(),current=C.monday(C.dateKey()),users=state.users||{},byUid=new Map(),currentNames=new Set(tlhMembers(cfg).map(function(x){return nk(x.name);}));let unknown=0,employmentUnknown=0;
   const add=function(uid,raw,intervals){const u=users[uid]||{},name=raw.name||u.name;if(!name||isTestName_(name)||isTestBot(u))return;const info=miInfo(name),member=byUid.get(uid)||{uid:uid,name:name,role:raw.role||u.role||'IC',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};member.intervals.push.apply(member.intervals,intervals||[]);byUid.set(uid,member);};
@@ -5543,6 +5554,7 @@ function weeklyCatchupEnv(cfg){
     actor:actor,config:cfg,recordOwnerUid:recordOwnerUid,readOnly:!canEdit(),authorized:valid(),assertCurrent:valid,sourceStatus:weeklyCatchupSourceStatus(),scopeOptions:weeklyCatchupIsOwner(actor)?weeklyCatchupScopes():[],onSelectScope:weeklyCatchupSelectTeam,
     metrics:function(period){return weeklyCatchupMetrics(cfg,period);},
     recruiting:function(period){if(!valid())return {enabled:false,status:'disabled',total:null,knownDays:0,missingDays:0,ownerName:''};return weeklyCatchupRecruiting(cfg,period);},
+    retryRecruiting:function(){if(!valid()||!weeklyCatchupRecruitingAllowed(cfg))return;weeklyCatchupRecruitingStop();weeklyCatchupRecruitingSubscribe(cfg);renderTLHome();},
     subscribe:function(start,onValue,onError){
       if(!LIVE||!window.__firebaseReady){queueMicrotask(function(){onError(Error('로그인 연결을 확인한 뒤 다시 열어 주세요.'));});return function(){};}
       let alive=true;
@@ -5570,7 +5582,7 @@ function renderWeeklyCatchup(root,cfg){
   if(!weeklyCatchupMount||!weeklyCatchupMount.isConnected||weeklyCatchupMount.dataset.actor!==me.uid){weeklyCatchupDispose(false);root.innerHTML='<header class="ptw-tl-header"><div><small>TL HOME · '+esc(cfg.teamName)+'</small><h1>'+esc(me.name)+' <span>'+(cfg.kind==='aop'?'AOP':'팀 리더')+'</span></h1></div></header><nav class="tlh-view-tabs" aria-label="팀 리더 업무 구분"><button type="button" data-tlh-view="manage" aria-pressed="false" onclick="tlhSetView(\'manage\')">팀 관리</button><button type="button" data-tlh-view="weekly" aria-pressed="false" onclick="tlhSetView(\'weekly\')">주간 운영</button><button type="button" data-tlh-view="catchup" aria-pressed="true" onclick="tlhSetView(\'catchup\')">주간 캐치업</button></nav><div id="tlWeeklyCatchupMount" role="region" aria-label="주간 캐치업"></div>';weeklyCatchupMount=document.getElementById('tlWeeklyCatchupMount');weeklyCatchupMount.dataset.actor=me.uid;}
   const host=weeklyCatchupMount,uid=me.uid;
   if(!window.PresenceWeeklyCatchup||!window.PresenceTeamWeeklyRecap){host.textContent='주간 캐치업을 준비하고 있어요…';ensureWeeklyCatchupAssets().then(function(){if(curTab==='tlhome'&&tlHomeView==='catchup'&&me&&me.uid===uid&&host.isConnected)renderWeeklyCatchup(root,tlHomeConfig(me));}).catch(function(){if(host.isConnected){host.innerHTML='<p role="status">화면을 불러오지 못했어요. 다시 시도해 주세요.</p><button type="button" style="min-height:44px;font-size:16px">다시 불러오기</button>';host.querySelector('button').onclick=function(){renderWeeklyCatchup(root,cfg);};}});return;}
-  PresenceWeeklyCatchup.update(host,weeklyCatchupEnv(weeklyCatchupSelectedConfig(cfg)));
+  const selected=weeklyCatchupSelectedConfig(cfg);weeklyCatchupRecruitingSubscribe(selected);PresenceWeeklyCatchup.update(host,weeklyCatchupEnv(selected));
 }
 /* Read-only completed-week simulation; canonical roster intervals retain past team scope. */
 const teamWeeklySelectedByUid={};
@@ -5913,7 +5925,7 @@ async function reconcileAuthProfiles(){
   else window.__authProfileRetryCount=0;
 }
 async function logout(){
-  presenceUsageDispose();state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
+  presenceUsageDispose();weeklyCatchupRecruitingStop();state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   document.body.classList.remove('presence-recap-lab-route');
   window.PresenceTeamWeeklyNotice?.dispose?.();
   window.PresenceTeamWeeklyRecap?.dispose?.(document.getElementById('teamWeeklyRecapRoot'));
@@ -7641,6 +7653,7 @@ function goTab(name){
   /* 권한 가드 단일 출처 — TABMETA[].g 만 보면 됨 (기존 12줄 하드코딩 제거).
      보이지 않아야 할 탭이면 홈으로. 정의 안 된 탭 이름도 안전하게 홈 처리. */
   if(!tabVisible(name))name='home';
+  if(name!=='tlhome')weeklyCatchupRecruitingStop();
   {const q=new URL(location.href);if(name==='recaplab'){q.searchParams.set('open','recaplab');if(q.hash==='#profitrecap')q.hash='recaplab';}else if(q.searchParams.get('open')==='recaplab'||q.hash==='#recaplab'||q.hash==='#profitrecap'){if(q.searchParams.get('open')==='recaplab')q.searchParams.delete('open');if(q.hash==='#recaplab'||q.hash==='#profitrecap')q.hash='';}history.replaceState(null,'',q.pathname+q.search+q.hash);}
   window.PresenceWorkspace?.beforeNavigate(name);
   curTab=name;if(name!=='adminusage'){try{const h=document.getElementById('adminUsageRoot');if(h)window.PresenceAdminUsage?.unmount(h);}catch(e){}}presenceUsageTrack(name);window.PresenceUISystem?.refresh();document.body.classList.toggle('presence-recap-lab-route',name==='recaplab');subRailExpanded=false;try{recordRecentTab(name);}catch(e){}const gk=groupFor(name);
@@ -10811,7 +10824,7 @@ async function waitForFirebaseReady(ms){
 }
 async function initFirebase(generation){
   if(!LIVE){window.__firebaseReady=true;return true;}
-  window.__firebaseReady=false;state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
+  weeklyCatchupRecruitingStop();window.__firebaseReady=false;state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   try{
   const appMod=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
   const fb=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');

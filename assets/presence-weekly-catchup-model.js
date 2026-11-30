@@ -112,10 +112,22 @@
   }
   function normalizeRecruiting(value) {
     if(!value||value.enabled!==true)return {enabled:false,status:'disabled',total:null,knownDays:0,missingDays:0,ownerName:''};
+    if(value.mode==='camp'){
+      var status=value.status==='ready'?'ready':value.status==='error'?'error':'loading',fields={};
+      ['opened','booked','showed','starter','absent','rejected'].forEach(function(key){var field=value.fields&&value.fields[key]||{},count=metricValue('sales',field.total);fields[key]={total:status==='ready'?count:null,status:status,unit:key==='opened'?'건':'명',source:'Crew Camp',invalidEvents:metricValue('sales',field.invalidEvents)||0};});
+      var daily=Array.isArray(value.daily)?value.daily.filter(function(field){return field&&['recruit','showup','starter'].indexOf(field.key)>=0;}).map(function(field){var known=metricValue('fieldDays',field.knownDays);if(known===null||known<1||known>7)throw Error('일별 리쿠르팅 기록 일수를 확인해 주세요.');return {key:field.key,total:metricValue('sales',field.total),knownDays:known,missingDays:7-known,source:'일별 리쿠르팅'};}):[];
+      return {enabled:true,status:status,mode:'camp',ownerName:'임재영',fields:fields,daily:daily,invalidEvents:metricValue('sales',value.invalidEvents)||0};
+    }
     var status=value.status==='ready'?'ready':value.status==='error'?'error':'loading',known=metricValue('fieldDays',value.knownDays);
     if(known===null)known=0;if(known>7)throw new Error('리쿠르팅 기록 일수를 확인해 주세요.');
     return {enabled:true,status:status,total:status==='ready'&&known>0?metricValue('sales',value.total):null,knownDays:status==='ready'?known:0,missingDays:status==='ready'?7-known:7,ownerName:'임재영'};
   }
+  function recruitingRows(value){
+    var data=normalizeRecruiting(value);if(!data.enabled||data.mode!=='camp')return [];
+    var labels={opened:'이력서 열람',booked:'부킹',showed:'쇼업',starter:'스타터',absent:'부재',rejected:'거절'};
+    return ['opened','booked','showed','starter','absent','rejected'].map(function(key){var field=data.fields[key],display=field.status==='error'?'확인 불가':field.status==='loading'?'불러오는 중':displayMetric('sales',field.total)+(field.total===null?'':field.unit);return {key:key,label:labels[key],total:field.total,unit:field.unit,display:display,status:field.status};});
+  }
+  function recruitingCaption(value){var data=normalizeRecruiting(value);if(!data.enabled||data.mode!=='camp')return '';return data.status==='error'?'Crew Camp 성장 기록을 불러오지 못했어요. 연결 오류를 0으로 표시하지 않습니다.':data.status==='loading'?'Crew Camp 성장 기록을 불러오는 중이에요.':'Crew Camp 성장 기록과 같은 기간·기준입니다. 같은 인원의 같은 단계·날짜 중복은 1회 반영합니다.'+(data.invalidEvents?' 날짜를 확인할 이력 '+data.invalidEvents+'건은 집계에서 제외했습니다.':'');}
   function createShareSnapshot(value) {
     value=value||{};var metrics=value.metrics||{};
     if(typeof value.teamName!=='string'||!value.teamName.trim()||value.teamName.length>200)throw new Error('팀 이름을 확인해 주세요.');
@@ -132,10 +144,13 @@
     var detail='';
     if(value.rows!==undefined){var rows=normalizeRows(value.rows);detail+='\n\n[팀원별 실적 · 원본 기록]\n'+(rows.length?rows.map(function(row){return row.name+' · 필드 '+displayMetric('fieldDays',row.fieldDays)+'일 · 세일즈 '+displayMetric('sales',row.sales)+'건 · AVG '+displayMetric('avg',row.avg);}).join('\n'):'확인된 필드 기록 없음');if(metrics.salesManual||metrics.fieldDaysManual||metrics.avgManual)detail+='\n※ 전체 수치는 직접 입력 반영 · 팀원별 실적은 원본 기록 기준';}
     var recruiting=normalizeRecruiting(value.recruiting);
-    if(recruiting.enabled)detail+='\n\n📨 임재영 개인 리쿠르팅: '+(recruiting.status==='error'?'확인 불가':recruiting.status==='loading'?'불러오는 중':displayMetric('sales',recruiting.total)+(recruiting.total===null?'':'건'))+'\n기록 확인 '+recruiting.knownDays+'/7일 · 미입력 '+recruiting.missingDays+'일';
+    if(recruiting.enabled&&recruiting.mode==='camp'){
+      detail+='\n\n📨 임재영 개인 리쿠르팅 · Crew Camp\n'+recruitingRows(recruiting).map(function(row){return row.label+': '+row.display;}).join('\n')+'\n'+recruitingCaption(recruiting);
+      if(recruiting.daily.length)detail+='\n\n[일별 입력 참고 · 위 수치에 합산하지 않음]\n'+recruiting.daily.map(function(field){return ({recruit:'리쿠르팅',showup:'쇼업',starter:'스타터'})[field.key]+': '+displayMetric('sales',field.total)+'건 · 기록 '+field.knownDays+'/7일, 미입력 '+field.missingDays+'일';}).join('\n');
+    }else if(recruiting.enabled)detail+='\n\n📨 임재영 개인 리쿠르팅: '+(recruiting.status==='error'?'확인 불가':recruiting.status==='loading'?'불러오는 중':displayMetric('sales',recruiting.total)+(recruiting.total===null?'':'건'))+'\n기록 확인 '+recruiting.knownDays+'/7일 · 미입력 '+recruiting.missingDays+'일';
     if(value.sourceWarning)detail+='\n\n※ '+value.sourceWarning;
     if(value.unsaved)detail+='\n※ 미저장 작성 내용 포함';
     return '💪 ' + start + ' ~ ' + end + ' 💪\n\n✔️ ' + value.teamName + ' ✔️\n\n🥊 지난주 달성 세일즈: ' + displayMetric('sales', metrics.sales) + '\n👍 지난주 총 필드 인원: ' + displayMetric('fieldDays', metrics.fieldDays) + '\n🫡 지난주 AVG : ' + displayMetric('avg', metrics.avg) + detail + '\n\n1. 좋았던 점\n' + notes.good + '\n\n2. 아쉬웠던 점\n' + notes.regret + '\n\n3. 특이사항 있는 인원\n' + notes.people + '\n\n4. 오너에게 요청하고 싶은거(선택사항)\n' + notes.request + '\n\n5. 액션플랜\n' + notes.action;
   }
-  return {weekForDate: weekForDate, defaultWeek: defaultWeek, blankRecord: blankRecord, normalizeRecord: normalizeRecord, effectiveMetrics: effectiveMetrics, parseMetric: parseMetric, copyTemplate: copyTemplate,createShareSnapshot:createShareSnapshot,fingerprint:fingerprint};
+  return {weekForDate: weekForDate, defaultWeek: defaultWeek, blankRecord: blankRecord, normalizeRecord: normalizeRecord, effectiveMetrics: effectiveMetrics, parseMetric: parseMetric, copyTemplate: copyTemplate,createShareSnapshot:createShareSnapshot,fingerprint:fingerprint,recruitingRows:recruitingRows,recruitingCaption:recruitingCaption};
 });
