@@ -32,6 +32,8 @@ async function readRows(page){return page.locator('[data-catchup-member]').evalu
 }));}
 async function assertRows(page,role,expected=expectedRows(role)){
  const actual=await readRows(page);assert.equal(actual.length,expected.length,'source member row count');
+  const typography=await page.locator('[data-catchup-member]>b,[data-catchup-member-stat]').evaluateAll(rows=>rows.map(row=>({mobile:innerWidth<=600,text:row.textContent,size:parseFloat(getComputedStyle(row).fontSize),line:parseFloat(getComputedStyle(row).lineHeight)})));
+  assert(typography.every(row=>!row.mobile||row.size>=16&&row.line/row.size>=1.45),'mobile member names and values require 16px / 1.45 line-height');
  for(const row of expected){const found=actual.find(item=>item.uid===row.uid);assert(found,'expected source row '+row.uid);assert(found.text.includes(row.name));assert.equal(found.sales,row.sales,'source sales '+row.uid);assert.equal(found.fieldDays,row.fieldDays,'source days '+row.uid);assert(Math.abs(found.avg-row.avg)<0.006,'source AVG '+row.uid);}
  const total=fixture().expected[role];if(expected===undefined)assertIndependentRowTotals(assert,actual,total);
  return actual;
@@ -44,6 +46,24 @@ async function assertNoRecruit(page){assert.equal(await page.locator('[data-catc
 try{for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
  const browser=await(engine==='webkit'?webkit.launch({headless:true}):chromium.launch({headless:true,executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'}));
  try{
+  if(groups.has('font'))for(const width of(process.env.QA_WIDTHS||'390,1024,1440').split(',').map(Number))for(const role of(process.env.QA_ROLES||'member,leader,admin,youngwave').split(','))await check(engine+' font/geometry '+role+' '+width,async()=>{
+   const {page,context,errors}=await qa.newPage(browser,width);try{
+    await enter(page,role);
+    if(role==='member'){await page.evaluate(()=>{goTab('tlhome');tlhSetView('catchup');});assert.equal(await page.locator('[data-catchup-member],[data-catchup-image-prepare]').count(),0);return;}
+    await assertRows(page,role);await qa.geometry(page,'#tlWeeklyCatchupMount');
+    const fonts=await page.locator('[data-catchup-member]>b,[data-catchup-member-stat],.pwc-member-head,.pwc-source-caption,.pwc-main-actions button').evaluateAll(rows=>rows.map(row=>({text:row.textContent,font:getComputedStyle(row).fontSize,lineHeight:getComputedStyle(row).lineHeight})));
+    assert(await page.locator('.pwc-member-head,.pwc-source-caption').evaluateAll(rows=>rows.every(row=>parseFloat(getComputedStyle(row).fontSize)>=12)),'supporting data labels are at least 12px');
+    if(width===390&&role==='leader'){
+     await prepareImage(page);const buttons=page.locator('[data-catchup-image-download],[data-catchup-image-share]');assert(await buttons.evaluateAll(rows=>rows.length>0&&rows.every(row=>parseFloat(getComputedStyle(row).fontSize)>=16)),'mobile image actions use 16px');await qa.geometry(page,'#tlWeeklyCatchupMount');
+    }
+    await page.screenshot({path:qa.output+'/'+engine+'-'+role+'-'+width+'-font.png',fullPage:true,animations:'disabled'});
+    if(role==='leader'){
+     await page.evaluate(name=>{state.users['qa-hero'].name=name;const member=state.recapStudioTeams.fuse.roster['qa-hero'];member.name=name;member.intervals.approved.name=name;state.memberInfo[name]={join:'2026-09-01'};for(const row of Object.values(state.sales))if(row.uid==='qa-hero')row.name=name;state.sales['hero-2'].count=123456789;renderTLHome();},LONG_MEMBER_NAME);
+     assert.equal(await page.locator('[data-catchup-member="qa-hero"]>b').innerText(),LONG_MEMBER_NAME);assert.equal((await readRows(page)).find(row=>row.uid==='qa-hero').sales,123456789);assert.equal(await page.locator('[data-catchup-member]').evaluateAll(rows=>rows.some(row=>row.scrollWidth>row.clientWidth+1)),false);await qa.geometry(page,'#tlWeeklyCatchupMount');
+    }
+    reports.push({name:engine+' '+role+' '+width+' computed fonts',pass:true,fonts});assert.deepEqual(errors,[]);
+   }finally{await context.close();}
+  });
   if(groups.has('matrix'))for(const width of(process.env.QA_WIDTHS||'390,1024,1440').split(',').map(Number))for(const role of(process.env.QA_ROLES||'member,leader,admin,youngwave').split(','))await check(engine+' rows/copy '+role+' '+width,async()=>{
    const {page,context,errors}=await qa.newPage(browser,width);try{
     await enter(page,role);
@@ -80,6 +100,7 @@ try{for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
     for(let index=0;index<count;index++){
      const pending=page.waitForEvent('download');await page.locator('[data-catchup-image-download="'+index+'"]').click();const download=await pending;assert.match(download.suggestedFilename(),/\.png$/i);const path=qa.output+'/'+engine+'-catchup-page-'+(index+1)+'.png';await download.saveAs(path);const proof=inspectCanvasPng(await readFile(path));assert.equal(proof.width,1080);assert(proof.height<=2400);files.push({path,suggestedFilename:download.suggestedFilename(),...proof});
     }
+    assert(await page.locator('[data-catchup-image-download],[data-catchup-image-share]').evaluateAll(rows=>rows.every(row=>parseFloat(getComputedStyle(row).fontSize)>=16)),'mobile image actions are 16px');
     if(await page.locator('[data-catchup-image-share]').count()){await page.locator('[data-catchup-image-share]').first().click();await page.waitForTimeout(35);const share=await page.evaluate(()=>__qaShares.at(-1));assert.equal(share.active,true);assert(share.files.length>0&&share.files.every(file=>file.type==='image/png'&&file.size>100));assert.equal(await page.locator('[data-catchup-image-download]').count(),count,'cancel preserves prepared images');}
     await qa.geometry(page,'#tlWeeklyCatchupMount');assert.deepEqual(errors,[]);await page.screenshot({path:qa.output+'/'+engine+'-390-long-notes-images.png',fullPage:true,animations:'disabled'});reports.push({name:engine+' PNG file evidence',pass:true,files,drawnText:draw.map(row=>row.text),canvasFonts:[...new Set(draw.map(row=>row.font))],nativeOSShareTested:false});
    }finally{await context.close();}
