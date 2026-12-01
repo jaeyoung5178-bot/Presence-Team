@@ -88,7 +88,7 @@
       out.rejects += number(row.rejects); out.resubmits += number(row.resubmits); out.bond += number(row.bond);
       return out;
     }, { fieldDays: 0, sales: 0, income: 0, rejects: 0, resubmits: 0, bond: 0 });
-    totals.effectiveSales = totals.sales + totals.resubmits;
+    totals.effectiveSales = Math.max(0, totals.sales);
     totals.netSales = Math.max(0, totals.sales - totals.rejects + totals.resubmits);
     totals.resubmitRate = totals.effectiveSales ? totals.resubmits / totals.effectiveSales * 100 : 0;
     totals.avg = totals.fieldDays ? totals.sales / totals.fieldDays : 0;
@@ -115,7 +115,7 @@
       const days = typeof root.prcWeekSales === 'function' ? number(root.prcWeekSales(row.name, pay).days) : 0;
       return Object.assign({}, row, {
         fieldDays: days, sales: sales, income: number(record && record.netPayment), rejects: counts.rejects,
-        resubmits: counts.resubmits, effectiveSales: sales + counts.resubmits, rejectRate: sales + counts.resubmits ? Math.max(0, counts.rejects - counts.resubmits) / (sales + counts.resubmits) * 100 : 0,
+        resubmits: counts.resubmits, effectiveSales: Math.max(0, sales), rejectRate: sales > 0 ? Math.max(0, counts.rejects - counts.resubmits) / sales * 100 : 0,
         weekly: [sales], records: [record], savedWeeks: record ? 1 : 0,
       });
     }).filter(function (row) { return row.fieldDays || row.sales || row.income || row.rejects || row.resubmits || row.savedWeeks; });
@@ -362,7 +362,7 @@
     const selected = store.scope === scope && store.scope !== 'person';
     const interactive = admin ? ' type="button" data-ers-action="scope-card" data-value="' + esc(scope) + '" aria-pressed="' + selected + '" aria-label="' + esc(label) + ' 상세 결과 보기"' : '';
     const dash = '<span aria-label="집계 준비 중">—</span>';
-    const sales = showValues ? number(totals.effectiveSales != null ? totals.effectiveSales : number(totals.sales) + number(totals.resubmits)).toLocaleString('ko-KR') + '<small>건</small>' : dash;
+    const sales = showValues ? Math.max(0, number(totals.sales)).toLocaleString('ko-KR') + '<small>건</small>' : dash;
     const fieldDays = showValues ? number(totals.fieldDays).toLocaleString('ko-KR') + '일' : '—';
     const avg = showValues ? number(totals.avg).toFixed(2) : '—';
     const income = showValues ? money(totals.income) : '—';
@@ -398,9 +398,10 @@
     return '<text class="ers-donut-label" data-series="' + item.name + '" x="' + x.toFixed(2) + '" y="' + y.toFixed(2) + '" text-anchor="middle" dominant-baseline="central">' + item.name + ' ' + percent(item.pct) + '</text>';
   }
   function donutHTML(productivity) {
-    const valid = productivity.sales > 0 && !productivity.invalid, cl = valid ? productivity.clPctOfSales : 0, sw = valid ? productivity.swPctOfSales : 0, net = valid ? productivity.retainedPctOfSales : 0;
-    const items = [{ name: 'CL', pct: cl, start: 0 }, { name: 'SW', pct: sw, start: cl }, { name: 'Net', pct: net, start: cl + sw }];
-    return '<article class="ers-card ers-mix"><div class="ers-card-head"><div><span>SALES QUALITY</span><h3>Net / CL / SW</h3></div></div><div class="ers-donut-layout"><svg class="ers-donut" viewBox="0 0 340 340" role="img" aria-label="Net ' + percent(net) + ', CL ' + percent(cl) + ', SW ' + percent(sw) + '"><circle cx="170" cy="170" r="112" pathLength="100" class="ers-donut-net"/><circle cx="170" cy="170" r="112" pathLength="100" class="ers-donut-cl" stroke-dasharray="' + cl + ' ' + (100 - cl) + '"/><circle cx="170" cy="170" r="112" pathLength="100" class="ers-donut-sw" stroke-dasharray="' + sw + ' ' + (100 - sw) + '" stroke-dashoffset="-' + cl + '"/>' + items.map(donutLabel).join('') + '<text x="170" y="144" class="ers-donut-center-label">총 리젝률</text><text x="170" y="180" class="ers-donut-center-value">' + (valid ? percent(productivity.rejectPctOfSales) : '—') + '</text><text x="170" y="207" class="ers-donut-center-sub">' + number(productivity.netRejects).toLocaleString('ko-KR') + '건 / ' + number(productivity.sales).toLocaleString('ko-KR') + '건</text></svg><div class="ers-mix-list">' + items.map(function (item) { const count = item.name === 'CL' ? productivity.netCL : item.name === 'SW' ? productivity.netSW : productivity.retained; return '<div class="' + item.name.toLowerCase() + '"><span><i></i>' + item.name + '</span><b>' + number(count).toLocaleString('ko-KR') + '건</b><small>' + (valid ? percent(item.pct) : '—') + '</small></div>'; }).join('') + '</div></div></article>';
+    const sales = Math.max(0, number(productivity.sales)), netRejects = Math.max(0, number(productivity.netRejects)), retained = Math.max(0, sales - netRejects);
+    const valid = sales > 0 && !productivity.invalid && netRejects <= sales, reject = valid ? netRejects / sales * 100 : 0, net = valid ? retained / sales * 100 : 0;
+    const items = [{ name: '순리젝', pct: reject, start: 0, count: netRejects, color: '#e54864' }, { name: 'Net', pct: net, start: reject, count: retained, color: '#4a44a0' }];
+    return '<article class="ers-card ers-mix"><div class="ers-card-head"><div><span>SALES QUALITY</span><h3>순리젝 / Net 세일즈</h3></div></div><div class="ers-donut-layout"><svg class="ers-donut" viewBox="0 0 340 340" role="img" aria-label="순리젝 ' + (valid ? percent(reject) : '—') + ', Net 세일즈 ' + (valid ? percent(net) : '—') + '"><circle cx="170" cy="170" r="112" pathLength="100" class="ers-donut-net"' + (valid ? '' : ' style="stroke:#334155"') + '/><circle cx="170" cy="170" r="112" pathLength="100" class="ers-donut-reject" style="stroke:#e54864" stroke-dasharray="' + reject + ' ' + (100 - reject) + '"/>' + items.map(donutLabel).join('') + '<text x="170" y="144" class="ers-donut-center-label">순리젝률</text><text x="170" y="180" class="ers-donut-center-value">' + (valid ? percent(reject) : '—') + '</text><text x="170" y="207" class="ers-donut-center-sub">' + netRejects.toLocaleString('ko-KR') + '건 / ' + sales.toLocaleString('ko-KR') + '건</text></svg><div class="ers-mix-list" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">' + items.map(function (item) { return '<div class="' + (item.name === 'Net' ? 'net' : 'reject') + '"><span><i style="background:' + item.color + '"></i>' + item.name + '</span><b>' + item.count.toLocaleString('ko-KR') + '건</b><small>' + (valid ? percent(item.pct) : '—') + '</small></div>'; }).join('') + '</div></div></article>';
   }
   function tableHTML(data) {
     const rows = (data.rows || []).map(function (row) {
@@ -414,7 +415,7 @@
     const netDelta = last > 0 ? number(net[last]) - number(net[last - 1]) : null, incomeDelta = last > 0 ? number(income[last]) - number(income[last - 1]) : null;
     const direction = netDelta == null ? '비교 기간 부족' : netDelta > 0 ? 'Net Sales 상승' : netDelta < 0 ? 'Net Sales 하락' : 'Net Sales 유지';
     const note = netDelta == null ? '앞선 기간이 있으면 증감과 변동 원인을 표시합니다.' : '직전 구간 대비 Net ' + (netDelta >= 0 ? '+' : '') + netDelta.toLocaleString('ko-KR') + '건, Actual Income ' + (incomeDelta >= 0 ? '+' : '−') + money(Math.abs(incomeDelta)) + '입니다.';
-    const risk = productivity.rejectPctOfSales >= 25 ? '리젝률이 25%를 넘어 원본 리캡과 리섭 현황을 먼저 확인해야 합니다.' : productivity.rejectPctOfSales >= 15 ? '리젝률이 주의 구간입니다. CL·SW 비중을 함께 보세요.' : '리젝률은 현재 안정 구간입니다.';
+    const risk = productivity.rejectPctOfSales >= 25 ? '리젝률이 25%를 넘어 원본 리캡과 리섭 현황을 먼저 확인해야 합니다.' : productivity.rejectPctOfSales >= 15 ? '리젝률이 주의 구간입니다. 원본 리젝과 리섭 현황을 함께 보세요.' : '리젝률은 현재 안정 구간입니다.';
     return '<aside class="ers-card ers-insight"><span>PERFORMANCE &amp; RECAP SUPPORT</span><h3>' + esc(direction) + '</h3><p>' + esc(note) + '</p><div><b>리캡 포인트</b><p>' + esc(risk) + '</p></div><small>급여일 기준 Actual Income과 필드 기록 기준 Sales는 기준 시점이 다릅니다.</small></aside>';
   }
   function dashboardHTML(context, data, meta, request) {
@@ -422,9 +423,10 @@
     if (data.error) return emptyStateHTML(context, false, data.error);
     const availability = summaryAvailability(request.scope, data, request);
     if (!availability.safe || availability.key === 'empty') return guardedStateHTML(context, data, availability);
-    const totals = data.totals || {}, productivity = typeof root.prcProductivityOf === 'function' ? root.prcProductivityOf(data) : { sales: number(totals.sales), actualIncome: number(totals.income), netRejects: 0, netCL: 0, netSW: 0, retained: number(totals.netSales), rejectPctOfSales: number(totals.rejectRate), clPctOfSales: 0, swPctOfSales: 0, retainedPctOfSales: 100, rejectValue: 0, clValue: 0, swValue: 0 };
+    const totals = data.totals || {}, sales = Math.max(0, number(totals.sales)), netRejects = Math.max(0, number(totals.rejects) - number(totals.resubmits)), retained = Math.max(0, sales - netRejects);
+    const productivity = typeof root.prcProductivityOf === 'function' ? root.prcProductivityOf(data) : { sales: sales, actualIncome: number(totals.income), netRejects: netRejects, retained: retained, rejectPctOfSales: sales ? netRejects / sales * 100 : 0, invalid: netRejects > sales };
     const label = scopeLabel(store.scope, store.personUid, data), periodText = meta.rangeLabel || store.anchor;
-    const effectiveSales = number(totals.effectiveSales != null ? totals.effectiveSales : number(totals.sales) + number(totals.resubmits));
+    const effectiveSales = sales;
     return '<div class="ers-dashboard">' + coverageNoticeHTML(availability) + '<div class="ers-dashboard-title"><div><span>EXECUTIVE RECAP</span><h2>' + esc(label) + '</h2><p>' + esc(periodText) + ' · 실제 리캡과 필드 기록 기준</p></div><span class="ers-live"><i></i>' + (availability.key === 'ready' ? 'VERIFIED' : 'LIVE DATA') + '</span></div><div class="ers-kpis">' + metricHTML('Actual Income', money(totals.income), (data.pays || []).length + '개 급여 주차', 'income') + metricHTML('Net Sales', number(totals.netSales).toLocaleString('ko-KR') + '건', '유효 세일즈 ' + effectiveSales.toLocaleString('ko-KR') + '건 기준', 'net') + metricHTML('Reject Rate', percent(totals.rejectRate), '리섭 포함 분모 · 순리젝', 'reject') + metricHTML('AVG', number(totals.avg).toFixed(2), number(totals.fieldDays).toLocaleString('ko-KR') + ' 필드일', 'avg') + '</div><div class="ers-visual-grid">' + performanceChartHTML(data) + donutHTML(productivity) + '</div><div class="ers-detail-grid">' + tableHTML(data) + insightHTML(data, productivity) + '</div></div>';
   }
   function bodyHTML(context, host) {
