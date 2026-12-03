@@ -9274,26 +9274,27 @@ async function retireMember(name,leftDate){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date||date>TODAY||m.join&&date<m.join){toast('근무 시작일 이후, 오늘까지의 실제 퇴사일을 선택해 주세요');return false;}
   const ru=Object.values(state.users||{}).find(u=>u&&nk(u.name)===nk(name));
   if(ru&&ru.uid===FOUNDER.uid){toast('관리자 본인 계정은 퇴사 처리할 수 없어요');return false;}
-  if(!confirm(name+'님을 '+date+' 퇴사로 처리할까요?\n\n· 활성 명단과 콜백싯 명단에서 제외됩니다\n· 기존 결과·콜백·리젝노트·상담 기록은 보존됩니다'))return false;
+  const correcting=!!m.left||!!(ru&&ru.status==='retired');
+  if(!confirm(correcting?name+'님의 퇴사일을 '+(m.left||'미등록')+'에서 '+date+'로 정정할까요?\n\n· 퇴사 상태와 명단은 유지됩니다\n· 기존 결과·콜백·리젝노트·상담 기록은 보존됩니다':name+'님을 '+date+' 퇴사로 처리할까요?\n\n· 활성 명단과 콜백싯 명단에서 제외됩니다\n· 기존 결과·콜백·리젝노트·상담 기록은 보존됩니다'))return false;
   window.__memberRetirementBusy=true;
   const actorUid=me.uid,nm=name.replace(/\s/g,''),addRemoved=current=>{const list=Array.isArray(current)?current.slice():Object.values(current||{});if(!list.some(n=>String(n||'').replace(/\s/g,'')===nm))list.push(name);return list;};
   try{
-    let removed=addRemoved(state.removedMembers);
+    let removed=correcting?(state.removedMembers||[]).slice():addRemoved(state.removedMembers);
     if(LIVE){
       const updates={};updates['memberInfo/'+nk(name)+'/left']=date;
-      if(ru&&ru.uid)updates['users/'+ru.uid+'/status']='retired';
-      updates['memberLifecycleLog/'+Date.now()+'_'+(ru&&ru.uid||nk(name))]={type:'member_retired',uid:ru&&ru.uid||'',name:name,left:date,at:new Date().toISOString(),by:me.name||'관리자',byUid:actorUid,recordsPreserved:true,recordsRemoved:false};
+      if(!correcting&&ru&&ru.uid)updates['users/'+ru.uid+'/status']='retired';
+      updates['memberLifecycleLog/'+Date.now()+'_'+(ru&&ru.uid||nk(name))]={type:correcting?'member_retirement_date_corrected':'member_retired',uid:ru&&ru.uid||'',name:name,left:date,oldLeft:m.left||null,newLeft:date,at:new Date().toISOString(),by:me.name||'관리자',byUid:actorUid,recordsPreserved:true,recordsRemoved:false};
       await DB.update('',updates);
       if(!me||me.uid!==actorUid||!isFounder(me))throw new Error('관리자 계정이 변경되었습니다');
-      const result=await DB.tx('removedMembers',addRemoved,{applyLocally:false});
-      if(!result||!result.committed)throw new Error('퇴사 명단 저장을 확인하지 못했습니다');
-      removed=Array.isArray(result.snapshot)?result.snapshot:Object.values(result.snapshot||{});
+      if(!correcting){const result=await DB.tx('removedMembers',addRemoved,{applyLocally:false});
+        if(!result||!result.committed)throw new Error('퇴사 명단 저장을 확인하지 못했습니다');
+        removed=Array.isArray(result.snapshot)?result.snapshot:Object.values(result.snapshot||{});}
     }
     state.memberInfo=state.memberInfo||{};state.memberInfo[name]=Object.assign({},m,{left:date});
-    state.removedMembers=removed;if(ru)ru.status='retired';
+    state.removedMembers=removed;if(!correcting&&ru)ru.status='retired';
     renderMemberAdmin();if(typeof renderComp==='function')renderComp();if(typeof renderTokenAdmin==='function')renderTokenAdmin();if(document.getElementById('dailyList'))renderDaily();
     if(typeof renderAdmin==='function'&&me&&isFounder(me))renderAdmin();
-    toast('👋 '+name+'님 '+date+' 퇴사 처리 — 기존 기록은 보존했어요');return true;
+    toast('👋 '+name+'님 '+date+(correcting?' 퇴사일 수정':' 퇴사 처리')+' — 기존 기록은 보존했어요');return true;
   }catch(e){console.warn('[member-retirement-save]',e);toast('퇴사 처리의 저장 확인이 끝나지 않았어요. 연결 후 퇴사일과 명단을 다시 확인해 주세요');return false;}
   finally{window.__memberRetirementBusy=false;}
 }
@@ -9628,6 +9629,7 @@ function surveyMerged(u){var out={};Object.keys(u.surveys||{}).forEach(function(
 function openMember(name){if(!name)return;if(!(me&&isFounder(me))){if(typeof toast==='function')toast('🔒 팀원 프로필은 관리자만 볼 수 있어요');return;}mbName=name;try{renderMember();var m=document.getElementById('memberModal');if(m)m.classList.add('on')}catch(e){console.error('[member-profile]',e);mbName=null;toast('팀원 프로필을 열지 못했어요. 새로고침 후 다시 눌러 주세요')}}
 function closeMember(){var m=document.getElementById('memberModal');if(m)m.classList.remove('on');mbName=null;}
 async function mbRetire(){if(!mbName)return;var input=document.getElementById('mbRetireDate');if(await retireMember(mbName,input&&input.value))closeMember();}
+function mbRetireDateField(value){return '<label for="mbRetireDate" style="display:block;margin-top:16px;font-size:14px;color:var(--cream)">실제 퇴사일</label><input id="mbRetireDate" aria-label="실제 퇴사일" type="date" max="'+TODAY+'" value="'+esc(value||TODAY)+'" style="display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:8px;padding:10px 12px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--cream)">';}
 function mbRehire(){if(!mbName)return;rehireMember(mbName);if(document.getElementById('memberModal').classList.contains('on'))renderMember();}
 function mbPurge(){if(!mbName)return;purgeDeparted(mbName);closeMember();}
 function mbSetRole(uid,role){if(!(me&&isFounder(me)))return;changeRole(uid,role);if(mbName&&document.getElementById('memberModal').classList.contains('on'))renderMember();}
@@ -9739,10 +9741,13 @@ function renderMember(){
       } else {
         h+='<div class="mb-mhint">아직 <b>가입 계정이 없는</b> 팀원이에요. 본인이 회원가입(아이디 '+esc(FOUNDER.id)+' 로그인 화면의 “가입”)을 하면 직급·권한·설문·계정이 여기에 연결돼요.</div>';
       }
-      h+='<label for="mbRetireDate" style="display:block;margin-top:16px;font-size:14px;color:var(--cream)">실제 퇴사일</label><input id="mbRetireDate" aria-label="실제 퇴사일" type="date" max="'+TODAY+'" value="'+TODAY+'" style="display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:8px;padding:10px 12px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--cream)">';
+      h+=mbRetireDateField(TODAY);
       h+='<button class="mb-mbtn danger block" onclick="mbRetire()" style="margin-top:11px">👋 퇴사 처리</button>';
       h+='<div class="mb-mhint">선택한 실제 퇴사일로 활성 명단에서 제외하며, 기존 결과·콜백·리젝노트·상담 기록은 모두 보존돼요.</div>';
     } else {
+      h+=mbRetireDateField((ten&&ten.left)||TODAY);
+      h+='<button class="mb-mbtn danger block" onclick="mbRetire()" style="margin-top:11px">퇴사일 수정</button>';
+      h+='<div class="mb-mhint">퇴사 상태를 유지한 채 실제 퇴사일만 정정해요. 기존 결과·콜백·리젝노트·상담 기록은 모두 보존돼요.</div>';
       h+='<div class="mb-mbtnrow"><button class="mb-mbtn" onclick="mbRehire()">🔄 재입사</button><button class="mb-mbtn danger" onclick="mbPurge()">🗑️ 명단에서 삭제</button></div>';
       h+='<div class="mb-mhint">재입사하면 이번 달부터 다시 명단에 포함돼요. 삭제는 중복·오등록 정리용이며 되돌릴 수 없어요.</div>';
     }
