@@ -9739,7 +9739,7 @@ function renderMember(){
       } else {
         h+='<div class="mb-mhint">아직 <b>가입 계정이 없는</b> 팀원이에요. 본인이 회원가입(아이디 '+esc(FOUNDER.id)+' 로그인 화면의 “가입”)을 하면 직급·권한·설문·계정이 여기에 연결돼요.</div>';
       }
-      h+='<label for="mbRetireDate" style="display:block;margin-top:16px;font-size:14px">실제 퇴사일</label><input id="mbRetireDate" aria-label="실제 퇴사일" type="date" max="'+TODAY+'" value="'+TODAY+'" style="display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:8px;padding:10px 12px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--cream)">';
+      h+='<label for="mbRetireDate" style="display:block;margin-top:16px;font-size:14px;color:var(--cream)">실제 퇴사일</label><input id="mbRetireDate" aria-label="실제 퇴사일" type="date" max="'+TODAY+'" value="'+TODAY+'" style="display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:8px;padding:10px 12px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--cream)">';
       h+='<button class="mb-mbtn danger block" onclick="mbRetire()" style="margin-top:11px">👋 퇴사 처리</button>';
       h+='<div class="mb-mhint">선택한 실제 퇴사일로 활성 명단에서 제외하며, 기존 결과·콜백·리젝노트·상담 기록은 모두 보존돼요.</div>';
     } else {
