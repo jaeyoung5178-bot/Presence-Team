@@ -8,12 +8,12 @@
   const E = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const W = window.PresenceWorkspace, C = window.PresenceWorkspaceCore;
   if (!W || !C) return;
-  const version = '20261205.4';
+  const version = '20261205.6';
   const art = 'assets/presence-christmas-garland-cutout-20261205.png';
   let homeDate = '', analyticsKind = 'week', analyticsDate = '', managerKind = 'weekly', managerDate = '', session = '', queued = false, initialized = false;
   let localPreview = false, dialogReturn = null, moreOpen = false, drawSequence = 0;
   let managerDownload = null, downloadEpoch = 0;
-  const feedback={uid:'',owner:'',epoch:0,watches:new Map(),sources:new Map(),phase:new Map(),people:[],query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30,open:new Set()};
+  const feedback={uid:'',owner:'',epoch:0,watches:new Map(),sources:new Map(),phase:new Map(),people:[],query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30,filtersOpen:false,open:new Set()};
   const actor = () => typeof me === 'undefined' ? null : me;
   const role = () => window.__previewRole || actor()?.role || 'IC';
   const trainer = () => ['TL','AOP','OP','O'].includes(role());
@@ -25,6 +25,7 @@
   const short = value => value.slice(5).replace('-', '.');
   const iconPaths = {box:'M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10',site:'M21 21l-5-5M18 10a7 7 0 1 0-14 0 7 7 0 0 0 14 0',result:'M5 20V11M12 20V4M19 20V8',note:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h4',book:'M12 5C9 3 5 3 2 4v15c4-1 7-1 10 1 3-2 6-2 10-1V4c-3-1-7-1-10 1v15',calendar:'M5 5h14v16H5zM8 2v6M16 2v6M5 10h14',check:'M20 11v1a8 8 0 1 1-5-7M8 11l4 4 9-10',people:'M16 21v-3a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v3M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8M17 4a4 4 0 0 1 0 7M22 21v-3a4 4 0 0 0-3-4',news:'M3 8v8h5l10 4V4L8 8zM8 16l2 6'};
   const icon = key => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(iconPaths[key]||iconPaths.note)+'"/></svg>';
+  Object.assign(iconPaths,{home:'M3 10l9-7 9 7M5 9v12h14V9M9 21v-8h6v8',refresh:'M20 7v5h-5M4 17v-5h5M6 6a8 8 0 0 1 13 2M18 18a8 8 0 0 1-13-2'});
   const button = (label, action, value = '', cls = '') => '<button type="button" class="'+cls+'" data-rn="'+action+'" data-value="'+E(value)+'"'+(cls.includes('rn-inactive')?' disabled aria-disabled="true"':'')+(label==='‹'?' aria-label="이전 기간"':label==='›'?' aria-label="다음 기간"':'')+'>'+label+'</button>';
   const sprite = (name, cls = '') => name==='holly'?'<span class="rn-art rn-art-holly '+cls+'" aria-hidden="true"><svg viewBox="0 0 66 55"><path fill="#2e653f" d="M31 31C17 30 13 18 2 17l7-5-1-9 9 4 7-7c-1 12 11 16 7 31Z"/><path fill="#477d49" d="M34 31c1-14 14-16 16-29l5 8 9 1-6 8 5 8c-13-3-16 9-29 4Z"/><path d="m12 12 20 22M54 14 34 34" stroke="#b4b47b" stroke-width="1.3"/><g fill="#b82132" stroke="#8c1829" stroke-width=".6"><circle cx="28" cy="36" r="6"/><circle cx="39" cy="34" r="6"/><circle cx="34" cy="44" r="6"/></g><g fill="#f3a4a0"><circle cx="26" cy="34" r="1.5"/><circle cx="37" cy="32" r="1.5"/><circle cx="32" cy="42" r="1.5"/></g></svg></span>':'<span class="rn-art rn-art-'+name+' '+cls+'" aria-hidden="true"><img src="'+(name==='tree'?'assets/presence-christmas-tree-cutout-20261205.png':art)+'" alt="" draggable="false"></span>';
   const message = text => '<p class="rn-empty">'+E(text)+'</p>';
@@ -67,7 +68,18 @@
     ];
   }
   function tasksHTML() {
-    return '<section id="rnTasks" class="rn-card"><h2>'+icon('check')+'오늘 내가 해야 할 일</h2>'+sprite('holly','rn-card-holly')+'<nav class="rn-tasks" aria-label="역할별 오늘 할 일">'+taskItems().map(([label,key,shape])=>button(icon(shape)+'<span>'+E(label)+'</span><span class="rn-arrow" aria-hidden="true">›</span>','task',key,key==='recaplab'?'rn-primary':'')).join('')+'</nav></section>';
+    const status=key=>{
+      if(['supplies','plan','journal','research'].includes(key)){
+        const record=ownLearning()[key+'-'+today()];
+        return record?.status==='done'?'작성 완료':record?'작성 중':'';
+      }
+      if(key==='sale'&&(localPreview||window.__presenceWorkspaceBaseReady?.sales===true)){
+        const record=typeof saleRecordFor==='function'?saleRecordFor(actor().name,today()):Object.values(state.sales||{}).find(r=>r?.name===actor().name&&r.date===today());
+        return (typeof saleEntryIsRecorded==='function'?saleEntryIsRecorded(record):!!record)?'등록 완료':'';
+      }
+      return '';
+    };
+    return '<section id="rnTasks" class="rn-card"><h2>'+icon('check')+'오늘 내가 해야 할 일</h2>'+sprite('holly','rn-card-holly')+'<nav class="rn-tasks" aria-label="역할별 오늘 할 일">'+taskItems().map(([label,key,shape])=>{const saved=status(key);return button(icon(shape)+'<span class="rn-task-copy"><span>'+E(label)+'</span>'+(saved?'<small>'+E(saved)+'</small>':'')+'</span>','task',key,(key==='recaplab'?'rn-primary':'')+(saved?' rn-task-saved':''));}).join('')+'</nav></section>';
   }
   function chartHTML(range) {
     const labels=['월','화','수','목','금','토','일'], points=labels.map((label,i)=>{
@@ -83,7 +95,7 @@
   function metricsHTML(s) { return '<dl class="rn-metrics"><div><dt>'+icon('calendar')+'필드</dt><dd>'+format(s.days)+'<small>일</small></dd></div><div><dt>'+icon('note')+'결과</dt><dd>'+format(s.sales)+'<small>건</small></dd></div><div><dt>'+icon('result')+'평균</dt><dd>'+format(s.avg,2)+'</dd></div></dl>'; }
   function performanceHTML() {
     const r=period('week',homeDate),ready=localPreview||window.__presenceWorkspaceBaseReady?.sales===true;
-    return '<section id="rnPerformance" class="rn-card"><header class="rn-card-head"><h2>'+icon('result')+'이번 주 나의 성과</h2><span class="rn-live">● '+(ready?'실시간':'연결 중')+'</span>'+button('더보기 ↗','analytics','','rn-link')+'</header>'+weekControls(homeDate)+(ready?metricsHTML(stats(r))+chartHTML(r):message('성과 기록을 불러오고 있어요.'))+'</section>';
+    return '<section id="rnPerformance" class="rn-card"><header class="rn-card-head"><h2>'+icon('result')+'이번 주 나의 성과</h2><span class="rn-live">● '+(ready?'실시간':'연결 중')+'</span>'+button('더보기','analytics','','rn-link')+'</header>'+weekControls(homeDate)+(ready?metricsHTML(stats(r))+chartHTML(r):message('성과 기록을 불러오고 있어요.'))+'</section>';
   }
   function newsHTML() {
     const items=Array.isArray(state.notices)?[...state.notices].sort((a,b)=>Number(b.t)-Number(a.t)).slice(0,2):[];
@@ -96,7 +108,7 @@
     markup(root,tasksHTML()+performanceHTML()+newsHTML()+valuesHTML());
     root.dataset.renewal=version;
     const garden=$('workspaceHomeGarden');
-    if(garden&&!garden.querySelector('#rnGardenMore')) garden.insertAdjacentHTML('beforeend',button('정원 크게 보기 ↗','task','garden','rn-garden-more').replace('<button ','<button id="rnGardenMore" '));
+    if(garden&&!garden.querySelector('#rnGardenMore')) garden.insertAdjacentHTML('beforeend',button('정원 크게 보기','task','garden','rn-garden-more').replace('<button ','<button id="rnGardenMore" '));
     if(garden){let summary=$('rnGardenSummary');if(!summary){summary=document.createElement('div');summary.id='rnGardenSummary';garden.appendChild(summary);}const snap=W.gardenSnapshot();if(snap.ready){const total=Math.max(0,Number(snap.total)||0),next=Math.max(100,Math.ceil((total+1)/100)*100),pct=Math.min(100,Math.round(total/next*100));markup(summary,'<p>함께 가꾼 기록 <strong>'+format(total)+'회</strong></p><div class="rn-garden-progress"><span role="progressbar" aria-label="다음 성장 이정표" aria-valuemin="0" aria-valuemax="'+next+'" aria-valuenow="'+total+'"><i style="width:'+pct+'%"></i></span><b>'+pct+'%</b></div>');}else markup(summary,message(snap.error?'정원 연결을 확인해 주세요.':'정원 기록을 연결하고 있어요.'));}
   }
   function dialog(title,body) {
@@ -139,8 +151,17 @@
     dialog('나의 성과 자세히 보기','<div class="rn-period-tabs" role="group" aria-label="성과 집계 단위">'+tabs+'</div><div class="rn-period-nav">'+button('‹','analytics-shift','-1','rn-icon-button')+'<strong>'+rangeLabel(range)+'</strong>'+button('›','analytics-shift','1','rn-icon-button')+'<label class="rn-date-label">날짜 선택<input type="date" id="rnAnalyticsDate" value="'+(analyticsDate||today())+'" max="'+today()+'"></label></div>'+metricsHTML(s)+'<p class="rn-hint">직전 기간 '+(range.isCurrent?'같은 일수':'전체')+' 대비 결과 '+(s.sales-prev.sales>0?'+':'')+format(s.sales-prev.sales)+'건 · 미입력·NA·랠리는 필드 일수에서 제외합니다.</p>'+(analyticsKind==='week'?chartHTML(range):'')+'<div class="rn-table-scroll"><table><caption>입력된 일별 기록</caption><thead><tr><th>날짜</th><th>결과</th><th>상태</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+E(r.date)+'</td><td>'+format(r.count||0)+'건</td><td>'+E(r.na?'NA':r.rally?'랠리':r.cleared?'취소':'기록됨')+'</td></tr>').join('')+'</tbody></table></div>'+(!rows.length?message('선택한 기간의 기록이 없습니다.'):'')+'<div class="rn-actions">'+button('Profit에서 리캡 작성','task','recaplab','rn-primary')+'</div>');
   }
   function peopleHTML() {
-    const cards=[['팀트리','팀의 연결과 역할을 한눈에 확인해요.','teamtree','people'],['팀원 프로필·연락처','동료를 알고, 필요한 대화를 이어가요.','contacts','people'],['네트워킹 사진','새로운 만남과 배움을 모아봐요.','networkalbum','site'],['팀활동 사진','함께한 순간을 사진으로 남겨요.','activityalbum','calendar']];
-    return '<header class="rn-page-heading"><span>PEOPLE</span><h1>함께하는 사람들</h1><p>우리 팀의 연결과 함께 쌓은 순간들.</p></header><div class="rn-hub-grid">'+cards.map(([title,desc,key,shape])=>'<section class="rn-card"><h2>'+icon(shape)+E(title)+'</h2><p>'+E(desc)+'</p>'+button('열기 ↗','task',key,'rn-link')+'</section>').join('')+'</div>';
+    const people=Object.entries(state.users||{}).filter(([,u])=>u?.status==='active'&&!(typeof isTestBot==='function'&&isTestBot(u))).map(([uid,u])=>({...u,uid})).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    const team=u=>W.data.access?.[u.uid]?.teamName||(typeof dossierOf==='function'?dossierOf(u.name)?.teamName:'')||'Presence';
+    const face=u=>{const photo=W.data.profiles?.[u.uid]?.photo;return '<span class="rn-face" aria-hidden="true">'+(safeImage(photo)?'<img src="'+E(photo)+'" alt="" loading="lazy">':E((u.name||'P').slice(0,1)))+'</span>';};
+    const member=u=>face(u)+'<span><strong>'+E(u.name)+'</strong><small>'+E(team(u))+' · '+E(u.role||'')+'</small></span>';
+    const leadId=W.data.access?.[actor().uid]?.leaderUid,lead=people.find(u=>u.uid===leadId)||people.find(u=>u.uid===actor().uid),children=lead?people.filter(u=>u.uid!==lead.uid&&W.data.access?.[u.uid]?.leaderUid===lead.uid):[];
+    const relation=lead&&children.length?'<div class="rn-team-root">'+member(lead)+'</div><div class="rn-team-branches">'+children.slice(0,4).map(u=>'<div>'+member(u)+'</div>').join('')+'</div>'+(children.length>4?'<p class="rn-hint">외 '+(children.length-4)+'명 · 전체 연결은 팀트리에서 확인할 수 있어요.</p>':''):'<div class="rn-team-faces">'+people.slice(0,6).map(u=>'<div>'+face(u)+'<strong>'+E(u.name)+'</strong><small>'+E(u.role||'')+'</small></div>').join('')+'</div><p class="rn-hint">팀트리에서 각자의 역할과 연결을 자세히 확인하세요.</p>';
+    const albums=[['net','네트워킹 사진','networkalbum'],['act','팀활동 사진','activityalbum']].map(([key,title,tab])=>{
+      const items=(Array.isArray(state[key])?state[key]:[]).map((item,index)=>({item,index,src:(item.imgs||[]).find(safeImage)||item.img})).filter(x=>safeImage(x.src)),latest=items.slice(-3).reverse();
+      return '<section class="rn-people-album"><header><h2>'+title+'</h2>'+button('앨범 보기','task',tab,'rn-link')+'</header>'+(latest.length?'<div class="rn-photo-strip">'+latest.map(({item,index,src})=>button('<img src="'+E(src)+'" alt="'+E(item.title||title)+'" loading="lazy"><span><strong>'+E(item.title||'함께한 순간')+'</strong><small>'+E(item.by||'')+'</small></span>','photo',key+':'+index)).join('')+'</div>':'<div class="rn-album-empty">'+icon('people')+'<div><strong>함께한 순간을 기다리고 있어요</strong><p>첫 사진과 이야기를 남겨주세요.</p></div>'+button('사진 올리기','upload',key)+'</div>')+'</section>';
+    }).join('');
+    return '<header class="rn-page-heading"><h1>함께하는 사람들</h1><p>'+people.length+'명의 동료, 함께 쌓아가는 이야기.</p></header><div class="rn-people-overview"><section class="rn-team-preview"><header><h2>우리 팀의 연결</h2>'+button('팀트리 보기','task','teamtree','rn-link')+'</header>'+relation+'</section><section class="rn-people-directory"><header><h2>팀원 둘러보기</h2>'+button('연락처','task','contacts','rn-link')+'</header><div>'+people.slice(0,4).map(u=>'<div class="rn-directory-row">'+member(u)+'</div>').join('')+'</div>'+button('팀원 전체 보기','task','contacts','rn-link')+'</section></div><div class="rn-people-albums">'+albums+'</div>';
   }
   function albumHTML(key) {
     const items=Array.isArray(state[key])?state[key]:[];
@@ -149,7 +170,14 @@
   function safeImage(src) { return /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,|assets\/)/i.test(src||''); }
   function drawProgress() {
     const root=$('workspaceLearning');if(!root||root.querySelector('#rnGrowthTools'))return;
-    root.insertAdjacentHTML('afterbegin','<section id="rnGrowthTools" class="rn-card"><h2>'+icon('book')+E(trainer()?'트레이닝과 팀 성장':role()==='LR'?'COD 연구와 현장 실천':'COD 기초와 현장 실천')+'</h2><div class="rn-actions">'+button('COD 기초 배우기','task','codbasic')+(role()!=='IC'?button(trainer()?'트레이닝 연구':'COD 연구하기','task','research'):'')+(trainer()?button('신입 트레이닝 계획','task','plan'):'')+button(trainer()?'트레이닝 후기':'필드후기 남기기','task','journal')+'</div></section>');
+    const heading=root.querySelector('.pw-head');if(heading){heading.querySelector('h1').textContent='학습과 트레이닝';heading.querySelector('.pw-sub').textContent='오늘의 학습을 이어가고, 현장에서 실천해 보세요.';}
+    const course=root.querySelector('[role=progressbar]')?.closest('.pw-panel'),next=course&&[...course.querySelectorAll('article.pw-row')].find(el=>!el.querySelector('.pw-sub')?.textContent.includes('실천 완료'));
+    const focus=document.createElement('section');focus.id='rnGrowthFocus';focus.className='rn-growth-focus';
+    if(next){const actions=[...next.querySelectorAll('button')].map((b,i)=>{const clone=b.cloneNode(true);clone.textContent=i===0?'학습 이어가기':'실천 기록';if(i===0)clone.classList.add('pw-primary');return clone.outerHTML;}).join('');focus.innerHTML='<div><p>다음으로 이어갈 학습</p><h2>'+E(next.querySelector('h3')?.textContent||'나의 학습')+'</h2><span>'+E(next.querySelector('p.pw-sub')?.textContent||'')+'</span></div><div class="pw-actions">'+actions+'</div>';}
+    else focus.innerHTML='<div><p>학습 실천 완료</p><h2>배운 것을 현장에 이어가세요</h2><span>오늘의 경험을 기록하며 다음 성장을 준비해요.</span></div>'+button('오늘의 후기 남기기','task','journal','rn-primary');
+    if(heading)heading.after(focus);else root.prepend(focus);if(course)focus.after(course);
+    const tools=document.createElement('section');tools.id='rnGrowthTools';tools.className='rn-growth-tools';tools.innerHTML='<h2>'+E(trainer()?'트레이닝과 팀 성장':role()==='LR'?'COD 연구와 현장 실천':'COD 기초와 현장 실천')+'</h2><div class="rn-actions">'+button('COD 기초 배우기','task','codbasic')+(role()!=='IC'?button(trainer()?'트레이닝 연구':'COD 연구하기','task','research'):'')+(trainer()?button('신입 트레이닝 계획','task','plan'):'')+button(trainer()?'트레이닝 후기':'필드후기 남기기','task','journal')+'</div>';
+    (course||focus).after(tools);const promotion=root.querySelector('#pwPersonalPromotion');if(promotion)root.appendChild(promotion);
     const records=Object.entries(ownLearning()).filter(([key])=>/^(journal|plan|research)-/.test(key)).sort((a,b)=>(b[1].updatedAt||0)-(a[1].updatedAt||0)).slice(0,12);
     root.insertAdjacentHTML('beforeend','<section class="rn-card rn-records"><h2>나의 성장 기록</h2>'+records.map(([id,r])=>{let n;try{n=JSON.parse(r.note);}catch(_){n={};}return '<article><time>'+E(id.slice(-10))+'</time><strong>'+E(n.goal||n.topic||n.learning||'성장 기록')+'</strong><p>'+E(n.action||n.cod||'')+'</p></article>';}).join('')+(!records.length?message('후기와 연구를 남기면 여기에 쌓입니다.'):'')+'</section>');
   }
@@ -184,6 +212,7 @@
         env.expectedOn=(member,date)=>{let answer=null;Object.values((state.teamWeeklyOps||{})[r.start]||{}).forEach(rec=>Object.values(rec?.schedule||{}).forEach(row=>{if(row?.name===member.name&&Object.prototype.hasOwnProperty.call(row.dates||{},date)){if(row.dates[date]===true)answer=true;else if(row.dates[date]===false&&answer!==true)answer=false;}}));return answer;};
         env.onSelectTeam=key=>{if(!env.teamOptions.some(t=>t.key===key))return;teamWeeklySelectedByUid[actor().uid]=key;clearManagerDownload();drawManager();};
         PresenceTeamWeeklyRecap.render($('rnManagerReport'),env);
+        const reportTitle=$('rnManagerReport').querySelector('.ptwr>header h1');if(reportTitle&&env.teamName)reportTitle.textContent=env.teamName;
         const intro=$('rnManagerReport').querySelector('.ptwr-intro');if(intro)intro.textContent='선택한 마감 주간 '+r.start+' — '+r.end+' 실적입니다. 예상 금액은 실제 입금과 다를 수 있습니다.';
       }else{
         const cfg=typeof tlHomeConfig==='function'?tlHomeConfig(actor()):null;
@@ -315,7 +344,7 @@
   }
   function stopFeedback(reset=false) {
     feedback.epoch++;for(const off of feedback.watches.values())try{off();}catch(_){}feedback.watches.clear();feedback.sources.clear();feedback.phase.clear();feedback.people=[];feedback.uid='';$('rnFeedback')?.replaceChildren();
-    if(reset){Object.assign(feedback,{owner:'',query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30});feedback.open.clear();}
+    if(reset){Object.assign(feedback,{owner:'',query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30,filtersOpen:false});feedback.open.clear();}
   }
   function feedbackTime(stamp) { return stamp?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(stamp)):'시각 미기록'; }
   function syncFeedback() {
@@ -334,15 +363,20 @@
     const kinds={field:'필드 피드백',training:'트레이닝 피드백',legacy:'기존 피드백'},saved=row.updatedAt||row.createdAt;
     return '<details class="rn-feedback-item" data-feedback-id="'+E(row.id)+'"'+(feedback.open.has(row.id)?' open':'')+'><summary><div class="rn-feedback-identity"><span class="rn-feedback-initial" aria-hidden="true">'+E(row.name.slice(0,1))+'</span><div><strong>'+E(row.name)+'</strong><span>'+E(row.team)+' · '+E(row.role)+(feedback.people.find(p=>p.uid===row.uid)?.status==='retired'?' · 퇴사':'')+'</span></div><span class="rn-feedback-kind rn-kind-'+row.kind+'">'+kinds[row.kind]+'</span></div><div class="rn-feedback-date"><time datetime="'+row.date+'">활동일 '+row.date.replaceAll('-','.')+'</time><span>'+E(row.createdAt?'작성 '+feedbackTime(row.createdAt):'최종 저장 '+feedbackTime(saved))+'</span></div><p class="rn-feedback-preview">'+E(row.feeling||row.learning||row.action)+'</p><span class="rn-feedback-expand">피드백 읽기 <span aria-hidden="true">⌄</span></span></summary><div class="rn-feedback-content">'+[['feeling','오늘 소감'],['learning','새롭게 배운 것'],['action','내일 개선하고 싶은 한 가지 액션']].map(([key,label])=>'<section><h3>'+label+'</h3><p>'+E(row[key]||'작성 내용 없음')+'</p></section>').join('')+'<footer><span>활동일 '+row.date.replaceAll('-','. ')+(row.createdAt?' · 최초 작성 '+new Date(row.createdAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):' · 최초 작성시각 미기록')+(row.updatedAt&&row.createdAt&&row.updatedAt>row.createdAt+1000?' · 최종 수정 '+new Date(row.updatedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')+'</span><span>계정 ID '+E(row.uid)+'</span>'+(row.kind==='legacy'?'<span>기존 기록에는 필드·트레이닝 유형이 저장되어 있지 않습니다.</span>':'')+'</footer></div></details>';
   }
+  function feedbackShell() {
+    return '<header class="rn-page-heading rn-feedback-heading"><div><h1>데일리 피드백</h1><p>팀원별 현장 경험과 내일의 액션을 읽어보세요.</p></div><div class="rn-actions"><button type="button" class="rn-icon-button" data-rn="feedback-back" aria-label="관리자 홈" title="관리자 홈">'+icon('home')+'</button><button type="button" class="rn-icon-button" data-rn="feedback-reload" aria-label="새로고침" title="새로고침">'+icon('refresh')+'</button></div></header><section class="rn-card rn-feedback-filters" aria-label="피드백 검색과 필터"><div class="rn-feedback-quick"><label class="rn-feedback-query-label"><span>작성자·내용 검색</span><input id="rnFeedbackQuery" type="search" placeholder="이름 또는 피드백 검색" autocomplete="off"></label><label class="rn-feedback-range-label"><span>조회 기간</span><select id="rnFeedbackRange" aria-label="조회 기간">'+[['1','오늘'],['7','최근 7일'],['30','최근 30일'],['all','전체 기간'],['custom','날짜 선택']].map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')+'</select></label></div><details id="rnFeedbackFilterDetails"'+(feedback.filtersOpen?' open':'')+'><summary><strong>팀·유형 필터</strong><span id="rnFeedbackFilterSummary">전체 팀 · 전체 유형</span></summary><div class="rn-feedback-search"><label>소속 팀<select id="rnFeedbackTeam" aria-label="소속 팀"><option value="">전체 팀</option></select></label><label>피드백 유형<select id="rnFeedbackKind" aria-label="피드백 유형"><option value="">전체 유형</option><option value="field">필드</option><option value="training">트레이닝</option><option value="legacy">기존 기록</option></select></label></div></details><div id="rnFeedbackDates" hidden><label>시작일<input type="date" id="rnFeedbackFrom" max="'+today()+'"></label><label>종료일<input type="date" id="rnFeedbackTo" max="'+today()+'"></label></div></section><div id="rnFeedbackStatus" role="status" aria-live="polite"></div><section id="rnFeedbackResults" aria-label="팀원 데일리 피드백 목록"></section><div id="rnFeedbackMore" class="rn-actions"></div>';
+  }
   function paintFeedback() {
     const host=$('rnFeedback');if(!host||!feedbackAllowed()||curTab!=='dailyfeedback')return;
     if(!host.querySelector('#rnFeedbackResults')){
-      host.innerHTML='<header class="rn-page-heading rn-feedback-heading"><div><span>ADMIN / DAILY FEEDBACK</span><h1>데일리 피드백</h1><p>팀원들의 오늘을 한곳에서 확인하세요.</p></div><div class="rn-actions">'+button('관리자 홈','feedback-back')+button('새로고침','feedback-reload')+'</div></header><section class="rn-card rn-feedback-filters" aria-label="피드백 검색과 필터"><div class="rn-period-tabs" aria-label="조회 기간">'+[['1','오늘'],['7','최근 7일'],['30','최근 30일'],['all','전체 기간'],['custom','날짜 선택']].map(([key,label])=>button(label,'feedback-range',key)).join('')+'</div><div id="rnFeedbackDates" hidden><label>시작일<input type="date" id="rnFeedbackFrom" max="'+today()+'"></label><label>종료일<input type="date" id="rnFeedbackTo" max="'+today()+'"></label></div><div class="rn-feedback-search"><label>작성자·내용 검색<input id="rnFeedbackQuery" type="search" placeholder="이름, 계정 ID 또는 피드백 내용" autocomplete="off"></label><label>소속 팀<select id="rnFeedbackTeam" aria-label="소속 팀"><option value="">전체 팀</option></select></label><label>피드백 유형<select id="rnFeedbackKind" aria-label="피드백 유형"><option value="">전체 유형</option><option value="field">필드</option><option value="training">트레이닝</option><option value="legacy">기존 기록</option></select></label></div></section><div id="rnFeedbackStatus" role="status" aria-live="polite"></div><section id="rnFeedbackResults" aria-label="팀원 데일리 피드백 목록"></section><div id="rnFeedbackMore" class="rn-actions"></div>';
+      host.innerHTML=feedbackShell();
       $('rnFeedbackQuery').value=feedback.query;$('rnFeedbackKind').value=feedback.kind;
     }
     const rows=feedbackRows(),teams=[...new Set(rows.map(r=>r.team))].sort((a,b)=>a.localeCompare(b,'ko'));
     if(feedback.team&&!teams.includes(feedback.team))teams.push(feedback.team);
     const team=$('rnFeedbackTeam'),options='<option value="">전체 팀</option>'+teams.map(t=>'<option value="'+E(t)+'">'+E(t)+'</option>').join('');if(team.dataset.options!==options){team.innerHTML=options;team.dataset.options=options;}team.value=feedback.team;
+    $('rnFeedbackRange').value=feedback.range;
+    $('rnFeedbackFilterSummary').textContent=(feedback.team||'전체 팀')+' · '+({field:'필드',training:'트레이닝',legacy:'기존 기록'}[feedback.kind]||'전체 유형');
     host.querySelectorAll('[data-rn=feedback-range]').forEach(b=>{const selected=b.dataset.value===feedback.range;b.classList.toggle('rn-selected',selected);b.setAttribute('aria-pressed',String(selected));});
     $('rnFeedbackDates').hidden=feedback.range!=='custom';$('rnFeedbackFrom').value=feedback.from;$('rnFeedbackTo').value=feedback.to;
     const query=feedback.query.trim().normalize('NFKC').toLocaleLowerCase('ko'),from=feedback.range==='all'?'':feedback.range==='custom'?feedback.from:C.add(today(),1-Number(feedback.range)),to=feedback.range==='custom'?feedback.to:today();
@@ -564,12 +598,231 @@
   @media(max-width:1100px){body.presence-renewal #app #rnFeedbackResults{grid-template-columns:minmax(0,1fr)!important}}
   @media(max-width:650px){body.presence-renewal #app #rnFeedback .rn-feedback-search{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}body.presence-renewal #app #rnFeedback .rn-feedback-search>label:first-child{grid-column:1/-1!important}body.presence-renewal #app #rnFeedback h1{font-size:27px!important}body.presence-renewal #app #rnFeedback .rn-feedback-heading{gap:14px!important;margin-bottom:18px!important}body.presence-renewal #app #rnFeedback .rn-period-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}body.presence-renewal #app #rnFeedback .rn-period-tabs button{padding:10px 6px!important;font-size:14px!important}body.presence-renewal #app #rnFeedback #rnFeedbackDates:not([hidden]){grid-template-columns:minmax(0,1fr)!important}body.presence-renewal #app #rnFeedback .rn-feedback-kind{font-size:12px!important;padding:5px 6px!important}body.presence-renewal #app #rnFeedback .rn-feedback-item>summary{padding:18px 16px!important}body.presence-renewal #app #rnFeedback .rn-feedback-content{padding:0 16px 18px!important}body.presence-renewal #app #rnFeedback .rn-feedback-identity strong{font-size:18px!important}body.presence-renewal #app #rnFeedback .rn-feedback-initial{width:34px!important;height:34px!important;flex-basis:34px!important}}
   `;
+  const refinementCSS = `
+  /* One quiet workspace surface; seasonal art remains the brand accent. */
+  body.presence-renewal #app main{background:#f8f6f0!important}
+  body.presence-renewal #app :is(#workspaceHome,#workspacePeople,#workspaceLearning,#workspaceProfit){--bg:#f8f6f0;--surface:#fffefa;--card:#fffefa;--card-2:#eef0e5;--cream:#20392e;--text:#20392e;--muted:#64715e;--faint:#6e7867;--line:#deded3;--line-soft:#e7e8df;--green:#315c40;--green-soft:#315c40;--amber:#85612f;--danger:#a42436}
+  body.presence-renewal #app :is(.rn-page-heading>span,.rn-feedback-heading>div>span,.pw-kicker){display:none!important}
+  body.presence-renewal #app :is(.rn-page-heading,.pw-head){margin-bottom:22px!important}
+  body.presence-renewal #app :is(.rn-page-heading h1,.pw-head h1){color:#20392e!important;letter-spacing:-.8px!important;line-height:1.3!important;margin:0 0 8px!important}
+  body.presence-renewal #app :is(.rn-card,.pw-panel){box-shadow:none!important;border-color:#deded3!important}
+  body.presence-renewal #app .pw-primary{background:#194c39!important;border-color:#194c39!important;color:#fff!important}
+  body.presence-renewal #app .pw-primary:hover{background:#103c2b!important}
+  body.presence-renewal #app :is(.rn-card-head,.rn-people-overview header,.rn-people-album header){display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important}
+  body.presence-renewal #app .rn-link{min-height:44px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;white-space:nowrap!important;padding:8px!important;font-size:14px!important}
+  body.presence-renewal #app .rn-icon-button svg{width:21px!important;height:21px!important;display:block!important;position:static!important;margin:0!important}
+
+  /* Home keeps the approved composition, with denser actions and honest status. */
+  body.presence-renewal.rn-home-active #app #m-home>.wrap{padding-top:22px!important;align-items:start!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGreeting{padding:0!important;align-items:center!important}
+  body.presence-renewal #app #workspaceHomeGreeting .rn-greeting-copy{display:grid!important;gap:6px!important}
+  body.presence-renewal #app #workspaceHomeGreeting .rn-season-label{font-size:11px!important;line-height:1.45!important;letter-spacing:1.2px!important;margin:0!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGreeting h1{font-size:32px!important;line-height:1.3!important;margin:0!important}
+  body.presence-renewal #app #workspaceHomeGreeting p{margin:0!important;line-height:1.5!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGreeting>time{font-size:14px!important;line-height:1.5!important;margin:0!important}
+  body.presence-renewal #app :is(#rnTasks,#rnPerformance,#rnNews){padding:18px 20px!important;align-self:start!important}
+  body.presence-renewal #app .rn-card h2{font-size:20px!important;line-height:1.4!important}
+  body.presence-renewal #app #rnTasks .rn-tasks{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px 16px!important;margin-top:12px!important}
+  body.presence-renewal #app #rnTasks .rn-tasks button{min-height:44px!important;padding:6px 4px!important;border:0!important;border-bottom:1px solid #e8e7de!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;font-size:15px!important;gap:10px!important;font-weight:600!important}
+  body.presence-renewal #app #rnTasks .rn-tasks button:hover{background:#efeee5!important}
+  body.presence-renewal #app #rnTasks .rn-tasks button>svg{width:20px!important;height:20px!important;flex-basis:20px!important;color:#315c45!important}
+  body.presence-renewal #app #rnTasks .rn-task-copy{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:1px!important;min-width:0!important}
+  body.presence-renewal #app #rnTasks .rn-task-copy>span{white-space:nowrap!important;line-height:1.4!important;color:#20392e!important}
+  body.presence-renewal #app #rnTasks .rn-primary .rn-task-copy>span{color:#fff!important}
+  body.presence-renewal #app #rnTasks .rn-task-copy>small{font-size:12px!important;line-height:1.45!important;color:#4b6d4e!important;font-weight:500!important}
+  body.presence-renewal #app #rnTasks .rn-tasks .rn-primary{padding-left:10px!important;padding-right:10px!important;border:0!important;border-radius:8px!important;background:#b82132!important;color:#fff!important;box-shadow:inset 0 1px #ffffff20!important}
+  body.presence-renewal #app #rnTasks .rn-tasks .rn-primary>svg{color:#fff!important}
+  body.presence-renewal #app .rn-card-holly{width:32px!important;top:14px!important;right:16px!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGarden{align-self:start!important;border-color:#deded3!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGarden #pwHomeGardenToggle{font-size:20px!important;min-height:44px!important;padding:12px 108px 8px 16px!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGarden #treeSecHome{padding:0 14px 8px!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGarden #treeSecHome .tree-stage{height:auto!important;aspect-ratio:2.85!important}
+  body.presence-renewal #app #rnGardenSummary{display:flex!important;align-items:center!important;gap:14px!important;flex-wrap:wrap!important;padding:4px 16px 14px!important}
+  body.presence-renewal #app #rnGardenSummary p{font-size:13px!important;line-height:1.5!important;margin:0 0 5px!important}
+  body.presence-renewal #app #rnGardenSummary strong{font-size:22px!important}
+  body.presence-renewal #app #rnGardenSummary .rn-garden-progress{flex:1!important;min-width:120px!important}
+  body.presence-renewal.rn-home-active #app #workspaceHomeGarden #rnGardenMore{position:absolute!important;top:3px!important;right:16px!important;min-height:44px!important;font-size:13px!important;margin:0!important;padding:0!important}
+  body.presence-renewal #app .rn-week-controls{margin-top:0!important;padding-bottom:8px!important}
+  body.presence-renewal #app #rnPerformance .rn-week-controls>button{background:#fffdfa!important;color:#214c38!important;border:1px solid #d9ddcf!important;box-shadow:none!important}
+  body.presence-renewal #app #rnPerformance .rn-calendar>input{width:44px!important;max-width:none!important;height:44px!important;left:-1px!important;top:-1px!important}
+  body.presence-renewal #app .rn-metrics{margin:12px 0 8px!important}
+  body.presence-renewal #app #rnNews{min-height:158px!important}
+  body.presence-renewal #app #rnNews .rn-empty{padding:16px 0 8px!important;font-size:14px!important}
+  body.presence-renewal #app #rnNews .rn-stocking{display:none!important}
+  body.presence-renewal #app #rnNews .rn-news-list{display:grid!important;gap:8px!important}
+  body.presence-renewal #app #rnNews .rn-news-row{padding:16px 0!important}
+  body.presence-renewal #app #rnValues{padding-top:17px!important;padding-bottom:17px!important;min-height:64px!important}
+
+  /* People uses actual public identities, real connections and saved albums. */
+  body.presence-renewal #app #workspacePeople :is(h2,p){margin:0!important}
+  body.presence-renewal #app #workspacePeople h2{font-size:20px!important;line-height:1.4!important;letter-spacing:-.4px!important}
+  body.presence-renewal #app #workspacePeople :is(h2,strong){color:#20392e!important}
+  body.presence-renewal #app .rn-people-overview{display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)!important;gap:32px!important;padding:24px 0 30px!important;border-top:1px solid #d9ddcf!important;border-bottom:1px solid #d9ddcf!important}
+  body.presence-renewal #app .rn-team-preview{min-width:0!important;padding-right:28px!important;border-right:1px solid #d9ddcf!important}
+  body.presence-renewal #app .rn-people-directory{min-width:0!important}
+  body.presence-renewal #app .rn-face{display:flex!important;align-items:center!important;justify-content:center!important;width:44px!important;height:44px!important;flex:0 0 44px!important;border-radius:50%!important;background:#e7ecdd!important;color:#2e553d!important;font-size:19px!important;font-weight:600!important;overflow:hidden!important}
+  body.presence-renewal #app .rn-face img{width:100%!important;height:100%!important;object-fit:cover!important}
+  body.presence-renewal #app :is(.rn-directory-row,.rn-team-root,.rn-team-branches>div){display:flex!important;align-items:center!important;gap:12px!important;min-width:0!important}
+  body.presence-renewal #app :is(.rn-directory-row,.rn-team-root,.rn-team-branches>div)>span:last-child{min-width:0!important}
+  body.presence-renewal #app :is(.rn-directory-row,.rn-team-root,.rn-team-branches>div) strong{display:block!important;font-size:17px!important;line-height:1.5!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app :is(.rn-directory-row,.rn-team-root,.rn-team-branches>div) small{display:block!important;font-size:13px!important;line-height:1.5!important;color:#66735e!important}
+  body.presence-renewal #app .rn-directory-row{padding:12px 0!important;border-bottom:1px solid #e5e6dc!important}
+  body.presence-renewal #app .rn-directory-row:last-child{border:0!important}
+  body.presence-renewal #app .rn-team-root{width:max-content!important;max-width:100%!important;margin:28px auto 0!important;padding:14px 20px!important;background:#e9eee0!important;border-radius:12px!important}
+  body.presence-renewal #app .rn-team-branches{position:relative!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:20px 16px!important;margin-top:32px!important;padding-top:24px!important;border-top:1px solid #b5c4aa!important}
+  body.presence-renewal #app .rn-team-branches:before{content:'';position:absolute;left:50%;top:-32px;height:32px;border-left:1px solid #b5c4aa}
+  body.presence-renewal #app .rn-team-faces{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:22px 12px!important;margin:28px 0!important}
+  body.presence-renewal #app .rn-team-faces>div{display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important;min-width:0!important}
+  body.presence-renewal #app .rn-team-faces .rn-face{width:58px!important;height:58px!important;flex-basis:58px!important;font-size:24px!important}
+  body.presence-renewal #app .rn-team-faces strong{font-size:15px!important;line-height:1.5!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app .rn-team-faces small{font-size:12px!important;color:#66735e!important}
+  body.presence-renewal #app .rn-people-albums{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:32px!important;margin-top:28px!important}
+  body.presence-renewal #app .rn-people-album{min-width:0!important}
+  body.presence-renewal #app .rn-photo-strip{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(120px,1fr))!important;gap:12px!important;margin-top:16px!important}
+  body.presence-renewal #app .rn-photo-strip button{display:block!important;min-width:0!important;min-height:44px!important;padding:0!important;border:0!important;background:transparent!important;text-align:left!important;border-radius:8px!important;overflow:hidden!important;cursor:pointer!important}
+  body.presence-renewal #app .rn-photo-strip img{width:100%!important;height:146px!important;object-fit:cover!important;display:block!important;border-radius:8px!important}
+  body.presence-renewal #app .rn-photo-strip button>span{display:block!important;padding:10px 0!important}
+  body.presence-renewal #app .rn-photo-strip strong{display:block!important;font-size:15px!important;line-height:1.5!important;word-break:keep-all!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app .rn-photo-strip small{display:block!important;font-size:12px!important;color:#66735e!important;line-height:1.5!important}
+  body.presence-renewal #app .rn-album-empty{display:flex!important;flex-wrap:wrap!important;align-items:center!important;gap:14px!important;min-height:140px!important;margin-top:16px!important;padding:20px!important;background:#eeeee5!important;border-radius:10px!important}
+  body.presence-renewal #app .rn-album-empty>svg{width:30px!important;height:30px!important;flex-shrink:0!important;color:#557153!important}
+  body.presence-renewal #app .rn-album-empty>div{flex:1!important;min-width:150px!important}
+  body.presence-renewal #app .rn-album-empty strong{font-size:16px!important;line-height:1.5!important;word-break:keep-all!important}
+  body.presence-renewal #app .rn-album-empty p{font-size:14px!important;line-height:1.6!important;margin-top:6px!important;color:#66735e!important}
+  body.presence-renewal #app .rn-album-empty button{min-height:44px!important;border:1px solid #cbd3bf!important;border-radius:8px!important;padding:8px 12px!important;background:#faf9f3!important;color:#244d38!important;white-space:nowrap!important;font-size:14px!important}
+
+  /* Growth starts with the next real lesson, then keeps the full curriculum. */
+  body.presence-renewal #app #rnGrowthFocus{display:flex!important;align-items:center!important;justify-content:space-between!important;flex-wrap:wrap!important;gap:20px!important;padding:24px!important;margin-bottom:22px!important;background:#e9efdf!important;border-left:3px solid #315c40!important;border-radius:0 12px 12px 0!important}
+  body.presence-renewal #app #rnGrowthFocus>div:first-child{flex:1!important;min-width:220px!important}
+  body.presence-renewal #app #rnGrowthFocus p{font-size:13px!important;color:#4e6a47!important;margin:0 0 9px!important}
+  body.presence-renewal #app #rnGrowthFocus h2{font-size:24px!important;line-height:1.4!important;letter-spacing:-.5px!important;word-break:keep-all!important;margin:0 0 8px!important}
+  body.presence-renewal #app #rnGrowthFocus span{font-size:16px!important;line-height:1.6!important;color:#53634c!important}
+  body.presence-renewal #app #rnGrowthFocus .pw-actions{margin:0!important;gap:10px!important}
+  body.presence-renewal #app #rnGrowthTools{padding:24px 0!important;border-bottom:1px solid #d9ddcf!important;margin-bottom:24px!important}
+  body.presence-renewal #app #rnGrowthTools h2{font-size:20px!important;line-height:1.4!important;margin:0!important}
+  body.presence-renewal #app #workspaceLearning>.pw-panel{border:0!important;border-radius:0!important;padding:4px 0 12px!important;background:transparent!important}
+  body.presence-renewal #app #workspaceLearning>.pw-panel>article.pw-row{padding:20px 0!important;border-bottom:1px solid #d9ddcf!important}
+  body.presence-renewal #app #workspaceLearning>.pw-panel>article h3{font-size:18px!important;line-height:1.5!important;margin:5px 0!important}
+  body.presence-renewal #app #workspaceLearning :is(.pw-personal-promotion-kicker,.pwp-eyebrow){display:none!important}
+
+  /* Data is structured by alignment, with one shared visual language for periods. */
+  body.presence-renewal #app #workspaceProfit>.pw-three{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0!important;background:transparent!important;border-top:1px solid #d9ddcf!important;border-bottom:1px solid #d9ddcf!important;margin:22px 0!important;padding:20px 0!important}
+  body.presence-renewal #app #workspaceProfit>.pw-three>.pw-panel{background:transparent!important;border:0!important;border-right:1px solid #d9ddcf!important;border-radius:0!important;padding:0 22px!important}
+  body.presence-renewal #app #workspaceProfit>.pw-three>.pw-panel:first-child{padding-left:0!important}
+  body.presence-renewal #app #workspaceProfit>.pw-three>.pw-panel:last-child{border:0!important}
+  body.presence-renewal #app #workspaceProfit .pw-metric{font-size:38px!important;line-height:1.3!important;font-variant-numeric:tabular-nums!important;letter-spacing:-1px!important}
+  body.presence-renewal #app #workspaceProfit .pw-period-picker{padding:16px!important;background:#fffefa!important;border-color:#deded3!important;box-shadow:none!important}
+  body.presence-renewal #app #workspaceProfit .pw-period-controls{margin-top:10px!important}
+  body.presence-renewal #app #workspaceProfit .pw-profit-person-picker{padding-top:10px!important;margin-top:10px!important}
+  body.presence-renewal #app #rnManager>.rn-card{padding:16px 20px!important;margin-top:14px!important;margin-bottom:24px!important}
+  body.presence-renewal #app #rnManagerDownload .rn-download{margin-top:10px!important;padding-top:12px!important}
+  body.presence-renewal #app #rnManager .rn-download>div>p{margin:3px 0!important}
+  body.presence-renewal #app #rnManagerReport .ptwr>header :is(.ptwr-period,[data-weekly-back]){display:none!important}
+  body.presence-renewal #app #rnManagerReport .ptwr>header h1{font-size:22px!important;line-height:1.4!important;margin:0 0 12px!important;color:#20392e!important}
+  body.presence-renewal #app #rnManagerReport .ptwr>header>p{display:none!important}
+  body.presence-renewal #app #rnManagerReport .ptwr>header{margin:0!important;padding-top:0!important}
+  body.presence-renewal #app #rnManagerReport .ptwr-rate-number>span{display:flex!important;align-items:center!important;gap:8px!important;min-width:0!important}
+  body.presence-renewal #app #rnManagerReport .ptwr-rate-number input[type=number]{display:inline-block!important;box-sizing:border-box!important;width:80px!important;max-width:80px!important;min-width:60px!important;flex:0 1 80px!important;padding:8px!important;margin:6px 0!important}
+  body.presence-renewal #app #rnManager .rn-page-heading p{max-width:720px!important}
+  body.presence-renewal #app #rnManager>.rn-period-tabs button{background:#fffefa!important;color:#244d38!important;border:1px solid #d9ddcf!important}
+  body.presence-renewal #app #rnManager>.rn-period-tabs .rn-selected{background:#194c39!important;color:#fff!important;border-color:#194c39!important}
+  body.presence-renewal #app #rnManager>.rn-card .rn-period-nav>button:not(.rn-link){background:#fffefa!important;color:#244d38!important;border:1px solid #d9ddcf!important}
+  body.presence-renewal #app #adminHomeMount :is(.pah-eyebrow,.pah-action .pah-status,.pah-action-go){display:none!important}
+  body.presence-renewal #app #adminHomeMount .pah-action:after{display:none!important}
+
+  /* Feedback keeps its identity and date together, ahead of the reading content. */
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading{flex-wrap:nowrap!important;align-items:flex-start!important;margin-bottom:18px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading>div:first-child{min-width:0!important;flex:1!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading h1{margin-top:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading p{margin-bottom:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading .rn-actions{display:flex!important;flex-wrap:nowrap!important;margin:0!important;gap:8px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading .rn-icon-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;width:44px!important;height:44px!important;padding:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading .rn-icon-button>svg{flex:0 0 21px!important;width:21px!important;height:21px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-filters{padding:16px 20px!important;background:#fffefa!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-quick{display:grid!important;grid-template-columns:minmax(0,1fr) 180px!important;align-items:end!important;gap:12px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-quick label{gap:6px!important}
+  body.presence-renewal #app #rnFeedback :is(.rn-feedback-query-label,.rn-feedback-range-label)>span{font-size:12px!important;line-height:1.5!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackFilterDetails{margin-top:8px!important;border-top:1px solid #e4e5d9!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackFilterDetails>summary{min-height:44px!important;display:flex!important;align-items:center!important;gap:14px!important;list-style:none!important;padding:6px 0!important;cursor:pointer!important;box-sizing:border-box!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackFilterDetails>summary:after{content:'+';font-size:20px;line-height:1;margin-left:auto;color:#36593e}
+  body.presence-renewal #app #rnFeedback #rnFeedbackFilterDetails[open]>summary:after{content:'−'}
+  body.presence-renewal #app #rnFeedback #rnFeedbackFilterDetails>summary strong{font-size:14px!important;line-height:1.5!important;white-space:nowrap!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackFilterSummary{font-size:12px!important;line-height:1.5!important;color:#64745d!important;word-break:keep-all!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-search{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:8px 0 12px!important;gap:12px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-search>label:first-child{grid-column:auto!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackDates:not([hidden]){margin-top:12px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  body.presence-renewal #app #rnFeedbackResults{display:block!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-item{border:0!important;border-bottom:1px solid #d9ddcf!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-item>summary{display:grid!important;grid-template-columns:minmax(250px,.9fr) minmax(0,1.3fr) 100px!important;grid-template-rows:auto auto!important;gap:4px 24px!important;padding:22px 0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-identity{grid-column:1!important;grid-row:1!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-date{grid-column:1!important;grid-row:2!important;margin:8px 0 0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-preview{grid-column:2!important;grid-row:1/3!important;align-self:center!important;margin:0!important;min-height:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-expand{grid-column:3!important;grid-row:1/3!important;align-self:center!important;gap:8px!important;margin:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-kind{font-size:12px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:24px!important;padding:22px 0!important;border-top:1px solid #d9ddcf!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content>section{padding:0!important;border:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content>footer{grid-column:1/-1!important;margin-top:0!important}
+  @container rn-tasks-card (max-width:560px){body.presence-renewal #app #rnTasks .rn-tasks{grid-template-columns:minmax(0,1fr)!important}}
+  @media(max-width:1250px){body.presence-renewal #app #rnTasks .rn-tasks{grid-template-columns:minmax(0,1fr)!important}}
+  @media(min-width:651px) and (max-width:1400px){
+    body.presence-renewal.rn-home-active #app #workspaceHome>#rnTasks{grid-column:1/-1!important;grid-row:2!important}
+    body.presence-renewal #app #rnTasks .rn-tasks{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+    body.presence-renewal.rn-home-active #app #workspaceHome>#rnPerformance{grid-column:1!important;grid-row:3/5!important}
+    body.presence-renewal.rn-home-active #app #workspaceHomeGarden{grid-column:2!important;grid-row:3!important}
+    body.presence-renewal.rn-home-active #app #workspaceHome>#rnNews{grid-column:2!important;grid-row:4!important}
+    body.presence-renewal.rn-home-active #app #workspaceHome>#rnValues{grid-column:1/-1!important;grid-row:5!important}
+  }
+  @container rn-tasks-card (max-width:560px){body.presence-renewal #app #rnTasks .rn-tasks{grid-template-columns:minmax(0,1fr)!important}}
+  @media(max-width:1100px){body.presence-renewal #app #rnFeedback .rn-feedback-item>summary{grid-template-columns:minmax(250px,1fr) 100px!important}body.presence-renewal #app #rnFeedback .rn-feedback-preview{grid-column:1!important;grid-row:3!important;margin-top:8px!important}body.presence-renewal #app #rnFeedback .rn-feedback-expand{grid-column:2!important;grid-row:1/4!important}body.presence-renewal #app #rnFeedback .rn-feedback-content{grid-template-columns:minmax(0,1fr)!important}body.presence-renewal #app .rn-people-overview{gap:22px!important}body.presence-renewal #app .rn-team-preview{padding-right:20px!important}}
+  @media(max-width:650px){
+    body.presence-renewal.rn-home-active #app #m-home>.wrap{padding-top:16px!important;gap:14px!important}
+    body.presence-renewal.rn-home-active #app #workspaceHomeGreeting h1{font-size:26px!important}
+    body.presence-renewal #app #workspaceHomeGreeting .rn-season-label{font-size:10px!important}
+    body.presence-renewal.rn-home-active #app #workspaceHomeGreeting>time{margin-top:8px!important;font-size:12px!important}
+    body.presence-renewal #app #workspaceHomeGreeting .rn-header-garland{width:110px!important;top:-6px!important}
+    body.presence-renewal #app :is(#rnTasks,#rnPerformance,#rnNews){padding:16px!important}
+    body.presence-renewal #app #rnTasks .rn-tasks{margin-top:10px!important;gap:8px!important}
+    body.presence-renewal #app #rnTasks .rn-tasks button{font-size:16px!important;min-height:44px!important;padding-top:6px!important;padding-bottom:6px!important}
+    body.presence-renewal.rn-home-active #app #workspaceHome>#rnPerformance{grid-column:1!important;grid-row:3!important}
+    body.presence-renewal.rn-home-active #app #workspaceHomeGarden{grid-column:1!important;grid-row:4!important}
+    body.presence-renewal #app #rnPerformance .rn-card-head{gap:6px!important}
+    body.presence-renewal #app #rnPerformance .rn-card-head h2{font-size:18px!important;gap:7px!important}
+    body.presence-renewal #app #rnPerformance .rn-live{font-size:12px!important}
+    body.presence-renewal #app #rnPerformance .rn-card-head .rn-link{font-size:13px!important;padding-left:0!important;padding-right:0!important}
+    body.presence-renewal #app .rn-chart figcaption,body.presence-renewal #app .rn-chart-day small{font-size:12px!important}
+    body.presence-renewal #app .rn-people-overview{grid-template-columns:minmax(0,1fr)!important;gap:24px!important;padding:16px 0 24px!important}
+    body.presence-renewal #app .rn-team-preview{border-right:0!important;padding:0 0 24px!important;border-bottom:1px solid #d9ddcf!important}
+    body.presence-renewal #app .rn-people-albums{grid-template-columns:minmax(0,1fr)!important;gap:24px!important;margin-top:24px!important}
+    body.presence-renewal #app .rn-people-album h2{font-size:19px!important}
+    body.presence-renewal #app .rn-album-empty{padding:16px!important}
+    body.presence-renewal #app #rnGrowthFocus{padding:20px 18px!important;gap:16px!important}
+    body.presence-renewal #app #rnGrowthFocus h2{font-size:22px!important}
+    body.presence-renewal #app #rnGrowthFocus>div:first-child{min-width:0!important;flex-basis:100%!important}
+    body.presence-renewal #app #rnGrowthFocus .pw-actions{width:100%!important}
+    body.presence-renewal #app #rnGrowthFocus .pw-actions button{flex:1!important;white-space:nowrap!important}
+    body.presence-renewal #app #workspaceProfit>.pw-three{grid-template-columns:repeat(2,minmax(0,1fr))!important;row-gap:20px!important}
+    body.presence-renewal #app #workspaceProfit>.pw-three>.pw-panel{padding:0 12px!important;min-width:0!important}
+    body.presence-renewal #app #workspaceProfit>.pw-three>.pw-panel:last-child{grid-column:1/-1!important;border-top:1px solid #d9ddcf!important;padding:18px 0 0!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-heading{gap:8px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-heading h1{font-size:26px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-heading p{font-size:14px!important;line-height:1.5!important;word-break:keep-all!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-filters{padding:12px 14px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-quick{grid-template-columns:minmax(0,1fr) 120px!important;gap:10px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-quick input{padding-left:10px!important;padding-right:8px!important}
+    body.presence-renewal #app #rnFeedback #rnFeedbackFilterDetails>summary{gap:10px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-item>summary{display:block!important;padding:20px 0!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-preview{margin-top:12px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-expand{margin-top:12px!important}
+    body.presence-renewal #app #rnFeedback .rn-feedback-content{padding:18px 0!important;gap:22px!important}
+    body.presence-renewal #app #rnFeedback #rnFeedbackDates:not([hidden]){grid-template-columns:minmax(0,1fr)!important}
+  }
+  `;
   function previewFixture() {
     // Explicit local-only visual fixture. It cannot run on the deployed origin
     // and replaces ALL database transport before a fixture identity is assigned.
     const query=new URLSearchParams(location.search),requested=query.get('renewalPreview');
     if(!['localhost','127.0.0.1','::1'].includes(location.hostname)||!['IC','LR','TL','admin'].includes(requested))return;
-    const firstPreview=!localPreview;localPreview=true;document.body.dataset.rnLocal='true';
+    const firstPreview=!localPreview,previewTab=firstPreview?'home':curTab;localPreview=true;document.body.dataset.rnLocal='true';
     const transport={on:DB.on,get:DB.get,set:DB.set,update:DB.update,push:DB.push,tx:DB.tx};
     const values={workspaceSettings:{season:'winter'},pr:312,waters:{},workspaceGarden:{},workspaceAccess:{},workspaceProfiles:{}};
     const lookup=path=>Object.prototype.hasOwnProperty.call(values,path)?values[path]:String(path||'').split('/').reduce((v,k)=>v?.[k],values)??null;
@@ -577,6 +830,18 @@
     DB.get=async path=>lookup(path);
     for(const key of ['set','update','push','tx','remove'])DB[key]=async()=>undefined;
     window.__firebaseReady=true;
+    window.__presenceRenewalLabFixture=api=>{
+      const M=window.PresenceRecapLabModel,owner=actor();let selected=owner.uid;
+      const people=Object.values(state.users).filter(u=>u.status==='active'),members=requested==='admin'?people:requested==='TL'?people.filter(u=>u.uid!== 'fixture-foreign'):[owner];
+      const snapshot=month=>{
+        const weeks={};M.monthWeeks(month).forEach((w,i)=>{if(w.payDate<=today()&&query.get('labState')!=='empty')weeks[w.payDate]={netPaymentCents:26400000+i*3300000,rejectSWCount:i%2,rejectCLCount:0,resubmitCount:0,payType:'performance'};});
+        const view=M.buildView({month,weeks,bond:query.get('labState')==='empty'?{}:{snapshots:[{id:'preview-balance',month,kind:'snapshot',balanceCents:54000000,asOfDate:month+'-01'}]},asOf:today(),permissions:{canSaveWeek:true,canSaveBond:true,canManageBond:requested==='admin',canViewBondRanking:requested==='admin',canExportRecap:['TL','admin'].includes(requested)&&query.get('denyExport')!=='1',exportLabel:requested==='admin'?'Presence 전체':'FUSE 우리 팀'}});
+        view.weeks.forEach(w=>{w.editable=true;w.eligible=true;w.summary={estimateCents:30250000,estimateLabel:'참고 생산성',estimateNote:'실제 입금과 별도'};});
+        Object.assign(view,{selectedUid:selected,permittedMembers:members,bondRanking:{targetMonth:M.addDays(month+'-01',-120).slice(0,7),rows:[]}});return view;
+      };
+      const readOnly=async()=>{throw Error('로컬 미리보기입니다. 실제 기록은 저장하지 않습니다.');};
+      return {actor,canView:()=>true,model:M,month:api.month,today:today(),loadMonth:async month=>{if(query.get('labState')==='error')throw Error('연결을 확인한 뒤 다시 불러와 주세요.');return snapshot(month);},onTargetChange:uid=>{if(members.some(u=>u.uid===uid))selected=uid;},onMonthChange:month=>api.remember({month,uid:selected}),onBack:api.back,onSaveWeek:readOnly,onSaveBond:readOnly,onSavePaidDate:readOnly,recognize:(file,opts)=>window.PresenceRecapLabOCR.recognize(file,opts),cancelRecognition:()=>window.PresenceRecapLabOCR.cancel(),onPrepareRecap:async()=>{throw Error('예시 화면입니다. 실제 PPT는 로그인한 운영 화면에서 내려받을 수 있습니다.');},onViewRecap:api.viewRecap,onDownloadBondRanking:api.downloadBondRanking};
+    };
     const uid=requested==='admin'?'admin':requested==='TL'?'umqn54ujf':'renewal-fixture-'+requested.toLowerCase();
     me={uid,name:requested==='admin'?'임재영':requested==='TL'?'검수 리더':'검수 팀원',role:requested==='admin'?'AOP':requested,status:'active',test:true};
     if(requested==='admin')window.__adminOff=false;
@@ -585,10 +850,11 @@
     if(requested==='TL'||requested==='admin'){
       // Synthetic, disconnected read-only recap data exercises the real scope/export code.
       const leader={uid:'umqn54ujf',name:'검수 리더',role:'TL',status:'active'},member={uid:'fixture-member',name:'검수 팀원',role:'IC',status:'active'},foreign={uid:'fixture-foreign',name:'다른 팀 검수',role:'IC',status:'active'};
-      values.users={admin:{uid:'admin',name:'검수 관리자',role:'AOP',status:'active'},[leader.uid]:leader,[member.uid]:member,[foreign.uid]:foreign};
+      values.users={admin:{uid:'admin',name:requested==='admin'?me.name:'검수 관리자',role:'AOP',status:'active'},[leader.uid]:leader,[member.uid]:member,[foreign.uid]:foreign};
       const grant={active:true,teamKey:'fuse',capabilities:{recap:query.get('denyExport')!=='1'}};
       values.tlWorkspaceGrants={[leader.uid]:grant};values.recapStudioAccess={viewers:{[leader.uid]:{active:true,scope:'team',teamKey:'fuse'}}};
-      values.tlWorkspaceMembers={fuse:{[leader.uid]:leader,[member.uid]:member}};values.tlWorkspaceSales={fuse:{}};values.sales={};
+      values.workspaceAccess={[leader.uid]:{teamName:'FUSE',leaderUid:'admin'},[member.uid]:{teamName:'FUSE',leaderUid:leader.uid},[foreign.uid]:{teamName:'YOUNG WAVE',leaderUid:'admin'}};W.data.access=values.workspaceAccess;
+      values.tlWorkspaceMembers={fuse:{[leader.uid]:leader,[member.uid]:member}};values.tlWorkspaceSales={fuse:{}};values.sales={...state.sales};
       const roster=users=>Object.fromEntries(users.map(u=>[u.uid,{name:u.name,role:u.role,activeFrom:'2026-01-01'}]));
       values.recapStudioTeams={presence:{roster:{},weekly:{}},fuse:{roster:roster([leader,member]),weekly:{}},youngwave:{roster:roster([foreign]),weekly:{}}};
       prcPayDates('2026-10','2026-12').filter(pay=>pay<=today()).forEach((pay,index)=>{
@@ -618,7 +884,7 @@
     if(firstPreview){const badge=document.createElement('div');badge.textContent='LOCAL DESIGN QA · '+requested;badge.style.cssText='position:fixed;bottom:0;right:0;z-index:99999;background:#173f34;color:white;padding:4px 8px;font:10px sans-serif;pointer-events:none';document.body.appendChild(badge);setTimeout(previewFixture,1800);}
     W.currentSeason=()=> 'winter';W.gardenSnapshot=()=>({ready:true,error:false,version:1,season:'winter',total:312,participated:0});
     W.data.settings={season:'winter'};curTab='home';curGroup='home';
-    W.render('home');goTab('home');
+    W.render('home');goTab(previewTab||'home');
     if(typeof buildRail==='function')buildRail();
     if(query.get('renewalRoute')==='dailyfeedback')goTab('dailyfeedback');
     window.PresenceTreeSceneV2?.render();
@@ -627,6 +893,7 @@
     if(initialized)return;initialized=true;document.body.classList.add('presence-renewal');
     const style=document.createElement('style');style.id='presenceRenewalStyle';style.textContent=feedbackCSS+css.replaceAll('body.rn-home-active #treeSecHome','body.rn-home-active #app #workspaceHomeGarden #treeSecHome')+`
     body[data-rn-local=true] #authGate,body[data-rn-local=true] #presenceEntryLobby,body[data-rn-local=true] #presenceGameLoader{display:none!important}body[data-rn-local=true] #app{display:block!important;visibility:visible!important}
+    body[data-rn-local=true] :is(#fxCanvas,#presenceWinterCanvas){display:none!important}
     body.rn-home-active #app #m-home>.wrap{display:grid!important;gap:16px!important}
     body.rn-home-active #app #workspaceHome{margin:0!important;padding:0!important}
     body.rn-home-active #workspaceHome>#rnTasks{grid-column:1!important;grid-row:2!important}
@@ -707,14 +974,14 @@
     @media(max-width:1150px){body.presence-renewal #app #rnValues{gap:12px!important}body.presence-renewal #app #rnValues>strong{width:100%!important}}
     @media(max-width:650px){body.presence-renewal #app #rnValues{padding-right:18px!important;gap:6px!important}body.presence-renewal #app #rnValues>strong{font-size:19px!important;padding-right:28px!important}body.presence-renewal #app #rnValues .rn-footer-holly{top:15px!important;right:14px!important;transform:none!important;width:28px!important}body.presence-renewal #app .rn-download .rn-export-button{width:100%!important}body.presence-renewal #app .rn-download-actions>:is(button,a){flex:1!important;min-height:48px!important;font-size:15px!important}}
     @media(max-width:650px){body.presence-renewal #app header.top .bar{gap:4px!important;padding-left:8px!important;padding-right:8px!important}body.presence-renewal #app header.top .logo{display:flex!important;width:auto!important;min-width:96px!important;max-width:none!important;flex:0 0 auto!important;margin-right:auto!important;padding:0!important}body.presence-renewal #app header.top .logo>span:not(.logo-chip){display:block!important;width:auto!important;max-width:none!important;overflow:visible!important}body.presence-renewal #app header.top .logo .nm{font-size:22px!important;line-height:1!important;letter-spacing:-1.1px!important;white-space:nowrap!important}body.presence-renewal #app header.top .logo .tag{display:none!important}body.presence-renewal #app header.top :is(#tlHomeEntryBtn,#admToggle,#moreBtn,#bellBtn,.me-pill){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;box-sizing:border-box!important;padding:0!important;flex:0 0 44px!important}body.presence-renewal #app #workspaceHomeGreeting{margin:0!important;min-height:0!important;padding:0!important}body.presence-renewal #app #workspaceHomeGreeting .rn-season-label{margin-bottom:12px!important}body.presence-renewal #app #workspaceHomeGreeting>time{margin-top:10px!important}body.presence-renewal #app .rn-header-garland{width:118px!important;right:0!important;top:-5px!important}body.presence-renewal #app #m-home>.wrap{gap:14px!important}body.presence-renewal #app #botbar button{white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important}}
-    `;document.head.appendChild(style);
+    `;style.textContent+=refinementCSS;document.head.appendChild(style);
     for(const name of ['tlmanager','networkalbum','activityalbum','codbasic','sitesbasic','dailyfeedback']){if($('m-'+name))continue;const panel=document.createElement('div');panel.id='m-'+name;panel.className='mpanel';panel.innerHTML='<div class="wrap"><div id="rn'+(name==='tlmanager'?'Manager':name==='dailyfeedback'?'Feedback':name)+'" class="pw-page pw-private-root"></div></div>';document.querySelector('#app main').appendChild(panel);}
     navigateConfig();
     const nativeRender=W.render;W.render=function(){const result=nativeRender.apply(this,arguments);queue();return result;};
     const nativeNav=W.nav;W.nav=function(){const result=nativeNav.apply(this,arguments);navigateConfig();return result;};
-    const nativeGo=window.goTab;window.goTab=function(tab){const previous=curTab,result=nativeGo.apply(this,arguments);queue();if(tab==='dailyfeedback'&&previous!==curTab)requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));return result;};window.goTab.__presenceOriginal=nativeGo;
+    const nativeGo=window.goTab;window.goTab=function(tab){const previous=curTab,result=nativeGo.apply(this,arguments);queue();if(previous!==curTab)requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));return result;};window.goTab.__presenceOriginal=nativeGo;
     const nativeSelect=window.selectGroup;window.selectGroup=function(key){if(key==='profit'){curGroup='profit';goTab('profithub');return;}return nativeSelect.apply(this,arguments);};
-    const observer=new MutationObserver(records=>{if(records.some(r=>r.target.id==='workspaceHome'&&!$('workspaceHome')?.dataset.renewal||r.target.id==='workspaceHome'&&![...r.addedNodes].some(n=>n.id==='rnTasks')||r.target.id==='workspaceHomeGreeting'&&!r.target.querySelector('.rn-greeting-copy')||r.target.id==='workspacePeople'&&!r.target.querySelector('.rn-hub-grid')||r.target.id==='workspaceLearning'&&!r.target.querySelector('#rnGrowthTools')))queue();});
+    const observer=new MutationObserver(records=>{if(records.some(r=>r.target.id==='workspaceHome'&&!$('workspaceHome')?.dataset.renewal||r.target.id==='workspaceHome'&&![...r.addedNodes].some(n=>n.id==='rnTasks')||r.target.id==='workspaceHomeGreeting'&&!r.target.querySelector('.rn-greeting-copy')||r.target.id==='workspacePeople'&&!r.target.querySelector('.rn-people-overview')||r.target.id==='workspaceLearning'&&!r.target.querySelector('#rnGrowthTools')))queue();});
     ['workspaceHome','workspaceHomeGreeting','workspacePeople','workspaceLearning'].forEach(id=>{if($(id))observer.observe($(id),{childList:true});});
     const railObserver=new MutationObserver(decorateRail);if($('rail'))railObserver.observe($('rail'),{childList:true});
     const adminObserver=new MutationObserver(decorateFeedbackEntry);if($('adminHomeMount'))adminObserver.observe($('adminHomeMount'),{childList:true});
@@ -723,8 +990,8 @@
     document.addEventListener('change',e=>{const t=e.target;if(t.id==='rnHomeDate'&&C.validDate(t.value)&&t.value<=today()){homeDate=t.value;drawHome();}if(t.id==='rnAnalyticsDate'&&C.validDate(t.value)&&t.value<=today()){analyticsDate=t.value;drawAnalytics();}if(t.id==='rnManagerDate'&&C.validDate(t.value)&&t.value<today()){const kind={weekly:'week',monthly:'month',quarterly:'quarter',yearly:'year'}[managerKind];if(period(kind,t.value).end>=today()){toast('마감된 기간을 선택해 주세요.');t.value=managerDates().start;return;}managerDate=t.value;drawManager();}});
     document.addEventListener('input',e=>{if(e.target.id==='rnSiteQuery')markup($('rnSiteResults'),siteResults(e.target.value));});
     document.addEventListener('input',e=>{if(e.target.id==='rnFeedbackQuery'&&feedbackAllowed()){feedback.query=e.target.value;feedback.limit=30;paintFeedback();}});
-    document.addEventListener('change',e=>{if(!feedbackAllowed()||curTab!=='dailyfeedback')return;const t=e.target;if(t.id==='rnFeedbackTeam')feedback.team=t.value;else if(t.id==='rnFeedbackKind')feedback.kind=t.value;else if(t.id==='rnFeedbackFrom'||t.id==='rnFeedbackTo'){if(t.value&&(!C.validDate(t.value)||t.value>today())){toast('오늘까지의 날짜를 선택해 주세요.');paintFeedback();return;}feedback[t.id==='rnFeedbackFrom'?'from':'to']=t.value;}else return;feedback.limit=30;paintFeedback();});
-    document.addEventListener('toggle',e=>{const el=e.target;if(!el.matches?.('.rn-feedback-item')||!feedbackAllowed())return;if(el.open)feedback.open.add(el.dataset.feedbackId);else feedback.open.delete(el.dataset.feedbackId);const label=el.querySelector('.rn-feedback-expand');if(label?.firstChild)label.firstChild.nodeValue=el.open?'피드백 접기 ':'피드백 읽기 ';},true);
+    document.addEventListener('change',e=>{if(!feedbackAllowed()||curTab!=='dailyfeedback')return;const t=e.target;if(t.id==='rnFeedbackRange'){if(!['1','7','30','all','custom'].includes(t.value))return;feedback.range=t.value;if(t.value==='custom'&&!feedback.from){feedback.from=C.add(today(),-6);feedback.to=today();}}else if(t.id==='rnFeedbackTeam')feedback.team=t.value;else if(t.id==='rnFeedbackKind')feedback.kind=t.value;else if(t.id==='rnFeedbackFrom'||t.id==='rnFeedbackTo'){if(t.value&&(!C.validDate(t.value)||t.value>today())){toast('오늘까지의 날짜를 선택해 주세요.');paintFeedback();return;}feedback[t.id==='rnFeedbackFrom'?'from':'to']=t.value;}else return;feedback.limit=30;paintFeedback();});
+    document.addEventListener('toggle',e=>{const el=e.target;if(el.id==='rnFeedbackFilterDetails'&&feedbackAllowed()){feedback.filtersOpen=el.open;return;}if(!el.matches?.('.rn-feedback-item')||!feedbackAllowed())return;if(el.open)feedback.open.add(el.dataset.feedbackId);else feedback.open.delete(el.dataset.feedbackId);const label=el.querySelector('.rn-feedback-expand');if(label?.firstChild)label.firstChild.nodeValue=el.open?'피드백 접기 ':'피드백 읽기 ';},true);
     document.addEventListener('change',e=>{if(e.target.matches('[data-ers-change]'))requestAnimationFrame(paintManagerDownload);});
     document.addEventListener('click',e=>{if(e.target.closest('[data-ers-action="scope-card"]'))requestAnimationFrame(paintManagerDownload);});
     window.addEventListener('presence:seasonchange',queue);window.addEventListener('presence:firebase-ready',queue);window.addEventListener('popstate',queue);

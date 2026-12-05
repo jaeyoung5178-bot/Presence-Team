@@ -1,0 +1,126 @@
+/* Presence recap workspace. Presentation only; native record and export owners remain. */
+body.presence-recap-lab-route{background:#f8f5ee!important}
+body.rn-recap-active #presenceRecapLabRoot{--prl-ink:#20392e;--prl-muted:#657268;--prl-line:#deded2;--prl-gold:#ac8246;background:#f8f5ee!important;color:var(--prl-ink)!important;min-height:100dvh!important;width:100%!important;max-width:1280px!important;margin:0 auto!important;padding:22px 32px 48px!important;font-family:Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo',sans-serif!important;word-break:keep-all;overflow-wrap:break-word}
+body.rn-recap-active #presenceRecapLabRoot :is(h1,h2,h3,p,figure){margin-top:0}
+body.rn-recap-active #presenceRecapLabRoot :is(button,input,select,summary){min-height:44px}
+body.rn-recap-active #presenceRecapLabRoot :is(input,select){background:#fffefa!important;color:#20392e!important;border-color:#cdd3c5!important;border-radius:8px!important;box-shadow:none!important;font-size:16px!important}
+body.rn-recap-active #presenceRecapLabRoot button{background:#fffefa;color:#264d38;border:1px solid #cdd3c5;border-radius:8px;box-shadow:none}
+body.rn-recap-active #presenceRecapLabRoot button:disabled{opacity:.48}
+body.rn-recap-active #presenceRecapLabRoot :focus-visible{outline:3px solid #a97b39;outline-offset:3px}
+body.rn-recap-active #presenceRecapLabRoot .prl-top{gap:16px;padding-bottom:14px;border-bottom:1px solid #deded2}
+body.rn-recap-active #presenceRecapLabRoot .prl-brand{font-size:23px;color:#174b37;letter-spacing:-.7px}
+body.rn-recap-active #presenceRecapLabRoot .prl-brand img{display:none}
+body.rn-recap-active #presenceRecapLabRoot .prl-top button{background:transparent;border:0;color:#52675a;font-size:14px;padding:8px 0 8px 10px}
+body.rn-recap-active #presenceRecapLabRoot .prl-top button>span{margin-right:6px}
+body.rn-recap-active #presenceRecapLabRoot .prl-hero{position:relative;display:block;min-height:138px;margin:0 0 20px;padding:26px 0 20px;border-bottom:1px solid #deded2}
+body.rn-recap-active #presenceRecapLabRoot .prl-greeting{position:relative;z-index:1;max-width:65%}
+body.rn-recap-active #presenceRecapLabRoot .prl-greeting .prl-eyebrow{color:#ad2334;font-size:11px;letter-spacing:1.2px;font-weight:750}
+body.rn-recap-active #presenceRecapLabRoot .prl-greeting h1{font-size:34px;color:#20392e;letter-spacing:-1px;margin:8px 0!important;line-height:1.25}
+body.rn-recap-active #presenceRecapLabRoot .prl-greeting>p{font-size:15px;line-height:1.6;color:#657268;margin:0}
+body.rn-recap-active #presenceRecapLabRoot .prl-scene{position:absolute;right:0;top:10px;bottom:8px;width:360px;margin:0;pointer-events:none;overflow:hidden}
+body.rn-recap-active #presenceRecapLabRoot .prl-scene img{display:block;position:absolute;height:auto;max-width:100%;object-fit:contain}
+body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-garland{width:278px;right:85px;top:0;height:96px}
+body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-tree{width:78px;right:0;bottom:0;height:120px}
+body.rn-recap-active #presenceRecapLabRoot .prl-context{display:grid;grid-template-columns:minmax(220px,300px) minmax(220px,300px);align-items:end;gap:16px 24px;margin:0 0 12px}
+body.rn-recap-active #presenceRecapLabRoot .prl-context>label{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:6px!important;max-width:none!important;color:#536358;flex:none;font-size:13px;font-weight:700;min-width:0}
+body.rn-recap-active #presenceRecapLabRoot .prl-month-controls{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;min-width:0}
+body.rn-recap-active #presenceRecapLabRoot .prl-month-controls button{height:48px;min-width:44px;padding:0;font-size:26px;line-height:1}
+body.rn-recap-active #presenceRecapLabRoot .prl-context :is(input,select){width:100%!important;max-width:100%!important;min-width:0!important;height:48px!important;min-height:48px!important;margin:0!important}
+body.rn-recap-active #presenceRecapLabRoot .prl-period-summary{color:#657268;gap:4px 24px;margin:0 0 18px;font-size:12px}
+body.rn-recap-active #presenceRecapLabRoot .prl-period-summary b{font-weight:600;white-space:normal}
+body.rn-recap-active #presenceRecapLabRoot .prl-materials{display:flex;gap:14px 24px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:16px 20px;margin:0 0 24px;border:1px solid #cad3c1;border-radius:10px;background:#e9efdf;color:#254a37}
+body.rn-recap-active #presenceRecapLabRoot .prl-materials>div:first-child{flex:1;min-width:180px}
+body.rn-recap-active #presenceRecapLabRoot .prl-materials>div>span{display:none}
+body.rn-recap-active #presenceRecapLabRoot .prl-materials b{font-size:17px;line-height:1.5;margin:0;color:#254a37}
+body.rn-recap-active #presenceRecapLabRoot .prl-materials small{font-size:13px;color:#526751;line-height:1.6;margin-top:3px}
+body.rn-recap-active #presenceRecapLabRoot .prl-material-actions{display:flex;gap:8px;flex-shrink:0}
+body.rn-recap-active #presenceRecapLabRoot .prl-material-actions button{background:#fffefa;color:#254a37;border:1px solid #bccbb4;min-height:44px;padding:9px 14px;font-size:14px;white-space:nowrap}
+body.rn-recap-active #presenceRecapLabRoot .prl-material-actions button:last-child{background:#194e38;border-color:#194e38;color:#fff}
+body.rn-recap-active #presenceRecapLabRoot .prl-download-panel{border-color:#cad3c1;padding-top:14px}
+body.rn-recap-active #presenceRecapLabRoot .prl-download-panel>p{color:#254a37}
+body.rn-recap-active #presenceRecapLabRoot .prl-download-panel.is-error>p{color:#a51f33}
+body.rn-recap-active #presenceRecapLabRoot .prl-download-panel .prl-download-file{color:#657268}
+body.rn-recap-active #presenceRecapLabRoot .prl-download-actions :is(button,a){background:#fffefa;color:#254a37;border-color:#bccbb4;min-height:44px;border-radius:8px}
+body.rn-recap-active #presenceRecapLabRoot .prl-download-actions [data-lab-save-recap]{background:#194e38;color:#fff;border-color:#194e38}
+body.rn-recap-active #presenceRecapLabRoot .prl-stations{display:flex;flex-wrap:nowrap;gap:24px;margin:0 0 22px;border-bottom:1px solid #d9ddcf}
+body.rn-recap-active #presenceRecapLabRoot .prl-stations>button{position:relative;flex:0 1 auto;min-width:0;min-height:48px;padding:10px 0 12px;background:transparent;border:0;border-radius:0;color:#748071;font-size:15px;font-weight:700;white-space:nowrap}
+body.rn-recap-active #presenceRecapLabRoot .prl-stations>button[aria-pressed=true]{color:#174b37;background:transparent;box-shadow:none}
+body.rn-recap-active #presenceRecapLabRoot .prl-stations>button[aria-pressed=true]:after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:3px;background:#174b37}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-heading{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-heading h2{font-size:17px;line-height:1.5;margin:0}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-heading>span{display:none;font-size:12px;color:#748071}
+body.rn-recap-active #presenceRecapLabRoot .prl-weeks{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:0 0 24px;scrollbar-width:thin;scrollbar-color:#aab8a2 #eee}
+body.rn-recap-active #presenceRecapLabRoot .prl-week{display:flex;flex-direction:column;align-items:stretch;gap:5px;min-width:0;min-height:112px;padding:12px;background:#fffefa;color:#3d5547;border:1px solid #deded2;border-radius:9px;outline:none;box-shadow:none}
+body.rn-recap-active #presenceRecapLabRoot .prl-week.is-selected{background:#194e38;color:#fff;border-color:#194e38;outline:none;box-shadow:none}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-kicker{display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;font-size:13px}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-kicker small{font-size:11px;white-space:normal}
+body.rn-recap-active #presenceRecapLabRoot .prl-week>strong{font-size:14px}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-period{font-size:11px;line-height:1.5;opacity:.78}
+body.rn-recap-active #presenceRecapLabRoot .prl-week-money{font-size:19px;margin-top:auto;text-align:left;white-space:nowrap}
+body.rn-recap-active #presenceRecapLabRoot .prl-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+body.rn-recap-active #presenceRecapLabRoot .prl-body:has(.prl-main){display:block}
+body.rn-recap-active #presenceRecapLabRoot .prl-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start;justify-items:stretch}
+body.rn-recap-active #presenceRecapLabRoot .prl-paper{align-self:start;max-width:none;width:100%;padding:22px;background:#fffefa;color:#20392e;border:1px solid #deded2;border-radius:12px;box-shadow:none}
+body.rn-recap-active #presenceRecapLabRoot .prl-section-head{margin-bottom:18px;gap:10px;flex-wrap:wrap}
+body.rn-recap-active #presenceRecapLabRoot .prl-section-head h2{font-size:21px;line-height:1.4;letter-spacing:-.4px}
+body.rn-recap-active #presenceRecapLabRoot .prl-section-head p{font-size:12px;line-height:1.6;color:#657268}
+body.rn-recap-active #presenceRecapLabRoot .prl-status-chip{font-size:11px;padding:5px 8px;border-radius:5px;background:#eaf0e1;color:#41623d;border-color:#d8dfcd;max-width:100%}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:none;border:0;border-top:1px solid #deded2;border-bottom:1px solid #deded2;border-radius:0;margin-bottom:20px;overflow:visible}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair>div{padding:14px 14px 14px 0;background:transparent;min-width:0;gap:5px}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair>div+div{padding-left:18px;border-left:1px solid #deded2;border-top:0;background:transparent}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair span{font-size:12px;color:#657268}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair strong{font-size:26px;line-height:1.4;letter-spacing:-.7px;overflow-wrap:anywhere}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair>div+div strong{font-size:20px;color:#657268;align-self:center}
+body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair small{font-size:11px;line-height:1.6;color:#748071}
+body.rn-recap-active #presenceRecapLabRoot .prl-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+body.rn-recap-active #presenceRecapLabRoot .prl-form-grid label{font-size:13px;line-height:1.5;gap:6px}
+body.rn-recap-active #presenceRecapLabRoot .prl-form-grid>label:first-child{grid-column:1/-1}
+body.rn-recap-active #presenceRecapLabRoot .prl-form-grid input{min-height:48px;padding:11px 12px;font-variant-numeric:tabular-nums}
+body.rn-recap-active #presenceRecapLabRoot .prl-help{font-size:12px;line-height:1.7;color:#748071;margin:12px 0!important}
+body.rn-recap-active #presenceRecapLabRoot .prl-primary{width:100%;min-width:0;min-height:48px;background:#b52134;border-color:#b52134;color:#fff;font-size:15px;font-weight:700}
+body.rn-recap-active #presenceRecapLabRoot .prl-ocr .prl-section-head{margin-bottom:12px}
+body.rn-recap-active #presenceRecapLabRoot .prl-capture-date{font-size:13px;color:#536358}
+body.rn-recap-active #presenceRecapLabRoot label.prl-capture-date{display:grid;gap:6px;margin-top:14px}
+body.rn-recap-active #presenceRecapLabRoot .prl-photo-guide{padding:0 12px;border:1px solid #deded2;border-radius:8px;background:#f5f6ef;margin:14px 0}
+body.rn-recap-active #presenceRecapLabRoot .prl-photo-guide summary{min-height:48px;font-size:13px}
+body.rn-recap-active #presenceRecapLabRoot .prl-photo-guide p{font-size:13px;line-height:1.7}
+body.rn-recap-active #presenceRecapLabRoot .prl-upload-slots{gap:14px}
+body.rn-recap-active #presenceRecapLabRoot .prl-upload-slot{border:0;border-top:1px solid #deded2;border-radius:0;padding:14px 0 0;background:transparent}
+body.rn-recap-active #presenceRecapLabRoot .prl-upload-slot h3{font-size:14px;margin-bottom:6px;line-height:1.6}
+body.rn-recap-active #presenceRecapLabRoot .prl-upload-slot>p{font-size:12px;color:#748071}
+body.rn-recap-active #presenceRecapLabRoot .prl-file{min-height:48px;background:#f0f3e9;border-color:#aeba9f;border-radius:8px;margin-top:12px;font-size:14px;color:#31563e}
+body.rn-recap-active #presenceRecapLabRoot .prl-balance{background:#194e38;border-color:#194e38;border-radius:9px}
+body.rn-recap-active #presenceRecapLabRoot .prl-admin{border-top:1px solid #deded2;margin-top:18px;padding-top:8px}
+body.rn-recap-active #presenceRecapLabRoot .prl-admin summary{font-size:14px;min-height:48px}
+body.rn-recap-active #presenceRecapLabRoot .prl-ranking table{font-size:14px}
+body.rn-recap-active #presenceRecapLabRoot .prl-ranking thead{background:#edf1e6}
+@media(max-width:1100px){body.rn-recap-active #presenceRecapLabRoot{padding:20px 24px 40px!important}body.rn-recap-active #presenceRecapLabRoot .prl-main{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px}body.rn-recap-active #presenceRecapLabRoot .prl-paper{padding:18px}body.rn-recap-active #presenceRecapLabRoot .prl-week-kicker{display:block}body.rn-recap-active #presenceRecapLabRoot .prl-week-kicker small{display:block;margin-top:3px}}
+@media(max-width:760px){body.rn-recap-active #presenceRecapLabRoot .prl-main,body.rn-recap-active #presenceRecapLabRoot .prl-body{grid-template-columns:minmax(0,1fr);gap:18px}body.rn-recap-active #presenceRecapLabRoot .prl-hero{min-height:126px}body.rn-recap-active #presenceRecapLabRoot .prl-scene{width:240px;opacity:.9}body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-garland{width:180px;right:56px;top:2px;height:75px}body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-tree{width:58px;height:100px}body.rn-recap-active #presenceRecapLabRoot .prl-greeting{max-width:65%}body.rn-recap-active #presenceRecapLabRoot .prl-materials{align-items:stretch}body.rn-recap-active #presenceRecapLabRoot .prl-material-actions{flex-basis:100%;display:grid;grid-template-columns:1fr 1fr}body.rn-recap-active #presenceRecapLabRoot .prl-week-heading>span{display:inline}body.rn-recap-active #presenceRecapLabRoot .prl-weeks{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:2px 1px 10px;margin-bottom:16px;scroll-snap-type:x proximity}body.rn-recap-active #presenceRecapLabRoot .prl-week{display:flex;flex:0 0 166px;min-height:112px;scroll-snap-align:center}body.rn-recap-active #presenceRecapLabRoot .prl-week-kicker{display:flex}body.rn-recap-active #presenceRecapLabRoot .prl-week-kicker small{margin:0}}
+@media(max-width:650px){body.rn-recap-active #presenceRecapLabRoot{padding:calc(12px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom))!important}body.rn-recap-active #presenceRecapLabRoot .prl-top{padding-bottom:10px;gap:8px}body.rn-recap-active #presenceRecapLabRoot .prl-brand{font-size:21px}body.rn-recap-active #presenceRecapLabRoot .prl-top button{font-size:12px;white-space:nowrap}body.rn-recap-active #presenceRecapLabRoot .prl-hero{min-height:124px;padding:22px 0 18px;margin:0 0 18px}body.rn-recap-active #presenceRecapLabRoot .prl-greeting{max-width:100%;padding-right:82px}body.rn-recap-active #presenceRecapLabRoot .prl-greeting .prl-eyebrow{font-size:9px;letter-spacing:.7px}body.rn-recap-active #presenceRecapLabRoot .prl-greeting h1{font-size:29px;margin:8px 0!important}body.rn-recap-active #presenceRecapLabRoot .prl-greeting>p{font-size:13px;max-width:210px}body.rn-recap-active #presenceRecapLabRoot .prl-scene{width:110px;top:6px;bottom:8px}body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-garland{width:110px;height:44px;right:0;top:0;opacity:.8}body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-tree{width:57px;height:86px;right:0;bottom:0}body.rn-recap-active #presenceRecapLabRoot .prl-context{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:10px}body.rn-recap-active #presenceRecapLabRoot .prl-context>label{font-size:12px}body.rn-recap-active #presenceRecapLabRoot .prl-period-summary{display:grid;gap:3px;font-size:11px;margin-bottom:16px}body.rn-recap-active #presenceRecapLabRoot .prl-materials{padding:14px;margin:0 0 18px;gap:12px}body.rn-recap-active #presenceRecapLabRoot .prl-materials b{font-size:16px}body.rn-recap-active #presenceRecapLabRoot .prl-materials small{font-size:12px}body.rn-recap-active #presenceRecapLabRoot .prl-material-actions button{font-size:13px;padding:10px 8px}body.rn-recap-active #presenceRecapLabRoot .prl-stations{gap:22px;margin-bottom:18px}body.rn-recap-active #presenceRecapLabRoot .prl-stations>button{font-size:14px;min-height:46px}body.rn-recap-active #presenceRecapLabRoot .prl-week-heading{margin-bottom:8px}body.rn-recap-active #presenceRecapLabRoot .prl-week-heading h2{font-size:15px}body.rn-recap-active #presenceRecapLabRoot .prl-week-heading>span{font-size:11px}body.rn-recap-active #presenceRecapLabRoot .prl-paper{padding:18px 16px;border-radius:10px}body.rn-recap-active #presenceRecapLabRoot .prl-section-head h2{font-size:20px}body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair strong{font-size:25px}body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair>div+div strong{font-size:19px}body.rn-recap-active #presenceRecapLabRoot .prl-stat-pair>div+div{padding-left:12px}body.rn-recap-active #presenceRecapLabRoot .prl-form-grid{grid-template-columns:minmax(0,1fr);gap:12px}body.rn-recap-active #presenceRecapLabRoot .prl-form-grid label{font-size:14px}body.rn-recap-active #presenceRecapLabRoot .prl-form-grid>label:first-child{grid-column:auto}body.rn-recap-active #presenceRecapLabRoot .prl-guide-examples{grid-template-columns:minmax(0,1fr)}body.rn-recap-active #presenceRecapLabRoot .prl-ocr-row{display:grid}body.rn-recap-active #presenceRecapLabRoot .prl-download-actions{display:grid;grid-template-columns:minmax(0,1fr)}body.rn-recap-active #presenceRecapLabRoot .prl-download-actions :is(button,a){width:100%;font-size:14px}body.rn-recap-active #presenceRecapLabRoot .prl-ranking .prl-section-head button{width:100%}}
+/* The legacy member picker spanned the context grid; keep both controls on one row. */
+body.rn-recap-active #presenceRecapLabRoot .prl-context .prl-member{grid-column:auto!important}
+@media(min-width:761px){
+ body.rn-recap-active #presenceRecapLabRoot .prl-top{padding-bottom:8px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-hero{min-height:110px;padding:18px 0 16px;margin-bottom:16px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-tree{height:96px;width:65px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-scene .prl-christmas-garland{height:80px;width:260px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-context{grid-template-columns:minmax(220px,300px) minmax(220px,300px)!important}
+ body.rn-recap-active #presenceRecapLabRoot .prl-period-summary{margin-bottom:14px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-materials{padding:12px 18px;margin-bottom:18px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-stations{margin-bottom:18px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-weeks{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:16px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-week{min-height:104px;padding:10px 12px}
+}
+@media(max-width:650px){body.rn-recap-active #presenceRecapLabRoot .prl-hero{min-height:110px;padding:18px 0 14px}}
+@media(max-width:650px){
+ body.rn-recap-active #presenceRecapLabRoot .prl-context{gap:8px;margin-bottom:8px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-context>label{grid-template-columns:64px minmax(0,1fr)!important;align-items:center;gap:8px!important}
+ body.rn-recap-active #presenceRecapLabRoot .prl-period-summary{gap:2px;margin-bottom:12px;font-size:11px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-materials{padding:10px 12px;margin-bottom:14px;gap:8px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-materials small{font-size:11px;line-height:1.4;margin-top:2px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-stations{margin-bottom:14px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-week{padding:10px 12px;gap:3px;min-height:104px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-week-heading{margin-bottom:6px}
+ body.rn-recap-active #presenceRecapLabRoot .prl-weeks{margin-bottom:12px}
+}
+@media(prefers-reduced-motion:reduce){body.rn-recap-active #presenceRecapLabRoot *{scroll-behavior:auto!important;transition:none!important}}
