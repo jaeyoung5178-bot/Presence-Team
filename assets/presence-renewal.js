@@ -8,7 +8,7 @@
   const E = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const W = window.PresenceWorkspace, C = window.PresenceWorkspaceCore;
   if (!W || !C) return;
-  const version = '20261205.3';
+  const version = '20261205.4';
   const art = 'assets/presence-christmas-garland-cutout-20261205.png';
   let homeDate = '', analyticsKind = 'week', analyticsDate = '', managerKind = 'weekly', managerDate = '', session = '', queued = false, initialized = false;
   let localPreview = false, dialogReturn = null, moreOpen = false, drawSequence = 0;
@@ -505,6 +505,7 @@
   @media(prefers-reduced-motion:reduce){body.presence-renewal *,body.presence-renewal *:before,body.presence-renewal *:after{scroll-behavior:auto!important}}
   `;
   const feedbackCSS = `
+  body.presence-renewal #app [data-rn=feedback-open] .pah-action-code{background-image:url('assets/winter-icons/chat.svg')!important;background-position:center!important;background-repeat:no-repeat!important;background-size:30px 30px!important}
   body.presence-renewal.rn-feedback-active #app main{background:#faf7f0!important}
   body.presence-renewal.rn-feedback-active :is(#fxCanvas,#presenceWinterCanvas){display:none!important}
   body.presence-renewal #app #rnFeedback{max-width:1240px!important;margin:0 auto!important;min-width:0!important;color:#20352e!important;padding-bottom:110px!important}
