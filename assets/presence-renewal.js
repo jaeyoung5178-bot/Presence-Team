@@ -8,15 +8,17 @@
   const E = value => String(value == null ? '' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const W = window.PresenceWorkspace, C = window.PresenceWorkspaceCore;
   if (!W || !C) return;
-  const version = '20261205.2';
+  const version = '20261205.3';
   const art = 'assets/presence-christmas-garland-cutout-20261205.png';
   let homeDate = '', analyticsKind = 'week', analyticsDate = '', managerKind = 'weekly', managerDate = '', session = '', queued = false, initialized = false;
   let localPreview = false, dialogReturn = null, moreOpen = false, drawSequence = 0;
   let managerDownload = null, downloadEpoch = 0;
+  const feedback={uid:'',owner:'',epoch:0,watches:new Map(),sources:new Map(),phase:new Map(),people:[],query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30,open:new Set()};
   const actor = () => typeof me === 'undefined' ? null : me;
   const role = () => window.__previewRole || actor()?.role || 'IC';
   const trainer = () => ['TL','AOP','OP','O'].includes(role());
   const managerAllowed = () => !!actor() && actor().status === 'active' && !window.__previewRole && typeof isTlHomeUser === 'function' && isTlHomeUser(actor());
+  const feedbackAllowed = () => !!actor() && actor().status==='active' && !window.__previewRole && !window.__adminOff && typeof isFounder==='function' && isFounder(actor());
   const today = () => C.dateKey();
   const visible = tab => typeof tabVisible === 'function' && tabVisible(tab);
   const format = (value, digits = 0) => value == null ? '—' : Number(value).toLocaleString('ko-KR', {maximumFractionDigits:digits});
@@ -122,6 +124,10 @@
   async function saveForm(form) {
     const b=form.querySelector('[type=submit]'),status=form.querySelector('.rn-save-status'),key=form.dataset.rnForm; if(b.disabled)return;
     const fd=new FormData(form),data=Object.fromEntries(fd.entries()); if(key==='supplies')data.items=fd.getAll('item');
+    if(key==='journal'){
+      const u=actor(),previous=readNote('journal-'+today()),access=W.data.access?.[u.uid]||{},profile=typeof dossierOf==='function'?dossierOf(u.name)||{}:{};
+      Object.assign(data,{feedbackVersion:1,feedbackType:trainer()?'training':'field',authorUid:u.uid,authorName:u.name,authorRole:role(),authorTeam:access.teamName||profile.teamName||'Presence',writtenOn:today(),createdAt:Number(previous.createdAt)>0?Number(previous.createdAt):ownLearning()['journal-'+today()]?null:Date.now()});
+    }
     if(key==='plan'&&!Object.values(state.users||{}).some(u=>u.uid===data.member&&(isFounder(actor())||W.canCoach(u.uid)))){status.textContent='트레이닝 대상의 연결 권한을 다시 확인해 주세요.';return;}
     b.disabled=true;status.textContent='저장 중…';
     try{await saveNote(key+'-'+today(),data,key!=='supplies'||data.items.length===6);status.textContent='저장했습니다.';form.dataset.saved='true';b.textContent='저장 완료';setTimeout(()=>{if(b.isConnected){b.disabled=false;b.textContent='저장하기';}},900);}catch(e){status.textContent=e.message||'저장하지 못했습니다. 다시 시도해 주세요.';b.disabled=false;}
@@ -291,6 +297,67 @@
       const link=document.createElement('a');link.href=d.url;link.download=d.fileName;document.body.appendChild(link);link.click();link.remove();d.message='저장을 요청했어요. 브라우저 다운로드 목록을 확인해 주세요.';paintManagerDownload();
     }catch(error){clearManagerDownload();managerDownload={phase:'error',key:managerExportContext().key,message:error.message,error:true};paintManagerDownload();}
   }
+  function feedbackPeople() {
+    return Object.entries(state.users||{}).filter(([,u])=>u&&u.status!=='pending'&&!(typeof isTestBot==='function'&&isTestBot(u))).map(([uid,u])=>({...u,uid}));
+  }
+  function feedbackRecord(uid,key,record,person) {
+    const match=/^journal-(\d{4}-\d{2}-\d{2})$/.exec(key);if(!match||!C.validDate(match[1])||!record||typeof record.note!=='string')return null;
+    let note;try{note=JSON.parse(record.note);}catch(_){return null;}if(!note||typeof note!=='object'||Array.isArray(note))return null;
+    const fields=['feeling','learning','action'];if(!fields.some(k=>typeof note[k]==='string'&&note[k].trim()))return null;
+    const created=Number(note.createdAt),updated=Number(record.updatedAt),validStamp=n=>Number.isFinite(n)&&n>0&&n<=Date.now()+60000;
+    const profile=typeof dossierOf==='function'&&person?.name?dossierOf(person.name)||{}:{},access=W.data.access?.[uid]||{};
+    return {id:uid+'|'+key,uid,key,date:match[1],name:person?.name||uid,role:typeof note.authorRole==='string'?note.authorRole:person?.role||'',team:String(note.authorTeam||access.teamName||profile.teamName||'소속 미기록'),kind:['field','training'].includes(note.feedbackType)?note.feedbackType:'legacy',createdAt:validStamp(created)?created:null,updatedAt:validStamp(updated)?updated:null,...Object.fromEntries(fields.map(k=>[k,typeof note[k]==='string'?note[k].slice(0,2000):'']))};
+  }
+  function feedbackRows() {
+    const people=new Map(feedback.people.map(p=>[p.uid,p])),rows=[];
+    for(const [uid,records] of feedback.sources)for(const [key,record] of Object.entries(records||{})){const row=feedbackRecord(uid,key,record,people.get(uid));if(row)rows.push(row);}
+    return rows.sort((a,b)=>b.date.localeCompare(a.date)||(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0)||a.uid.localeCompare(b.uid));
+  }
+  function stopFeedback(reset=false) {
+    feedback.epoch++;for(const off of feedback.watches.values())try{off();}catch(_){}feedback.watches.clear();feedback.sources.clear();feedback.phase.clear();feedback.people=[];feedback.uid='';$('rnFeedback')?.replaceChildren();
+    if(reset){Object.assign(feedback,{owner:'',query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30});feedback.open.clear();}
+  }
+  function feedbackTime(stamp) { return stamp?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(stamp)):'시각 미기록'; }
+  function syncFeedback() {
+    if(!feedbackAllowed()||curTab!=='dailyfeedback'){if(feedback.uid)stopFeedback(true);return;}
+    if(feedback.uid!==actor().uid){stopFeedback(feedback.owner!==actor().uid);feedback.uid=actor().uid;feedback.owner=actor().uid;}
+    const people=feedbackPeople(),ids=new Set(people.map(p=>p.uid)),epoch=feedback.epoch,uid=feedback.uid;feedback.people=people;
+    for(const [id,off] of feedback.watches)if(!ids.has(id)){try{off();}catch(_){}feedback.watches.delete(id);feedback.sources.delete(id);feedback.phase.delete(id);}
+    for(const person of people){if(feedback.watches.has(person.uid))continue;let active=true,unsubscribe;feedback.phase.set(person.uid,'loading');feedback.watches.set(person.uid,()=>{active=false;if(typeof unsubscribe==='function')unsubscribe();});
+      const guard=()=>active&&epoch===feedback.epoch&&uid===actor()?.uid&&feedbackAllowed()&&curTab==='dailyfeedback';
+      try{unsubscribe=DB.on('workspaceLearning/'+person.uid,records=>{if(!guard())return;feedback.sources.set(person.uid,Object.fromEntries(Object.entries(records||{}).filter(([key])=>key.startsWith('journal-'))));feedback.phase.set(person.uid,'ready');paintFeedback();},()=>{if(!guard())return;feedback.sources.delete(person.uid);feedback.phase.set(person.uid,'error');paintFeedback();});}
+      catch(_){feedback.phase.set(person.uid,'error');}
+    }
+    paintFeedback();
+  }
+  function feedbackCard(row) {
+    const kinds={field:'필드 피드백',training:'트레이닝 피드백',legacy:'기존 피드백'},saved=row.updatedAt||row.createdAt;
+    return '<details class="rn-feedback-item" data-feedback-id="'+E(row.id)+'"'+(feedback.open.has(row.id)?' open':'')+'><summary><div class="rn-feedback-identity"><span class="rn-feedback-initial" aria-hidden="true">'+E(row.name.slice(0,1))+'</span><div><strong>'+E(row.name)+'</strong><span>'+E(row.team)+' · '+E(row.role)+(feedback.people.find(p=>p.uid===row.uid)?.status==='retired'?' · 퇴사':'')+'</span></div><span class="rn-feedback-kind rn-kind-'+row.kind+'">'+kinds[row.kind]+'</span></div><div class="rn-feedback-date"><time datetime="'+row.date+'">활동일 '+row.date.replaceAll('-','.')+'</time><span>'+E(row.createdAt?'작성 '+feedbackTime(row.createdAt):'최종 저장 '+feedbackTime(saved))+'</span></div><p class="rn-feedback-preview">'+E(row.feeling||row.learning||row.action)+'</p><span class="rn-feedback-expand">피드백 읽기 <span aria-hidden="true">⌄</span></span></summary><div class="rn-feedback-content">'+[['feeling','오늘 소감'],['learning','새롭게 배운 것'],['action','내일 개선하고 싶은 한 가지 액션']].map(([key,label])=>'<section><h3>'+label+'</h3><p>'+E(row[key]||'작성 내용 없음')+'</p></section>').join('')+'<footer><span>활동일 '+row.date.replaceAll('-','. ')+(row.createdAt?' · 최초 작성 '+new Date(row.createdAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):' · 최초 작성시각 미기록')+(row.updatedAt&&row.createdAt&&row.updatedAt>row.createdAt+1000?' · 최종 수정 '+new Date(row.updatedAt).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false}):'')+'</span><span>계정 ID '+E(row.uid)+'</span>'+(row.kind==='legacy'?'<span>기존 기록에는 필드·트레이닝 유형이 저장되어 있지 않습니다.</span>':'')+'</footer></div></details>';
+  }
+  function paintFeedback() {
+    const host=$('rnFeedback');if(!host||!feedbackAllowed()||curTab!=='dailyfeedback')return;
+    if(!host.querySelector('#rnFeedbackResults')){
+      host.innerHTML='<header class="rn-page-heading rn-feedback-heading"><div><span>ADMIN / DAILY FEEDBACK</span><h1>데일리 피드백</h1><p>팀원들의 오늘을 한곳에서 확인하세요.</p></div><div class="rn-actions">'+button('관리자 홈','feedback-back')+button('새로고침','feedback-reload')+'</div></header><section class="rn-card rn-feedback-filters" aria-label="피드백 검색과 필터"><div class="rn-period-tabs" aria-label="조회 기간">'+[['1','오늘'],['7','최근 7일'],['30','최근 30일'],['all','전체 기간'],['custom','날짜 선택']].map(([key,label])=>button(label,'feedback-range',key)).join('')+'</div><div id="rnFeedbackDates" hidden><label>시작일<input type="date" id="rnFeedbackFrom" max="'+today()+'"></label><label>종료일<input type="date" id="rnFeedbackTo" max="'+today()+'"></label></div><div class="rn-feedback-search"><label>작성자·내용 검색<input id="rnFeedbackQuery" type="search" placeholder="이름, 계정 ID 또는 피드백 내용" autocomplete="off"></label><label>소속 팀<select id="rnFeedbackTeam" aria-label="소속 팀"><option value="">전체 팀</option></select></label><label>피드백 유형<select id="rnFeedbackKind" aria-label="피드백 유형"><option value="">전체 유형</option><option value="field">필드</option><option value="training">트레이닝</option><option value="legacy">기존 기록</option></select></label></div></section><div id="rnFeedbackStatus" role="status" aria-live="polite"></div><section id="rnFeedbackResults" aria-label="팀원 데일리 피드백 목록"></section><div id="rnFeedbackMore" class="rn-actions"></div>';
+      $('rnFeedbackQuery').value=feedback.query;$('rnFeedbackKind').value=feedback.kind;
+    }
+    const rows=feedbackRows(),teams=[...new Set(rows.map(r=>r.team))].sort((a,b)=>a.localeCompare(b,'ko'));
+    if(feedback.team&&!teams.includes(feedback.team))teams.push(feedback.team);
+    const team=$('rnFeedbackTeam'),options='<option value="">전체 팀</option>'+teams.map(t=>'<option value="'+E(t)+'">'+E(t)+'</option>').join('');if(team.dataset.options!==options){team.innerHTML=options;team.dataset.options=options;}team.value=feedback.team;
+    host.querySelectorAll('[data-rn=feedback-range]').forEach(b=>{const selected=b.dataset.value===feedback.range;b.classList.toggle('rn-selected',selected);b.setAttribute('aria-pressed',String(selected));});
+    $('rnFeedbackDates').hidden=feedback.range!=='custom';$('rnFeedbackFrom').value=feedback.from;$('rnFeedbackTo').value=feedback.to;
+    const query=feedback.query.trim().normalize('NFKC').toLocaleLowerCase('ko'),from=feedback.range==='all'?'':feedback.range==='custom'?feedback.from:C.add(today(),1-Number(feedback.range)),to=feedback.range==='custom'?feedback.to:today();
+    const invalid=from&&to&&from>to,selected=invalid?[]:rows.filter(r=>(!from||r.date>=from)&&(!to||r.date<=to)&&(!feedback.kind||r.kind===feedback.kind)&&(!feedback.team||r.team===feedback.team)&&(!query||[r.name,r.uid,r.team,r.feeling,r.learning,r.action].join(' ').normalize('NFKC').toLocaleLowerCase('ko').includes(query)));
+    const phases=[...feedback.phase.values()],pending=phases.filter(p=>p==='loading').length,failed=phases.filter(p=>p==='error').length,ready=phases.filter(p=>p==='ready').length;
+    markup($('rnFeedbackStatus'),'<div class="rn-feedback-count"><strong>'+selected.length+'<span>개 피드백</span></strong><span>작성자 '+new Set(selected.map(r=>r.uid)).size+'명 · '+(feedback.range==='all'?'전체 기간':(from||'시작일 미선택')+' — '+(to||'종료일 미선택'))+'</span></div>'+(pending?'<p>팀원 기록을 연결하고 있어요. '+ready+' / '+phases.length+'명 확인</p>':'')+(failed?'<p class="rn-feedback-error">'+failed+'명의 기록을 불러오지 못했습니다. 아래 목록은 확인된 기록이며, 새로고침으로 다시 시도할 수 있습니다.</p>':'')+(invalid?'<p class="rn-feedback-error">시작일을 종료일 이전으로 선택해 주세요.</p>':''));
+    markup($('rnFeedbackResults'),selected.length?selected.slice(0,feedback.limit).map(feedbackCard).join(''):'<div class="rn-feedback-empty"><h2>'+E(pending?'피드백을 불러오고 있습니다':failed?'연결된 피드백이 없습니다':invalid?'조회 기간을 확인해 주세요':'선택한 조건의 피드백이 없습니다')+'</h2><p>'+E(pending?'작성자와 저장된 기록을 확인한 뒤 목록에 표시합니다.':'날짜·팀·유형을 바꾸거나 전체 기간에서 찾아보세요.')+'</p>'+(!pending?button('전체 피드백 보기','feedback-reset'):'')+'</div>');
+    $('rnFeedbackResults').classList.toggle('rn-feedback-single',selected.length===1);
+    markup($('rnFeedbackMore'),selected.length>feedback.limit?button('피드백 더 보기 ('+(selected.length-feedback.limit)+'개)','feedback-more'):'');
+  }
+  function decorateFeedbackEntry() {
+    const host=$('adminHomeMount');if(!host||host.hidden||!feedbackAllowed())return;
+    const actions=host.querySelector('.pah-actions');if(!actions||actions.querySelector('[data-rn=feedback-open]'))return;
+    actions.insertAdjacentHTML('afterbegin','<button type="button" class="pah-action" data-rn="feedback-open"><span class="pah-action-top"><span class="pah-action-code" aria-hidden="true"><svg class="pah-action-icon" viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4V4ZM8 8h8M8 12h6"/></svg></span><span class="pah-status">DAILY</span></span><span class="pah-action-copy"><strong>데일리 피드백</strong><small>작성자·소속·작성일을 확인하고 필드·트레이닝 후기를 읽습니다.</small></span><span class="pah-action-go" aria-hidden="true">→</span></button>');
+  }
   function navigateConfig() {
     const home=NAV.find(g=>g.k==='home'),people=NAV.find(g=>g.k==='people'),progress=NAV.find(g=>g.k==='progress'),profit=NAV.find(g=>g.k==='profit');
     if(!home||!people||!progress||!profit)return;
@@ -304,11 +371,18 @@
     SUBRAIL_SECTIONS.people=[['팀과 관계',['peoplehub','teamtree','contacts','oneonone']],['함께한 순간',['networkalbum','activityalbum']],['우리의 약속',['corevalues']]];
     SUBRAIL_SECTIONS.tlmanager=[['팀 리캡',['tlmanager']]];
     TABMETA.tlmanager={e:'▤',l:'TL Manager',g:managerAllowed};TABMETA.networkalbum={e:'◎',l:'네트워킹 사진',g:()=>!!actor()};TABMETA.activityalbum={e:'◎',l:'팀활동 사진',g:()=>!!actor()};TABMETA.codbasic={e:'↗',l:'COD 기초',g:()=>!!actor()};TABMETA.sitesbasic={e:'⌖',l:'사이트 찾기',g:()=>!!actor()};
+    const admin=NAV.find(g=>g.k==='admin');if(admin)admin.tabs=[...new Set([...admin.tabs,'dailyfeedback'])];
+    TABMETA.dailyfeedback={e:'▤',l:'데일리 피드백',g:feedbackAllowed};SUBRAIL_PRIMARY.admin=[...new Set(['admin','dailyfeedback',...(SUBRAIL_PRIMARY.admin||[])])];
+    if(typeof SEARCH_ALIASES!=='undefined')SEARCH_ALIASES.dailyfeedback=['데일리 피드백','일일 피드백','필드 후기','트레이닝 후기'];
   }
   function route() {
-    const tab=typeof curTab==='string'?curTab:'';document.body.classList.toggle('rn-home-active',tab==='home');document.body.classList.toggle('rn-recap-active',tab==='recaplab');
+    const tab=typeof curTab==='string'?curTab:'',generalHome=tab==='home'&&!$('m-home')?.classList.contains('pah-admin-active');document.body.classList.toggle('rn-home-active',generalHome);document.body.classList.toggle('rn-recap-active',tab==='recaplab');document.body.classList.toggle('rn-feedback-active',tab==='dailyfeedback'&&feedbackAllowed());
     if(tab!=='tlmanager'&&managerDownload)clearManagerDownload();
-    if(tab==='home')drawHome();
+    if(!feedbackAllowed()&&feedback.owner)stopFeedback(true);
+    else if(tab!=='dailyfeedback'&&feedback.uid)stopFeedback();
+    if(tab==='dailyfeedback'){if(feedbackAllowed())syncFeedback();else{stopFeedback(true);go('home');}}
+    decorateFeedbackEntry();
+    if(generalHome)drawHome();
     if(tab==='peoplehub')markup($('workspacePeople'),peopleHTML());
     if(tab==='learnhub')drawProgress();
     if(tab==='networkalbum'||tab==='activityalbum')markup($('rn'+tab),albumHTML(tab==='networkalbum'?'net':'act'));
@@ -329,7 +403,7 @@
     }
     const group=rail.querySelector('[data-group=tlmanager]');if(group&&!managerAllowed())group.remove();
   }
-  function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){clearManagerDownload();if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){clearManagerDownload();session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
+  function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){clearManagerDownload();stopFeedback(true);if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){clearManagerDownload();stopFeedback(true);session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
   function handleClick(e) {
     const b=e.target.closest('[data-rn]');if(!b)return;const action=b.dataset.rn,value=b.dataset.value;
     if(action==='manager-save'){
@@ -349,6 +423,12 @@
     else if(action==='manager-more'){moreOpen=!moreOpen;drawManager();}
     else if(action==='manager-ppt')prepareManagerDownload();
     else if(action==='manager-share')deliverManagerDownload(true);
+    else if(action==='feedback-open'){if(feedbackAllowed())go('dailyfeedback');}
+    else if(action==='feedback-back'){if(feedbackAllowed())goTab('adminhome');}
+    else if(action==='feedback-reload'){stopFeedback();syncFeedback();}
+    else if(action==='feedback-range'){if(['1','7','30','all','custom'].includes(value)){feedback.range=value;feedback.limit=30;if(value==='custom'&&!feedback.from){feedback.from=C.add(today(),-6);feedback.to=today();}paintFeedback();}}
+    else if(action==='feedback-reset'){Object.assign(feedback,{query:'',team:'',kind:'',range:'all',from:'',to:'',limit:30});const host=$('rnFeedback');if(host){host.querySelector('#rnFeedbackQuery').value='';host.querySelector('#rnFeedbackKind').value='';}paintFeedback();}
+    else if(action==='feedback-more'){feedback.limit+=30;paintFeedback();}
     else if(action==='upload'&&['net','act'].includes(value))openPhoto(value);
     else if(action==='photo'){const [key,i]=value.split(':'),item=state[key]?.[Number(i)];if(item){const imgs=(item.imgs||[item.img]).filter(safeImage);dialog(item.title||'팀 사진','<div class="rn-photo-view">'+imgs.map(src=>'<img src="'+E(src)+'" alt="'+E(item.title||'팀 사진')+'">').join('')+'</div>');}}
   }
@@ -424,6 +504,65 @@
   @media(max-width:650px){body.rn-home-active #m-home>.wrap{grid-template-columns:minmax(0,1fr);padding:20px 16px 110px!important;gap:16px}body.rn-home-active #workspaceHomeGreeting{grid-column:1;display:block!important;padding-bottom:10px!important}#workspaceHomeGreeting .rn-season-label{font-size:9px!important;letter-spacing:1px;max-width:65%;margin-bottom:14px!important}body.rn-home-active #workspaceHomeGreeting h1{font-size:25px!important;max-width:100%;padding-right:0;line-height:1.4!important}#workspaceHomeGreeting h1 span{display:inline-block}#workspaceHomeGreeting p{font-size:16px!important}#workspaceHomeGreeting>time{margin-top:10px;font-size:12px}.rn-header-garland{width:135px;right:-8px;top:-10px}#rnTasks{grid-column:1;grid-row:2}body.rn-home-active #workspaceHomeGarden{grid-column:1;grid-row:3}#rnPerformance{grid-column:1;grid-row:4}#rnNews{grid-column:1;grid-row:5}#rnValues{grid-column:1;grid-row:6;padding:18px 16px;font-size:9px;letter-spacing:.6px;gap:7px}#rnValues>strong{font-size:20px;margin-bottom:7px}#rnValues>b{font-size:10px}.rn-footer-holly{width:35px}.rn-card h2{font-size:19px!important}.rn-card-head{gap:8px}.rn-card-head .rn-live{font-size:10px}.rn-card-head .rn-link{font-size:12px!important}.rn-card{padding:18px 16px!important}.rn-card-holly{width:34px;right:12px;top:11px}.rn-tasks{margin-top:18px;gap:10px}.rn-tasks button{min-height:60px;padding:10px;font-size:14px;gap:8px}.rn-tasks svg{width:19px;height:19px;flex-basis:19px}.rn-tasks .rn-arrow{font-size:20px}.rn-week-controls{gap:8px}.rn-week-controls strong{font-size:11px;white-space:normal}.rn-metrics dd{font-size:28px}.rn-metrics dt{font-size:12px;gap:6px}.rn-news-row{padding:20px 0!important}.rn-news-row time{display:block;font-size:10px}.rn-news-icon{display:none}.rn-news-title strong{font-size:16px}.rn-news-body{font-size:14px}.rn-news-title em{font-size:10px}body.rn-home-active #pwHomeGardenToggle{font-size:19px!important;padding:18px 16px 12px!important}body.rn-home-active #treeSecHome .tree-stage{aspect-ratio:2.5!important}.rn-hub-grid,.rn-album-grid{grid-template-columns:1fr}.rn-page-heading h1{font-size:26px}.rn-page-heading p{font-size:16px}.rn-dialog-head{padding:14px 16px}.rn-dialog-head h2{font-size:19px}.rn-dialog-body{padding:18px 16px}.rn-checklist{grid-template-columns:1fr}.rn-period-nav strong{font-size:13px}.rn-date-label{width:100%;max-width:none;justify-content:flex-end}.rn-period-tabs button{flex:1;min-width:64px}.rn-dialog-body .rn-hint{font-size:13px}#rnDialog{width:calc(100% - 24px);max-height:calc(100dvh - 24px)}.rn-plan-options{gap:8px}.rn-plan-options label{padding:9px}.rn-dialog-body form>[type=submit]{width:100%}.rn-card p{font-size:16px}}
   @media(prefers-reduced-motion:reduce){body.presence-renewal *,body.presence-renewal *:before,body.presence-renewal *:after{scroll-behavior:auto!important}}
   `;
+  const feedbackCSS = `
+  body.presence-renewal.rn-feedback-active #app main{background:#faf7f0!important}
+  body.presence-renewal.rn-feedback-active :is(#fxCanvas,#presenceWinterCanvas){display:none!important}
+  body.presence-renewal #app #rnFeedback{max-width:1240px!important;margin:0 auto!important;min-width:0!important;color:#20352e!important;padding-bottom:110px!important}
+  body.presence-renewal #app #rnFeedback *{box-sizing:border-box}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading{display:flex!important;align-items:flex-start!important;justify-content:space-between!important;gap:18px!important;flex-wrap:wrap!important;margin-bottom:22px!important}
+  body.presence-renewal #app #rnFeedback h1{font-size:30px!important;line-height:1.35!important;letter-spacing:-1px!important;word-break:keep-all!important;margin:7px 0 10px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading>div>span{font-size:11px!important;letter-spacing:1.3px!important;color:#7c6949!important;font-weight:700!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-heading p{font-size:16px!important;line-height:1.6!important;margin:0!important;color:#65756d!important}
+  body.presence-renewal #app #rnFeedback button{font:inherit!important;font-size:14px!important;min-height:44px!important;min-width:44px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;padding:10px 15px!important;border:1px solid #d9cebd!important;border-radius:9px!important;color:#244d3b!important;background:#fffdfa!important;cursor:pointer!important;white-space:nowrap!important}
+  body.presence-renewal #app #rnFeedback button:hover{background:#f0f2e9!important}
+  body.presence-renewal #app #rnFeedback .rn-actions{display:flex!important;gap:8px!important;flex-wrap:wrap!important;margin:0!important}
+  body.presence-renewal #app #rnFeedback .rn-period-tabs{display:flex!important;gap:8px!important;flex-wrap:wrap!important;margin:0 0 18px!important}
+  body.presence-renewal #app #rnFeedback button.rn-selected{background:#174b37!important;color:#fff!important;border-color:#174b37!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-search{display:grid!important;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr))!important;gap:14px!important}
+  body.presence-renewal #app #rnFeedback label{display:flex!important;flex-direction:column!important;gap:8px!important;font-size:13px!important;color:#4b5c51!important;font-weight:650!important;min-width:0!important;margin:0!important}
+  body.presence-renewal #app #rnFeedback :is(input,select){display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;min-height:48px!important;font:400 16px/1.5 Pretendard,-apple-system,sans-serif!important;color:#20352e!important;padding:10px 12px!important;border:1px solid #d9cebd!important;background:#fffdfa!important;border-radius:9px!important;box-shadow:none!important}
+  body.presence-renewal #app #rnFeedback select{padding-right:30px!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackDates:not([hidden]){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important;margin:0 0 18px!important}
+  body.presence-renewal #app #rnFeedback [hidden]{display:none!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackStatus{padding:22px 0 16px!important;min-height:78px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-count{display:flex!important;justify-content:space-between!important;gap:12px!important;align-items:center!important;flex-wrap:wrap!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-count>strong{font-size:25px!important;font-variant-numeric:tabular-nums!important;color:#174b37!important;line-height:1.4!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-count>strong>span{font-size:15px!important;margin-left:6px!important;color:#20352e!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-count>span{font-size:13px!important;color:#65756d!important;line-height:1.5!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackStatus>p{font-size:14px!important;line-height:1.6!important;margin:10px 0 0!important;color:#65756d!important}
+  body.presence-renewal #app #rnFeedback #rnFeedbackStatus .rn-feedback-error{color:#a61d2e!important}
+  body.presence-renewal #app #rnFeedbackResults{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:16px!important;min-width:0!important}
+  body.presence-renewal #app #rnFeedbackResults.rn-feedback-single{grid-template-columns:minmax(0,900px)!important;justify-content:center!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-item{display:block!important;min-width:0!important;margin:0!important;padding:0!important;border:1px solid #dfcfbd!important;border-radius:15px!important;background:#fffdfa!important;overflow:hidden!important;box-shadow:0 2px 6px #58401c03!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-item>summary{display:block!important;list-style:none!important;position:relative!important;cursor:pointer!important;padding:20px!important;min-height:44px!important;margin:0!important;background:transparent!important;color:#20352e!important}
+  body.presence-renewal #app #rnFeedback summary::-webkit-details-marker{display:none!important}
+  body.presence-renewal #app #rnFeedback summary:focus-visible{outline:3px solid #a68037!important;outline-offset:-4px!important;border-radius:14px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-identity{display:flex!important;align-items:center!important;gap:10px!important;min-width:0!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-initial{width:38px!important;height:38px!important;flex:0 0 38px!important;display:grid!important;place-items:center!important;background:#edf1e5!important;color:#174b37!important;border:1px solid #d9e2ce!important;border-radius:12px!important;font-size:17px!important;font-weight:700!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-identity>div{min-width:0!important;flex:1!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-identity strong{display:block!important;font-size:19px!important;line-height:1.4!important;color:#20352e!important;word-break:keep-all!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-identity>div>span{display:block!important;font-size:12px!important;line-height:1.5!important;color:#65756d!important;margin-top:3px!important;word-break:keep-all!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-kind{flex:0 0 auto!important;font-size:12px!important;line-height:1.5!important;padding:5px 8px!important;background:#edf3e8!important;color:#275d3b!important;border-radius:7px!important;font-weight:650!important;white-space:nowrap!important}
+  body.presence-renewal #app #rnFeedback .rn-kind-training{background:#f7edd9!important;color:#83602c!important}
+  body.presence-renewal #app #rnFeedback .rn-kind-legacy{background:#f0eeea!important;color:#6c7069!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-date{display:flex!important;flex-wrap:wrap!important;gap:6px 12px!important;margin-top:16px!important;font-size:12px!important;line-height:1.5!important;color:#65756d!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-date>time{font-weight:650!important;color:#40594a!important;white-space:nowrap!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-date>span{white-space:nowrap!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-preview{font-size:16px!important;line-height:1.7!important;word-break:keep-all!important;overflow-wrap:anywhere!important;margin:13px 0!important;display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;min-height:54px!important;color:#354c3f!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-expand{display:flex!important;justify-content:space-between!important;align-items:center!important;font-size:13px!important;font-weight:650!important;color:#275d3b!important;margin-top:12px!important}
+  body.presence-renewal #app #rnFeedback details[open] .rn-feedback-expand>span{transform:rotate(180deg)}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content{border-top:1px solid #e8dfd1!important;padding:0 20px 20px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content>section{padding:18px 0!important;border-bottom:1px solid #eee8dc!important;margin:0!important;background:transparent!important}
+  body.presence-renewal #app #rnFeedback h3{font-size:13px!important;line-height:1.5!important;letter-spacing:0!important;color:#64775f!important;margin:0 0 8px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content p{font-size:16px!important;line-height:1.75!important;white-space:pre-wrap!important;word-break:keep-all!important;overflow-wrap:anywhere!important;margin:0!important;color:#20352e!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-content>footer{display:flex!important;flex-direction:column!important;gap:5px!important;margin-top:16px!important;font-size:12px!important;color:#738175!important;line-height:1.6!important;overflow-wrap:anywhere!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-empty{grid-column:1/-1!important;text-align:center!important;padding:48px 20px!important;border:1px dashed #d6c9b6!important;border-radius:15px!important;background:#fffdfa!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-empty h2{font-size:19px!important;line-height:1.5!important;color:#20352e!important;word-break:keep-all!important;margin:0 0 10px!important}
+  body.presence-renewal #app #rnFeedback .rn-feedback-empty p{font-size:15px!important;line-height:1.6!important;margin:0 0 20px!important;color:#65756d!important;word-break:keep-all!important}
+  body.presence-renewal #app #rnFeedbackMore{justify-content:center!important;margin-top:20px!important}
+  @media(max-width:1100px){body.presence-renewal #app #rnFeedbackResults{grid-template-columns:minmax(0,1fr)!important}}
+  @media(max-width:650px){body.presence-renewal #app #rnFeedback .rn-feedback-search{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important}body.presence-renewal #app #rnFeedback .rn-feedback-search>label:first-child{grid-column:1/-1!important}body.presence-renewal #app #rnFeedback h1{font-size:27px!important}body.presence-renewal #app #rnFeedback .rn-feedback-heading{gap:14px!important;margin-bottom:18px!important}body.presence-renewal #app #rnFeedback .rn-period-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px!important}body.presence-renewal #app #rnFeedback .rn-period-tabs button{padding:10px 6px!important;font-size:14px!important}body.presence-renewal #app #rnFeedback #rnFeedbackDates:not([hidden]){grid-template-columns:minmax(0,1fr)!important}body.presence-renewal #app #rnFeedback .rn-feedback-kind{font-size:12px!important;padding:5px 6px!important}body.presence-renewal #app #rnFeedback .rn-feedback-item>summary{padding:18px 16px!important}body.presence-renewal #app #rnFeedback .rn-feedback-content{padding:0 16px 18px!important}body.presence-renewal #app #rnFeedback .rn-feedback-identity strong{font-size:18px!important}body.presence-renewal #app #rnFeedback .rn-feedback-initial{width:34px!important;height:34px!important;flex-basis:34px!important}}
+  `;
   function previewFixture() {
     // Explicit local-only visual fixture. It cannot run on the deployed origin
     // and replaces ALL database transport before a fixture identity is assigned.
@@ -433,7 +572,7 @@
     const transport={on:DB.on,get:DB.get,set:DB.set,update:DB.update,push:DB.push,tx:DB.tx};
     const values={workspaceSettings:{season:'winter'},pr:312,waters:{},workspaceGarden:{},workspaceAccess:{},workspaceProfiles:{}};
     const lookup=path=>Object.prototype.hasOwnProperty.call(values,path)?values[path]:String(path||'').split('/').reduce((v,k)=>v?.[k],values)??null;
-    DB.on=(path,callback)=>{queueMicrotask(()=>callback(lookup(path)||{}));return ()=>{};};
+    DB.on=(path,callback,onerror)=>{queueMicrotask(()=>{if(path.startsWith('workspaceLearning/')){if(query.get('feedbackState')==='loading')return;if(query.get('feedbackState')==='error'){onerror?.();return;}}callback(lookup(path)||{});});return ()=>{};};
     DB.get=async path=>lookup(path);
     for(const key of ['set','update','push','tx','remove'])DB[key]=async()=>undefined;
     window.__firebaseReady=true;
@@ -460,6 +599,14 @@
         });
       });
       state.users=requested==='admin'?values.users:{[leader.uid]:leader,[member.uid]:member};state.sales=requested==='admin'?values.sales:Object.fromEntries(Object.entries(values.sales).filter(([,s])=>s.uid!==foreign.uid));
+      values.workspaceLearning={};if(query.get('feedbackState')!=='empty')for(const person of [leader,member,foreign]){
+        const team=person.uid===foreign.uid?'YOUNG WAVE':'FUSE',kind=person.role==='TL'?'training':'field';values.workspaceLearning[person.uid]={};
+        for(let day=0;day<35;day++){const date=C.add(today(),-day),stamp=Date.now()-day*86400000-7200000;
+          const note={feeling:day===0?'상대방의 이야기를 끝까지 듣고 질문하니 대화가 더 편안해졌습니다. 동료와 함께한 경험을 다음 필드에 이어가고 싶습니다.':'오늘의 경험에서 나에게 필요한 한 가지 행동을 발견했습니다.',learning:day===0?'짧은 설명보다 상대가 궁금해하는 점을 먼저 확인하는 것이 중요했습니다. <img src=x onerror=alert(1)>':'팀원이 이해한 내용을 직접 말해보게 하면 보완할 지점을 더 정확히 알 수 있습니다.',action:'내일은 첫 대화에서 열린 질문 한 가지를 먼저 시도하고, 끝난 뒤 팀원과 함께 돌아보겠습니다.'};
+          if(day!==2)Object.assign(note,{feedbackVersion:1,feedbackType:kind,authorUid:person.uid,authorName:person.name,authorRole:person.role,authorTeam:team,createdAt:stamp});
+          values.workspaceLearning[person.uid]['journal-'+date]={status:'done',note:JSON.stringify(note),updatedAt:stamp+120000};
+        }
+      }
       state.recapStudioAccess={uid,...(requested==='admin'?{active:true,scope:'all'}:values.recapStudioAccess.viewers[uid])};
       state.recapStudioTeams=requested==='admin'?values.recapStudioTeams:{fuse:values.recapStudioTeams.fuse};state.recapStudioTeam=values.recapStudioTeams.fuse;state.recapStudioTeamKey='fuse';state.recapStudioCanonicalReady=true;
       if(window.PresenceTLWorkspaceAccess){window.PresenceTLWorkspaceAccess.get=(u,cfg)=>u?.uid===leader.uid&&cfg?.teamKey==='fuse'&&grant.active?{uid:leader.uid,...grant}:null;window.PresenceTLWorkspaceAccess.authorize=async input=>{if(actor()?.uid!==leader.uid||input.teamKey!=='fuse'||grant.capabilities[input.capability]!==true)throw Error('관리자가 이 기능을 허용하지 않았습니다.');return actor();};}
@@ -472,11 +619,12 @@
     W.data.settings={season:'winter'};curTab='home';curGroup='home';
     W.render('home');goTab('home');
     if(typeof buildRail==='function')buildRail();
+    if(query.get('renewalRoute')==='dailyfeedback')goTab('dailyfeedback');
     window.PresenceTreeSceneV2?.render();
   }
   function boot() {
     if(initialized)return;initialized=true;document.body.classList.add('presence-renewal');
-    const style=document.createElement('style');style.id='presenceRenewalStyle';style.textContent=css.replaceAll('body.rn-home-active #treeSecHome','body.rn-home-active #app #workspaceHomeGarden #treeSecHome')+`
+    const style=document.createElement('style');style.id='presenceRenewalStyle';style.textContent=feedbackCSS+css.replaceAll('body.rn-home-active #treeSecHome','body.rn-home-active #app #workspaceHomeGarden #treeSecHome')+`
     body[data-rn-local=true] #authGate,body[data-rn-local=true] #presenceEntryLobby,body[data-rn-local=true] #presenceGameLoader{display:none!important}body[data-rn-local=true] #app{display:block!important;visibility:visible!important}
     body.rn-home-active #app #m-home>.wrap{display:grid!important;gap:16px!important}
     body.rn-home-active #app #workspaceHome{margin:0!important;padding:0!important}
@@ -559,19 +707,23 @@
     @media(max-width:650px){body.presence-renewal #app #rnValues{padding-right:18px!important;gap:6px!important}body.presence-renewal #app #rnValues>strong{font-size:19px!important;padding-right:28px!important}body.presence-renewal #app #rnValues .rn-footer-holly{top:15px!important;right:14px!important;transform:none!important;width:28px!important}body.presence-renewal #app .rn-download .rn-export-button{width:100%!important}body.presence-renewal #app .rn-download-actions>:is(button,a){flex:1!important;min-height:48px!important;font-size:15px!important}}
     @media(max-width:650px){body.presence-renewal #app header.top .bar{gap:4px!important;padding-left:8px!important;padding-right:8px!important}body.presence-renewal #app header.top .logo{display:flex!important;width:auto!important;min-width:96px!important;max-width:none!important;flex:0 0 auto!important;margin-right:auto!important;padding:0!important}body.presence-renewal #app header.top .logo>span:not(.logo-chip){display:block!important;width:auto!important;max-width:none!important;overflow:visible!important}body.presence-renewal #app header.top .logo .nm{font-size:22px!important;line-height:1!important;letter-spacing:-1.1px!important;white-space:nowrap!important}body.presence-renewal #app header.top .logo .tag{display:none!important}body.presence-renewal #app header.top :is(#tlHomeEntryBtn,#admToggle,#moreBtn,#bellBtn,.me-pill){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;box-sizing:border-box!important;padding:0!important;flex:0 0 44px!important}body.presence-renewal #app #workspaceHomeGreeting{margin:0!important;min-height:0!important;padding:0!important}body.presence-renewal #app #workspaceHomeGreeting .rn-season-label{margin-bottom:12px!important}body.presence-renewal #app #workspaceHomeGreeting>time{margin-top:10px!important}body.presence-renewal #app .rn-header-garland{width:118px!important;right:0!important;top:-5px!important}body.presence-renewal #app #m-home>.wrap{gap:14px!important}body.presence-renewal #app #botbar button{white-space:nowrap!important;word-break:keep-all!important;overflow-wrap:normal!important}}
     `;document.head.appendChild(style);
-    for(const name of ['tlmanager','networkalbum','activityalbum','codbasic','sitesbasic']){if($('m-'+name))continue;const panel=document.createElement('div');panel.id='m-'+name;panel.className='mpanel';panel.innerHTML='<div class="wrap"><div id="rn'+(name==='tlmanager'?'Manager':name)+'" class="pw-page pw-private-root"></div></div>';document.querySelector('#app main').appendChild(panel);}
+    for(const name of ['tlmanager','networkalbum','activityalbum','codbasic','sitesbasic','dailyfeedback']){if($('m-'+name))continue;const panel=document.createElement('div');panel.id='m-'+name;panel.className='mpanel';panel.innerHTML='<div class="wrap"><div id="rn'+(name==='tlmanager'?'Manager':name==='dailyfeedback'?'Feedback':name)+'" class="pw-page pw-private-root"></div></div>';document.querySelector('#app main').appendChild(panel);}
     navigateConfig();
     const nativeRender=W.render;W.render=function(){const result=nativeRender.apply(this,arguments);queue();return result;};
     const nativeNav=W.nav;W.nav=function(){const result=nativeNav.apply(this,arguments);navigateConfig();return result;};
-    const nativeGo=window.goTab;window.goTab=function(tab){const result=nativeGo.apply(this,arguments);queue();return result;};window.goTab.__presenceOriginal=nativeGo;
+    const nativeGo=window.goTab;window.goTab=function(tab){const previous=curTab,result=nativeGo.apply(this,arguments);queue();if(tab==='dailyfeedback'&&previous!==curTab)requestAnimationFrame(()=>window.scrollTo({top:0,behavior:'instant'}));return result;};window.goTab.__presenceOriginal=nativeGo;
     const nativeSelect=window.selectGroup;window.selectGroup=function(key){if(key==='profit'){curGroup='profit';goTab('profithub');return;}return nativeSelect.apply(this,arguments);};
     const observer=new MutationObserver(records=>{if(records.some(r=>r.target.id==='workspaceHome'&&!$('workspaceHome')?.dataset.renewal||r.target.id==='workspaceHome'&&![...r.addedNodes].some(n=>n.id==='rnTasks')||r.target.id==='workspaceHomeGreeting'&&!r.target.querySelector('.rn-greeting-copy')||r.target.id==='workspacePeople'&&!r.target.querySelector('.rn-hub-grid')||r.target.id==='workspaceLearning'&&!r.target.querySelector('#rnGrowthTools')))queue();});
     ['workspaceHome','workspaceHomeGreeting','workspacePeople','workspaceLearning'].forEach(id=>{if($(id))observer.observe($(id),{childList:true});});
     const railObserver=new MutationObserver(decorateRail);if($('rail'))railObserver.observe($('rail'),{childList:true});
+    const adminObserver=new MutationObserver(decorateFeedbackEntry);if($('adminHomeMount'))adminObserver.observe($('adminHomeMount'),{childList:true});
     document.addEventListener('click',handleClick);
     document.addEventListener('submit',e=>{const f=e.target.closest('[data-rn-form]');if(f){e.preventDefault();saveForm(f);}});
     document.addEventListener('change',e=>{const t=e.target;if(t.id==='rnHomeDate'&&C.validDate(t.value)&&t.value<=today()){homeDate=t.value;drawHome();}if(t.id==='rnAnalyticsDate'&&C.validDate(t.value)&&t.value<=today()){analyticsDate=t.value;drawAnalytics();}if(t.id==='rnManagerDate'&&C.validDate(t.value)&&t.value<today()){const kind={weekly:'week',monthly:'month',quarterly:'quarter',yearly:'year'}[managerKind];if(period(kind,t.value).end>=today()){toast('마감된 기간을 선택해 주세요.');t.value=managerDates().start;return;}managerDate=t.value;drawManager();}});
     document.addEventListener('input',e=>{if(e.target.id==='rnSiteQuery')markup($('rnSiteResults'),siteResults(e.target.value));});
+    document.addEventListener('input',e=>{if(e.target.id==='rnFeedbackQuery'&&feedbackAllowed()){feedback.query=e.target.value;feedback.limit=30;paintFeedback();}});
+    document.addEventListener('change',e=>{if(!feedbackAllowed()||curTab!=='dailyfeedback')return;const t=e.target;if(t.id==='rnFeedbackTeam')feedback.team=t.value;else if(t.id==='rnFeedbackKind')feedback.kind=t.value;else if(t.id==='rnFeedbackFrom'||t.id==='rnFeedbackTo'){if(t.value&&(!C.validDate(t.value)||t.value>today())){toast('오늘까지의 날짜를 선택해 주세요.');paintFeedback();return;}feedback[t.id==='rnFeedbackFrom'?'from':'to']=t.value;}else return;feedback.limit=30;paintFeedback();});
+    document.addEventListener('toggle',e=>{const el=e.target;if(!el.matches?.('.rn-feedback-item')||!feedbackAllowed())return;if(el.open)feedback.open.add(el.dataset.feedbackId);else feedback.open.delete(el.dataset.feedbackId);const label=el.querySelector('.rn-feedback-expand');if(label?.firstChild)label.firstChild.nodeValue=el.open?'피드백 접기 ':'피드백 읽기 ';},true);
     document.addEventListener('change',e=>{if(e.target.matches('[data-ers-change]'))requestAnimationFrame(paintManagerDownload);});
     document.addEventListener('click',e=>{if(e.target.closest('[data-ers-action="scope-card"]'))requestAnimationFrame(paintManagerDownload);});
     window.addEventListener('presence:seasonchange',queue);window.addEventListener('presence:firebase-ready',queue);window.addEventListener('popstate',queue);
