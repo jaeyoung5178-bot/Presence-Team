@@ -4441,7 +4441,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
 /* ============================================================
    ▼ 연동 설정 — 집에서 채우면 실시간/구글 연동 전환
    ============================================================ */
-const FIREBASE_CONFIG = {
+const FIREBASE_CONFIG = (['localhost','127.0.0.1','::1'].includes(location.hostname) && /^(IC|LR|TL|admin)$/.test(new URLSearchParams(location.search).get('renewalPreview')||'')) ? null : {
   apiKey: "AIzaSyCYKKnK8myrSM-eip9HEJxYRq_hzpfPUY0",
   authDomain: "presence-team.firebaseapp.com",
   databaseURL: "https://presence-team-default-rtdb.asia-southeast1.firebasedatabase.app",
@@ -18358,5 +18358,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
+<script src="assets/presence-renewal.js?v=20261205.1"></script>
 </body>
 </html>
