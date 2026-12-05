@@ -12,7 +12,7 @@
   var musicButton = null, winterCanvas = null, winterFrame = 0, winterStarted = 0, winterFlight = null;
 
   var MUSIC_KEY='presence_local_christmas_music.',VOLUME_KEY='presence_local_christmas_volume.';
-  var musicUid='',musicPreference=null,musicState='off',audio=null,musicGeneration=0,musicUnlocked=false,musicVolume=1;
+  var musicUid='',musicPreference='off',musicState='off',audio=null,musicGeneration=0,musicUnlocked=false,musicVolume=1;
   var deviceVolumeOnly=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   var audioSource=window.PresenceBgmSource||{src:'assets/audio/presence-new-york-carols-v1.m4a?v=20261121-carol1'};
   function musicStatus(state,text){
@@ -36,10 +36,10 @@
   function stopCarol(explicit){
     musicGeneration++;
     if(audio){audio.pause();audio.removeAttribute('src');audio.load();audio.remove();audio=null;}
-    if(explicit===true)saveMusic('off');musicStatus('off','');
+    if(explicit===true){musicUnlocked=false;saveMusic('off');}musicStatus('off','');
   }
   function attemptMusic(){
-    if(!audio||!active()||musicPreference==='off'||document.hidden)return;
+    if(!audio||!active()||musicPreference!=='on'||!musicUnlocked||document.hidden)return;
     var generation=musicGeneration,promise;
     try{promise=audio.play();}catch(error){musicStatus('error','음악을 재생하지 못했어요. 음악 버튼으로 다시 시도해 주세요.');return;}
     if(promise&&promise.catch)promise.catch(function(error){
@@ -50,7 +50,7 @@
   }
   function playCarol(){
     if(!active()||season()!=='winter')return;
-    if(!musicUnlocked&&!(navigator.userActivation&&navigator.userActivation.isActive)){musicStatus('blocked','화면을 한 번 터치하면 배경 음악이 시작돼요.');return;}
+    if(!musicUnlocked&&!(navigator.userActivation&&navigator.userActivation.isActive)){musicStatus('off','음악 켜기 버튼을 누르면 배경 음악이 시작돼요.');return;}
     musicUnlocked=true;saveMusic('on');
     if(!audioSource||!audioSource.src){musicStatus('error','배경 음악 음원을 준비하고 있어요.');return;}
     if(!audio){
@@ -67,18 +67,15 @@
   function syncMusic(){
     var uid=active()?String(actor().uid||''):'';
     if(uid!==musicUid){
-      stopCarol();musicUid=uid;musicPreference=null;musicUnlocked=false;musicVolume=1;
-      try{if(uid){musicPreference=localStorage.getItem(MUSIC_KEY+uid);var saved=localStorage.getItem(VOLUME_KEY+uid);if(saved!==null&&Number.isFinite(Number(saved)))musicVolume=Math.max(0,Math.min(1,Number(saved)));}}catch(ignore){}
+      stopCarol();musicUid=uid;musicPreference='off';musicUnlocked=false;musicVolume=1;
+      // A new page or signed-in user always starts silent, even after a previous opt-in.
+      try{if(uid){localStorage.setItem(MUSIC_KEY+uid,'off');var saved=localStorage.getItem(VOLUME_KEY+uid);if(saved!==null&&Number.isFinite(Number(saved)))musicVolume=Math.max(0,Math.min(1,Number(saved)));}}catch(ignore){}
       setMusicVolume(musicVolume,false);
     }
     if(!uid||season()!=='winter'){if(audio)stopCarol();return;}
     if(musicPreference==='off'){if(audio)stopCarol();return;}
     if(musicUnlocked&&!audio&&!document.hidden)playCarol();
-    else if(!audio)musicStatus('blocked','화면을 한 번 터치하면 배경 음악이 시작돼요.');
-  }
-  function trustedMusicGesture(event){
-    if(!event.isTrusted||!active()||season()!=='winter'||musicPreference==='off'||event.target.closest('#presenceMusicOpen,#presenceMusicCredit,[data-mm-music]'))return;
-    musicUnlocked=true;if(audio)attemptMusic();else playCarol();
+    else if(!audio)musicStatus('off','음악 켜기 버튼을 누르면 배경 음악이 시작돼요.');
   }
 
   var winterRectsDirty=true,winterLayoutDirty=true,winterObserver=null,winterResize=null;
@@ -293,8 +290,6 @@
       if (season() !== 'winter') stopCarol();
       sync();
     });
-    document.addEventListener('keydown',function(event){if(event.key==='Enter'||event.key===' '||event.key==='Spacebar')trustedMusicGesture(event);});
-    document.addEventListener('click',trustedMusicGesture,{passive:true});
     document.addEventListener('visibilitychange',function(){if(document.hidden&&audio)audio.pause();else attemptMusic();apply();});
     var motion=window.matchMedia('(prefers-reduced-motion: reduce)');if(motion.addEventListener)motion.addEventListener('change',function(){preferenceUid='';sync();});
   }
