@@ -3778,6 +3778,16 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
   .mb-foot .pdf{background:var(--green);color:var(--green-ink)}
   .mb-foot .sheet{background:var(--card-2);border:1px solid var(--line);color:var(--cream)}
   .mb-foot .org{background:var(--card-2);border:1px solid var(--line);color:var(--cream)}
+  .mb-org-form{display:grid;gap:18px;min-width:0;padding:4px 0 18px}
+  .mb-org-form h3{margin:0;font-size:20px;line-height:1.45;color:var(--cream);word-break:keep-all;overflow-wrap:anywhere}
+  .mb-org-form p{margin:0;font-size:14px;line-height:1.6;color:var(--muted);word-break:keep-all;overflow-wrap:anywhere}
+  .mb-org-form label{display:grid;gap:8px;min-width:0;font-size:15px;font-weight:700;color:var(--cream)}
+  .mb-org-form input,.mb-org-form select{box-sizing:border-box;width:100%;min-width:0;min-height:48px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card-2);color:var(--cream);font:inherit;font-size:16px}
+  .mb-org-form input:focus-visible,.mb-org-form select:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+  .mb-org-form .mb-org-error{min-height:22px;color:var(--danger);font-size:14px;line-height:1.5}
+  .mb-org-form input:disabled,.mb-org-form select:disabled,.mb-foot button:disabled{opacity:.6;cursor:wait}
+  .mb-foot.mb-org-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px}
+  .mb-foot.mb-org-actions button{min-width:0;min-height:48px;font-size:16px;white-space:normal;word-break:keep-all}
   @media(min-width:620px){ .mb-modal{align-items:center} .mb-box{border-radius:18px} .mb-stats{grid-template-columns:repeat(4,1fr)} }
   /* 인쇄용(PDF 저장) — 라이트 테마 깔끔본 */
   #memberPrint{display:none}
@@ -9611,7 +9621,7 @@ function renderDataUsage(){
 /* ════════════════════════════════════════════════════
    👤 팀원 프로필 — 세부정보·동료평가·1:1·하위팀·리쿠르팅·PDF
    ════════════════════════════════════════════════════ */
-var mbName=null;
+var mbName=null,mbOrgEdit=null;
 function userByName(name){return memberRosterUser(name)||Object.values(state.users||{}).find(function(x){return x.name===name;})||null;}
 function mbCanCoach(){return !!me&&isFounder(me);}
 function dossierOf(name){var k=nk(name);state.dossier=state.dossier||{};return state.dossier[k]||(state.dossier[k]={});}
@@ -9626,8 +9636,8 @@ function mbMonth(name,mk){
 function mbRecent(name,n){var arr=[];for(var k in state.sales){var e=state.sales[k];if(e&&e.name===name&&!e.na&&!e.rally&&e.date)arr.push(e);}arr.sort(function(a,b){return a.date<b.date?1:-1;});return arr.slice(0,n||10).reverse();}
 function surveyMerged(u){var out={};Object.keys(u.surveys||{}).forEach(function(k){var a=u.surveys[k]&&u.surveys[k].answers;if(a)Object.keys(a).forEach(function(q){if(out[q]==null||out[q]===''){out[q]=Array.isArray(a[q])?a[q].join(', '):a[q];}});});return out;}
 
-function openMember(name){if(!name)return;if(!(me&&isFounder(me))){if(typeof toast==='function')toast('🔒 팀원 프로필은 관리자만 볼 수 있어요');return;}mbName=name;try{renderMember();var m=document.getElementById('memberModal');if(m)m.classList.add('on')}catch(e){console.error('[member-profile]',e);mbName=null;toast('팀원 프로필을 열지 못했어요. 새로고침 후 다시 눌러 주세요')}}
-function closeMember(){var m=document.getElementById('memberModal');if(m)m.classList.remove('on');mbName=null;}
+function openMember(name){if(!name)return;if(!(me&&isFounder(me))){if(typeof toast==='function')toast('🔒 팀원 프로필은 관리자만 볼 수 있어요');return;}mbOrgEdit=null;mbName=name;try{renderMember();var m=document.getElementById('memberModal');if(m)m.classList.add('on')}catch(e){console.error('[member-profile]',e);mbName=null;toast('팀원 프로필을 열지 못했어요. 새로고침 후 다시 눌러 주세요')}}
+function closeMember(){var m=document.getElementById('memberModal');if(m)m.classList.remove('on');mbName=null;mbOrgEdit=null;}
 async function mbRetire(){if(!mbName)return;var input=document.getElementById('mbRetireDate');if(await retireMember(mbName,input&&input.value))closeMember();}
 function mbRetireDateField(value){return '<label for="mbRetireDate" style="display:block;margin-top:16px;font-size:14px;color:var(--cream)">실제 퇴사일</label><input id="mbRetireDate" aria-label="실제 퇴사일" type="date" max="'+TODAY+'" value="'+esc(value||TODAY)+'" style="display:block;box-sizing:border-box;width:100%;min-width:0;min-height:44px;margin-top:8px;padding:10px 12px;font:inherit;font-size:16px;border-radius:10px;border:1px solid var(--line);background:var(--card-2);color:var(--cream)">';}
 function mbRehire(){if(!mbName)return;rehireMember(mbName);if(document.getElementById('memberModal').classList.contains('on'))renderMember();}
@@ -9670,6 +9680,8 @@ function renderMember(){
     +'<div class="who"><div class="nm">'+E(name)+'<span class="rk">'+E(roleLbl)+'</span></div>'
     +'<div class="sub">'+(team?'🏷️ <b>'+E(team)+'</b>':'')+(up?'<span>· 상위 '+E(up)+'</span>':'')+((ten&&ten.days!=null)?'<span>· 📅 근무 '+ten.days+'일차</span>':'')+((ten&&ten.leaderHit)?'<span>· 🎖️ 리더힛 '+E(ten.leaderHit)+'</span>':'')+'</div></div>'
     +'<button class="x" aria-label="닫기" onclick="closeMember()">×</button>';
+  if(mbOrgEdit&&mbOrgEdit.name===name&&mbCanCoach()){mbRenderOrgEditor(false);return;}
+  mbOrgEdit=null;document.getElementById('mbFoot').classList.remove('mb-org-actions');
   var a=(u&&u.surveys)?surveyMerged(u):{},h='';
   try{var _bg=badgesFor(name);if(_bg.length)h+='<div class="mb-badges">'+_bg.map(function(bb){return '<span class="mb-badge">'+bb.e+' '+E(bb.l)+'</span>';}).join('')+'</div>';}catch(e){}
   try{h+=growthChartSVG(name);}catch(e){}
@@ -9801,14 +9813,63 @@ function mbSetFirstField(val){
   if(typeof renderAdmin==='function'&&me&&isFounder(me))renderAdmin();
   toast(m.join?'📅 첫필드 '+m.join+' 저장':'첫필드를 비웠어요');
 }
+function mbOrgNames(){
+  var seen={},names=typeof memberRosterNames==='function'?memberRosterNames():allMembers();
+  return names.filter(function(n){var k=nk(n);if(!k||seen[k])return false;seen[k]=1;return true;}).sort(orgCmp);
+}
 function mbEditOrg(){
-  if(!mbCanCoach())return;var d=dossierOf(mbName);
-  var names=allMembers().filter(function(n){return n!==mbName;});
-  var up=prompt('상위 리더 이름 (이 사람이 속한 팀의 리더). 비우면 해제:\n\n팀원: '+names.join(', '),d.upline||'');
-  if(up!==null){dossierSet(mbName,'upline',up.trim());}
-  var tm=prompt('팀 이름 (이 사람이 이끄는/속한 팀명):',d.teamName||'');
-  if(tm!==null){dossierSet(mbName,'teamName',tm.trim());}
-  renderMember();toast('팀 구조를 저장했어요');
+  if(!mbName||!mbCanCoach())return;
+  if(mbOrgEdit&&mbOrgEdit.name===mbName)return;
+  var d=dossierOf(mbName),up=String(d.upline||'').trim(),team=String(d.teamName||'').trim();
+  mbOrgEdit={name:mbName,up:up,team:team,originalUp:up,originalTeam:team,busy:false,error:''};
+  renderMember();var input=document.getElementById('mbOrgUpline');if(input)input.focus();
+}
+function mbOrgChange(field,value){if(mbOrgEdit&&!mbOrgEdit.busy&&(field==='up'||field==='team'))mbOrgEdit[field]=value;}
+function mbRenderOrgEditor(force){
+  var edit=mbOrgEdit,body=document.getElementById('mbBody'),foot=document.getElementById('mbFoot');if(!edit||!body||!foot)return;
+  if(!force&&document.getElementById('mbOrgForm'))return;
+  var names=mbOrgNames().filter(function(n){return nk(n)!==nk(edit.name);}),up=edit.up,disabled=edit.busy?' disabled':'';
+  var options='<option value="">상위 리더 없음 · 연결 해제</option>';
+  if(up&&!names.some(function(n){return nk(n)===nk(up);}))options+='<option value="'+esc(up)+'" selected>'+esc(up)+' · 현재 명단 확인 필요</option>';
+  options+=names.map(function(n){return '<option value="'+esc(n)+'"'+(nk(n)===nk(up)?' selected':'')+'>'+esc(n)+' · '+esc(ROLE_LABEL[roleOf(n)]||roleOf(n))+'</option>';}).join('');
+  body.innerHTML='<form class="mb-org-form" id="mbOrgForm" onsubmit="event.preventDefault();mbSaveOrg()" onkeydown="if(event.key===\'Escape\'){event.preventDefault();event.stopPropagation();mbCancelOrg()}">'
+    +'<h3>상위 리더 · 팀 편집</h3><p>'+esc(edit.name)+'님의 소속을 설정합니다. 저장 전에는 기존 연결이 바뀌지 않습니다.</p>'
+    +'<label for="mbOrgUpline">상위 리더(팀장)<select id="mbOrgUpline" onchange="mbOrgChange(\'up\',this.value)"'+disabled+'>'+options+'</select></label>'
+    +'<label for="mbOrgTeam">팀 이름<input id="mbOrgTeam" value="'+esc(edit.team)+'" maxlength="80" placeholder="예: FUSE" oninput="mbOrgChange(\'team\',this.value)"'+disabled+'></label>'
+    +'<p>상위 리더를 해제하려면 「상위 리더 없음」을 선택하세요. 팀 이름은 비워서 저장할 수 있습니다.</p>'
+    +'<p id="mbOrgError" class="mb-org-error" role="alert">'+esc(edit.error||'')+'</p></form>';
+  foot.classList.add('mb-org-actions');
+  foot.innerHTML='<button type="button" class="sheet" onclick="mbCancelOrg()"'+disabled+'>취소</button><button type="submit" class="pdf" form="mbOrgForm"'+disabled+'>'+(edit.busy?'저장 중…':'변경사항 저장')+'</button>';
+  body.scrollTop=0;
+}
+function mbCancelOrg(){if(!mbOrgEdit||mbOrgEdit.busy)return;mbOrgEdit=null;renderMember();var b=document.querySelector('#mbFoot .org');if(b)b.focus();}
+function mbOrgError(message){if(!mbOrgEdit)return;mbOrgEdit.error=message;var error=document.getElementById('mbOrgError');if(error)error.textContent=message;}
+async function mbSaveOrg(){
+  var edit=mbOrgEdit;if(!edit||edit.busy||!mbName||edit.name!==mbName)return false;
+  if(!mbCanCoach()){mbOrgError('관리자 권한을 확인한 뒤 다시 열어 주세요.');return false;}
+  var up=String(edit.up||'').trim(),team=String(edit.team||'').trim(),names=mbOrgNames();
+  if(team.length>80){mbOrgError('팀 이름은 80자 이내로 입력해 주세요.');return false;}
+  if(up){
+    var canonical=names.find(function(n){return nk(n)===nk(up);});
+    if(!canonical){mbOrgError('현재 명단에 있는 상위 리더를 선택해 주세요.');return false;}
+    up=canonical;
+    var cur=up,seen={};
+    while(cur){var key=nk(cur);if(key===nk(edit.name)||seen[key]){mbOrgError('본인 또는 하위 팀원을 상위 리더로 연결할 수 없습니다. 순환 연결을 확인해 주세요.');return false;}seen[key]=1;cur=String(((state.dossier||{})[key]||{}).upline||'').trim();}
+  }
+  var current=(state.dossier||{})[nk(edit.name)]||{};
+  if(String(current.upline||'').trim()!==edit.originalUp||String(current.teamName||'').trim()!==edit.originalTeam){mbOrgError('편집 중 팀 연결이 변경됐습니다. 취소한 뒤 최신 내용을 다시 확인해 주세요.');return false;}
+  if(up===edit.originalUp&&team===edit.originalTeam){mbOrgEdit=null;renderMember();toast('변경된 내용이 없어요');return true;}
+  edit.busy=true;edit.error='';mbRenderOrgEditor(true);
+  try{
+    if(LIVE)await DB.update('dossier/'+nk(edit.name),{upline:up,teamName:team});
+  }catch(e){
+    console.error('[member-org-save]',e);edit.busy=false;
+    if(mbOrgEdit===edit){edit.error='저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요.';mbRenderOrgEditor(true);}
+    return false;
+  }
+  var saved=state.dossier||(state.dossier={}),key=nk(edit.name);saved[key]=Object.assign({},saved[key]||{},{upline:up,teamName:team});
+  if(mbOrgEdit===edit){mbOrgEdit=null;if(mbName===edit.name)renderMember();}
+  orgRefreshTree();toast('팀 구조를 저장했어요');return true;
 }
 function mbFullSurvey(name){var u=userByName(name);if(!u||!u.surveys){toast('설문이 없어요');return;}var keys=Object.keys(u.surveys).filter(function(k){return SURVEYS[k];});if(!keys.length){toast('설문이 없어요');return;}if(typeof viewSurvey==='function')viewSurvey(u.uid,keys[0]);else toast('설문 보기를 열 수 없어요');}
 function mbSheetSync(){if(typeof sheetAddMember==='function'){sheetAddMember(mbName);toast('📋 구글시트에 '+mbName+'님 등록 요청을 보냈어요 (없던 경우 추가)');}else toast('시트 연동이 설정되지 않았어요');}
