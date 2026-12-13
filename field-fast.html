@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'self' https://www.gstatic.com/firebasejs/10.12.0/; connect-src https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebasedatabase.app wss://*.firebasedatabase.app; style-src 'unsafe-inline'">
+<title>Presence 지점 명단 확인</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:4px;font:15px/1.45 system-ui;color:#203a38;background:white}
+label{display:block;margin:9px 0 4px}input:not([type=checkbox]),button{display:block;width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid #cfdce8;background:#f6f9fc}
+button{margin-top:13px;background:#154b40;color:white;font-weight:700;cursor:pointer}button:disabled{opacity:.65}
+#msg{color:#963530;overflow-wrap:anywhere}input[type=checkbox]{accent-color:#154b40}label:last-of-type{font-size:13px}
+</style>
+<script src="assets/field-fast.js?v=175" defer></script>
+</head>
+<body>
+<form id="login" hidden>
+<div id="msg" role="status"></div>
+<label for="liId">워크북 아이디</label><input id="liId" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="100" required>
+<label for="liPw">비밀번호</label><input id="liPw" type="password" autocomplete="current-password" required>
+<label><input id="liRemember" type="checkbox" checked> <span id="policy">자동 로그인 유지 · 최대 60일</span></label>
+<button id="loginSubmitBtn" type="button">인증하고 명단 보기</button>
+</form>
+</body>
+</html>
