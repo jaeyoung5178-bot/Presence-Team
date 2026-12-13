@@ -4475,7 +4475,7 @@ const FOUNDER = {uid:'admin', name:'', id:''};
    test1(testbot1): IC 역할 — 설문 화면을 보되 ‘설문 생략’ 가능
    test2(testbot2): 리더(LR) 역할 — 설문 화면을 보되 ‘설문 생략’ 가능
    test3(testbot3): 옵저베이션 — 생략 없이 전 과정 체험 + 입장 후 ‘봇 승급’으로 관리자 모드 빼고 전부 열람 */
-const TEST_BOTS=['testbot1','testbot2','testbot3','test1','test2','test3','테스터','테스트','tester'];
+const TEST_BOTS=['testbot','testbot1','testbot2','testbot3','test1','test2','test3','테스터','테스트','tester'];
 function isTestName_(s){s=(s||'').toLowerCase().replace(/\s/g,'');return TEST_BOTS.includes(s);}
 function isTestBot(u){return !!(u&&(u.test===true||isTestName_(u.name)||isTestName_(u.id)));}
 function isServiceAccountProfile(u){return !!(u&&u.serviceAccount===true);}
@@ -4523,7 +4523,7 @@ function joinKey(name){
   return d||'9999-12-31';   // 첫 필드 미기록 → 맨 아래
 }
 function joinSort(a,b){var ja=joinKey(a.name),jb=joinKey(b.name);return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));}
-function rosterMembers(){const seen={},out=[];Object.values(state.users).forEach(u=>{if(u.status==='active'&&!isRosterExcludedAccount(u)&&!seen[u.name]&&!isDeparted(u.name)){seen[u.name]=1;out.push({name:u.name,role:u.role,registered:true});}});allMembers().forEach(n=>{if(!seen[n]&&!isDeparted(n)&&!isAdminName(n)&&!isTestName_(n)){seen[n]=1;out.push({name:n,role:'IC',registered:false});}});var _jk={};out.forEach(function(u){_jk[u.name]=joinKey(u.name);});return out.sort(function(a,b){var ja=_jk[a.name]||'9999-12-31',jb=_jk[b.name]||'9999-12-31';return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));});}
+function rosterMembers(){const seen={},out=[],excluded=new Set(Object.values(state.users).filter(isRosterExcludedAccount).map(u=>nk(u.name)));Object.values(state.users).forEach(u=>{if(u.status==='active'&&!isRosterExcludedAccount(u)&&!seen[u.name]&&!isDeparted(u.name)){seen[u.name]=1;out.push({uid:u.uid,name:u.name,role:u.role,registered:true});}});allMembers().forEach(n=>{if(!excluded.has(nk(n))&&!seen[n]&&!isDeparted(n)&&!isAdminName(n)&&!isTestName_(n)){seen[n]=1;out.push({name:n,role:'IC',registered:false});}});var _jk={};out.forEach(function(u){_jk[u.name]=joinKey(u.name);});return out.sort(function(a,b){var ja=_jk[a.name]||'9999-12-31',jb=_jk[b.name]||'9999-12-31';return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));});}
 /* 허브 상단 영문 명단용 경량 미러 — active 가입자만 저장하며 퇴사·대기·테스트 계정은 넣지 않는다. */
 let HUB_FIRST_NAMES=[];
 let HUB_ENGLISH_NAMES={};
@@ -4580,7 +4580,16 @@ const isOwnerAccount=u=>!!u && (u.uid===FOUNDER.uid || u.id===FOUNDER.id || u.na
 /* A service grant is accepted only after the current login has read the protected
    server record. Public role/profile fields never create administrator access. */
 let serviceWorkspaceGrant=null;
-function clearServiceWorkspaceAdmin(){serviceWorkspaceGrant=null;}
+let priorServiceMode=null;
+function activateServiceMode(profile){
+  if(!isServiceWorkspaceAdmin(profile))return;
+  if(!priorServiceMode)priorServiceMode={off:window.__adminOff};
+  window.__adminOff=false;window.__previewRole=null;
+}
+function clearServiceWorkspaceAdmin(){
+  serviceWorkspaceGrant=null;
+  if(priorServiceMode){window.__adminOff=priorServiceMode.off;priorServiceMode=null;}
+}
 function setServiceWorkspaceAdminGrant(uid,grant){
   serviceWorkspaceGrant=grant&&grant.enabled===true?Object.assign({},grant,{uid:String(uid||'')}):null;
 }
@@ -4599,7 +4608,7 @@ function canProfitRecap(u){return !!u&&u.status==='active';}
 function isManager(u){if(!u)return false;if(window.__previewRole&&me&&(u.uid===me.uid||u.name===me.name))return window.__previewRole==='MANAGER';if(isWorkspaceAdmin(u))return true;if(window.__managerAccessUid&&u.uid===window.__managerAccessUid)return true;const mg=(typeof state!=='undefined'&&Array.isArray(state.managers))?state.managers:[];const nm=(u.name||'').replace(/\s/g,'');return mg.some(n=>String(n||'').replace(/\s/g,'')===nm);}
 function canManageTeamRecords(u){return !!u&&(isFounder(u)||(!isWorkspaceAdmin(u)&&isManager(u)));}
 function isSectorLeader(u){if(!u)return false;if(window.__previewRole&&me&&(u.uid===me.uid||u.name===me.name))return window.__previewRole==='SECTOR';if(isWorkspaceAdmin(u))return true;var sl=(typeof state!=='undefined'&&Array.isArray(state.sectorLeaders))?state.sectorLeaders:[];var nm=(u.name||'').replace(/\s/g,'');return sl.some(function(n){return String(n||'').replace(/\s/g,'')===nm;});}
-function canDaily(u){return isFounder(u)||isManager(u);}   // 일일 결과 입력·수정 권한 (관리자 + 매니저)
+function canDaily(u){return isServiceAccountProfile(u)?isFounder(u):isFounder(u)||isManager(u);}   // 일일 결과 입력·수정 권한 (관리자 + 매니저)
 const TL_HOME_CONFIGS={
   admin:{teamKey:'presence',teamName:'Presence',leaderName:'임재영',kind:'aop'},
   umqn54ujf:{teamKey:'fuse',teamName:'FUSE',leaderName:'고윤경',kind:'team'},
@@ -5245,11 +5254,11 @@ function salesFirstFieldDate(name){
 }
 function saleDatePhase(name,date){var ff=salesFirstFieldDate(name);if(!ff||!/^\d{4}-\d{2}-\d{2}$/.test(date||''))return '';return date<ff?'before':(date===ff?'first':'after');}
 function saleBeforeFirstField(name,date){return saleDatePhase(name,date)==='before';}
-function saleEntryIsRecorded(e){if(!e||e.cleared===true||saleBeforeFirstField(e.name,e.date))return false;if(e.na||e.rally)return true;return Number(e.count)>0||e.checked===true;}
+function saleEntryIsRecorded(e){if(!e||isTestName_(e.name)||e.serviceAccount===true||e.excludeFromRoster===true||e.cleared===true||saleBeforeFirstField(e.name,e.date))return false;if(e.na||e.rally)return true;return Number(e.count)>0||e.checked===true;}
 function saleEntryCountsAsWork(e){return !!(saleEntryIsRecorded(e)&&!e.na&&!e.rally);}
 function saleRecordsFromSnapshot(v){
   const records={};
-  for(const date in (v||{})){for(const kk in (v[date]||{})){const e=v[date][kk];if(!e)continue;const name=e.name||kk;records[`${date}|${name}`]={...e,name,date,na:!!e.na,rally:!!e.rally,checked:e.checked===true,cleared:e.cleared===true};}}
+  for(const date in (v||{})){for(const kk in (v[date]||{})){const e=v[date][kk];if(!e)continue;const name=e.name||kk;if(memberRosterIsTest(name)||e.serviceAccount||e.excludeFromRoster)continue;records[`${date}|${name}`]={...e,name,date,na:!!e.na,rally:!!e.rally,checked:e.checked===true,cleared:e.cleared===true};}}
   return records;
 }
 
@@ -5278,6 +5287,7 @@ function presenceRecapMaterialsResume(){
 }
 function recapStudioRefresh(){
   if(presenceRecapMaterialsResume())return;
+  if(typeof curTab!=='undefined'&&curTab==='tlmanager')window.dispatchEvent(new Event('presence:team-records'));
   window.PresenceExecutiveRecap?.invalidate?.();
   if(typeof curTab==='undefined')return;
   if(me&&typeof buildRail==='function')buildRail();
@@ -5296,7 +5306,7 @@ function recapStudioClearSession(){
   state.recapStudioAccess=null;state.recapStudioTeams={};state.recapStudioTeam=null;state.recapStudioTeamKey='';state.recapStudioMigration=null;state.recapStudioError='';window.__recapStudioAuthAccess=null;window.__recapStudioMigration=null;
   window.PresenceExecutiveRecap?.reset?.();const mount=document.getElementById('tlhExecutiveRecapMount');if(mount)mount.replaceChildren();
 }
-function tlhClearSubscriptions(){weeklyCatchupDispose(true);while(tlHomeOff.length){try{tlHomeOff.pop()();}catch(e){}}tlHomeSubscribed=false;recapStudioClearSession();}
+function tlhClearSubscriptions(){weeklyCatchupDispose(true);servicePlanTeam='presence';tlHomeDrafts={};tlHomeView='manage';tlCalendarEditId='';weeklyCatchupAdminTeam='presence';while(tlHomeOff.length){try{tlHomeOff.pop()();}catch(e){}}tlHomeSubscribed=false;recapStudioClearSession();}
 let recapStudioReviewedMigrationTask=null;
 /* A reloaded admin may reclaim their own stale lease. The old tab then fails its
    next owned update because the leaseId changed, preventing concurrent writes. */
@@ -5404,8 +5414,8 @@ function tlhSelectCalendarDate(date){tlCalendarSelectedDate=date;tlCalendarEditI
 function tlhEditCalendarEvent(id){const e=(state.teamCalendarEvents||{})[id];if(!tlhOwnEvent(e))return;tlCalendarSelectedDate=e.date;tlCalendarEditId=id;renderTLHome();setTimeout(()=>document.getElementById('tlhEventTitle')?.focus(),0);}
 function tlhCancelCalendarEvent(){tlCalendarEditId='';renderTLHome();}
 async function tlhSaveCalendarEvent(){
-  const cfg=tlHomeConfig(me),date=tlCalendarSelectedDate,title=(document.getElementById('tlhEventTitle')?.value||'').trim(),time=(document.getElementById('tlhEventTime')?.value||'').trim(),type=document.getElementById('tlhEventType')?.value||'team';if(!cfg||!date)return;if(!title){toast('일정 제목을 입력해 주세요');document.getElementById('tlhEventTitle')?.focus();return;}if(!time){toast('일정 시간을 선택해 주세요');document.getElementById('tlhEventTime')?.focus();return;}
-  const old=tlCalendarEditId&&(state.teamCalendarEvents||{})[tlCalendarEditId],id=old?tlCalendarEditId:`${me.uid}_${Date.now().toString(36)}`,rec={date,title:title.slice(0,80),time,type:type==='business'?'business':'team',teamKey:cfg.teamKey,teamName:cfg.teamName,createdBy:me.uid,leaderName:me.name,createdAt:old?tlhNum(old.createdAt,Date.now()):Date.now(),updatedAt:Date.now()};
+  const cfg=tlOperationConfig(),date=tlCalendarSelectedDate,title=(document.getElementById('tlhEventTitle')?.value||'').trim(),time=(document.getElementById('tlhEventTime')?.value||'').trim(),type=document.getElementById('tlhEventType')?.value||'team';if(!cfg||!date)return;if(!title){toast('일정 제목을 입력해 주세요');document.getElementById('tlhEventTitle')?.focus();return;}if(!time){toast('일정 시간을 선택해 주세요');document.getElementById('tlhEventTime')?.focus();return;}
+  const old=tlCalendarEditId&&(state.teamCalendarEvents||{})[tlCalendarEditId],id=old?tlCalendarEditId:`${me.uid}_${Date.now().toString(36)}`,rec={date,title:title.slice(0,80),time,type:type==='business'?'business':'team',teamKey:old?old.teamKey:cfg.teamKey,teamName:old?old.teamName:cfg.teamName,createdBy:me.uid,leaderName:me.name,createdAt:old?tlhNum(old.createdAt,Date.now()):Date.now(),updatedAt:Date.now()};
   const btn=document.getElementById('tlhEventSaveBtn');if(btn){btn.disabled=true;btn.textContent='저장 중…';}try{if(LIVE)await DB.set('teamCalendarEvents/'+id,rec);state.teamCalendarEvents=state.teamCalendarEvents||{};state.teamCalendarEvents[id]=rec;tlCalendarEditId='';renderTLHome();toast('Presence 팀 일정에 등록했어요 ✓');}catch(e){console.warn('[TL calendar save]',e);toast('일정을 저장하지 못했어요');if(btn){btn.disabled=false;btn.textContent='등록';}}
 }
 async function tlhDeleteCalendarEvent(id){const e=(state.teamCalendarEvents||{})[id];if(!tlhOwnEvent(e)||!confirm('이 일정을 삭제할까요?'))return;try{if(LIVE)await DB.set('teamCalendarEvents/'+id,null);delete state.teamCalendarEvents[id];if(tlCalendarEditId===id)tlCalendarEditId='';renderTLHome();toast('일정을 삭제했어요');}catch(err){console.warn('[TL calendar delete]',err);toast('일정을 삭제하지 못했어요');}}
@@ -5434,15 +5444,15 @@ function tlhPlanCounts(draft){let fieldDays=0,hc=0;Object.keys(draft.schedule||{
 function tlhTeamName(key){return key==='fuse'?'FUSE':key==='youngwave'?'YOUNG WAVE':'Presence';}
 function tlhEscAttr(s){return esc(String(s||'')).replace(/'/g,'&#39;');}
 function tlhSetWeek(offset){if(!tlHomeWeekStart)tlHomeWeekStart=tlhDefaultPlanWeek();tlHomeWeekStart=tlhAdd(tlHomeWeekStart,(offset||0)*7);renderTLHome();}
-function tlhToggle(name,date){const cfg=tlHomeConfig(me);if(!cfg)return;const d=tlhDraft(cfg,tlHomeWeekStart||tlhDefaultPlanWeek());d.schedule[name]=d.schedule[name]||{};d.schedule[name][date]=!d.schedule[name][date];if(!d.schedule[name][date])delete d.schedule[name][date];d.dirty=true;const pc=tlhPlanCounts(d);if(d.targetAvg>0)d.targetSales=Math.round(d.targetAvg*pc.fieldDays);else if(d.targetSales>0&&pc.fieldDays)d.targetAvg=d.targetSales/pc.fieldDays;renderTLHome();}
-function tlhTargetInput(kind,value){const cfg=tlHomeConfig(me);if(!cfg)return;const d=tlhDraft(cfg,tlHomeWeekStart||tlhDefaultPlanWeek()),pc=tlhPlanCounts(d),v=Math.max(0,tlhNum(value));if(kind==='sales'){d.targetSales=Math.round(v);d.targetAvg=pc.fieldDays?d.targetSales/pc.fieldDays:0;}else{d.targetAvg=v;d.targetSales=Math.round(v*pc.fieldDays);}d.dirty=true;renderTLHome();const input=document.getElementById(kind==='sales'?'tlhTargetSales':'tlhTargetAvg');if(input)input.focus();}
+function tlhToggle(name,date){const cfg=tlOperationConfig();if(!cfg)return;const d=tlhDraft(cfg,tlHomeWeekStart||tlhDefaultPlanWeek());d.schedule[name]=d.schedule[name]||{};d.schedule[name][date]=!d.schedule[name][date];if(!d.schedule[name][date])delete d.schedule[name][date];d.dirty=true;const pc=tlhPlanCounts(d);if(d.targetAvg>0)d.targetSales=Math.round(d.targetAvg*pc.fieldDays);else if(d.targetSales>0&&pc.fieldDays)d.targetAvg=d.targetSales/pc.fieldDays;renderTLHome();}
+function tlhTargetInput(kind,value){const cfg=tlOperationConfig();if(!cfg)return;const d=tlhDraft(cfg,tlHomeWeekStart||tlhDefaultPlanWeek()),pc=tlhPlanCounts(d),v=Math.max(0,tlhNum(value));if(kind==='sales'){d.targetSales=Math.round(v);d.targetAvg=pc.fieldDays?d.targetSales/pc.fieldDays:0;}else{d.targetAvg=v;d.targetSales=Math.round(v*pc.fieldDays);}d.dirty=true;renderTLHome();const input=document.getElementById(kind==='sales'?'tlhTargetSales':'tlhTargetAvg');if(input)input.focus();}
 function tlhImportTeams(){
   const cfg=tlHomeConfig(me);if(!cfg||cfg.teamKey!=='presence')return;const d=tlhDraft(cfg,tlHomeWeekStart||tlhDefaultPlanWeek());let found=0,sales=0;
   ['fuse','youngwave'].forEach(key=>{const rec=tlhSaved(tlHomeWeekStart,key);if(!rec)return;found++;sales+=tlhNum(rec.targetSales);Object.assign(d.schedule,tlhScheduleFrom(rec));});
   if(!found){toast('아직 제출된 팀 일정이 없어요');return;}d.targetSales=sales;const pc=tlhPlanCounts(d);d.targetAvg=pc.fieldDays?sales/pc.fieldDays:0;d.dirty=true;renderTLHome();toast('두 팀의 최신 제출 일정을 불러왔어요');
 }
 async function tlhSave(){
-  const cfg=tlHomeConfig(me),sd=tlHomeWeekStart||tlhDefaultPlanWeek();if(!cfg)return;const d=tlhDraft(cfg,sd),pc=tlhPlanCounts(d);if(!pc.fieldDays){toast('필드 예정 인원과 날짜를 먼저 체크해 주세요');return;}
+  const cfg=tlOperationConfig(),sd=tlHomeWeekStart||tlhDefaultPlanWeek();if(!cfg)return;const d=tlhDraft(cfg,sd),pc=tlhPlanCounts(d);if(!pc.fieldDays){toast('필드 예정 인원과 날짜를 먼저 체크해 주세요');return;}
   const schedule={};Object.keys(d.schedule).forEach(name=>{const dates=d.schedule[name]||{};if(Object.values(dates).some(Boolean))schedule[nk(name)]={name,dates};});
   const rec={weekStart:sd,weekEnd:tlhAdd(sd,6),teamKey:cfg.teamKey,teamName:cfg.teamName,leaderUid:me.uid,leaderName:me.name,targetSales:Math.max(0,Math.round(d.targetSales||0)),targetAvg:Math.max(0,Number((d.targetAvg||0).toFixed(2))),hc:pc.hc,fieldDays:pc.fieldDays,schedule,updatedAt:Date.now()};
   const btn=document.getElementById('tlhSaveBtn');if(btn){btn.disabled=true;btn.textContent='저장 중…';}
@@ -5475,7 +5485,7 @@ function tlhPendingHTML(cfg){
   const c=window.PresenceWorkspaceCore;if(!c)return '';
   const today=c.dateKey(),date=tlhSubmissionDate||today,members=tlhMembers(cfg).filter(m=>!saleBeforeFirstField(m.name,date)),pending=c.pendingSubmissions(members,state.sales,date,saleEntryIsRecorded,saleBeforeFirstField);
   const pendingNames=new Set(pending.map(m=>m.name));for(const m of members)if(!pendingNames.has(m.name))tlhPendingChecks.delete(me.uid+'|'+date+'|'+m.name);
-  return `<section class="tlh-section pw-page" id="tlhPendingSection"><div class="pw-head"><div><div class="pw-kicker">PROFIT · DAILY CHECK</div><h2>제출대기 <span class="pw-tag" id="tlhPendingCount">${pending.length}명</span></h2><p class="pw-sub">${esc(cfg.teamName)} · 세일즈 또는 NA 입력 여부를 확인해 주세요.</p></div><div class="tlh-pending-date"><label for="tlhSubmissionDate">확인 날짜</label><input id="tlhSubmissionDate" type="date" value="${date}" max="${today}" onchange="tlhSetSubmissionDate(this.value)"></div></div><div class="pw-panel"><div class="pw-row"><strong>${date.replace(/-/g,'.')} 제출 현황</strong><span class="pw-sub">${members.length-pending.length} / ${members.length}명 제출 완료</span></div><div class="tlh-pending-list">${pending.map(m=>{const key=me.uid+'|'+date+'|'+m.name,checked=tlhPendingChecks.has(key);return `<label class="tlh-pending-person${checked?' is-checked':''}"><input type="checkbox" data-name="${tlhEscAttr(m.name)}" onchange="tlhCheckPending(this)" ${checked?'checked':''} aria-label="${tlhEscAttr(m.name)} 미제출 확인 표시"><span>미제출(${esc(m.name)})</span><small>${esc(ROLE_LABEL[m.role]||m.role||'IC')}</small></label>`;}).join('')||'<p class="tlh-pending-complete">모든 팀원이 입력을 마쳤어요.</p>'}</div><p class="pw-note">0건 저장·NA·랠리는 제출 완료로 처리합니다. 체크는 팀장 확인용이며, 실제 입력이 저장되면 명단에서 자동으로 빠집니다.</p></div></section>`;
+  return `<section class="tlh-section pw-page" id="tlhPendingSection"><div class="pw-head"><div><div class="pw-kicker">PROFIT · DAILY CHECK</div><h2>제출대기 <span class="pw-tag" id="tlhPendingCount">${pending.length}명</span></h2><p class="pw-sub">${esc(cfg.teamName)} · 세일즈 또는 NA 입력 여부를 확인해 주세요.</p></div><div class="tlh-pending-date"><label for="tlhSubmissionDate">확인 날짜</label><input id="tlhSubmissionDate" type="date" value="${date}" max="${today}" onchange="tlhSetSubmissionDate(this.value)"></div></div><div class="pw-panel"><div class="pw-row"><strong>${date.replace(/-/g,'.')} 제출 현황</strong><span class="pw-sub">${members.length-pending.length} / ${members.length}명 제출 완료</span></div><div class="tlh-pending-list">${pending.map(m=>{const key=me.uid+'|'+date+'|'+m.name,checked=tlhPendingChecks.has(key);if(isServiceAccountProfile(me)&&serviceSaleTarget(m.name))return `<button type="button" class="tlh-pending-person" style="min-height:44px;cursor:pointer" data-name="${tlhEscAttr(m.name)}" onclick="openTeamSale(this.dataset.name,tlhSubmissionDate||TODAY)"><span>${esc(m.name)}</span><small>대리 입력 →</small></button>`;return `<label class="tlh-pending-person${checked?' is-checked':''}"><input type="checkbox" data-name="${tlhEscAttr(m.name)}" onchange="tlhCheckPending(this)" ${checked?'checked':''} aria-label="${tlhEscAttr(m.name)} 미제출 확인 표시"><span>미제출(${esc(m.name)})</span><small>${esc(ROLE_LABEL[m.role]||m.role||'IC')}</small></label>`;}).join('')||'<p class="tlh-pending-complete">모든 팀원이 입력을 마쳤어요.</p>'}</div><p class="pw-note">0건 저장·NA·랠리는 제출 완료로 처리합니다. 체크는 팀장 확인용이며, 실제 입력이 저장되면 명단에서 자동으로 빠집니다.</p></div></section>`;
 }
 function tlhSubmissionCards(sd,lastSd,lastEd){
   return ['youngwave','fuse'].map(key=>{const r=tlhSaved(sd,key),name=tlhTeamName(key),leader=key==='fuse'?'고윤경':'윤채영',stats=tlhStats({teamKey:key,teamName:name,leaderName:leader,kind:'team'},lastSd,lastEd);return `<article class="tlh-submit-card"><div class="tlh-submit-top"><b>${name} 전체 결과</b><span class="tlh-status${r?'':' wait'}">${r?'차주 계획 제출':'차주 계획 대기'}</span></div><div class="tlh-submit-block"><div class="tlh-submit-block-head"><b>지난주 확정 실적</b><span>${tlhWeekLabel(lastSd)}</span></div><div class="tlh-submit-meta"><div>세일즈<strong>${stats.sales}건</strong></div><div>필드일<strong>${stats.days}일</strong></div><div class="accent">팀 AVG<strong>${stats.avg.toFixed(2)}</strong></div></div></div><div class="tlh-submit-divider"></div><div class="tlh-submit-block"><div class="tlh-submit-block-head"><b>차주 운영 계획</b><span>${tlhWeekLabel(sd)}</span></div>${r?`<div class="tlh-submit-meta plan"><div>HC<strong>${tlhNum(r.hc)}명</strong></div><div>필드일<strong>${tlhNum(r.fieldDays)}일</strong></div><div>목표 세일즈<strong>${tlhNum(r.targetSales)}건</strong></div><div class="accent">목표 AVG<strong>${tlhNum(r.targetAvg).toFixed(2)}</strong></div></div><div class="tlh-submit-time">${esc(r.leaderName||'팀장')} TL · ${new Date(r.updatedAt||0).toLocaleString('ko-KR')} 저장 · 자동 반영</div>`:`<div class="tlh-submit-time">${leader} TL이 저장하면 HC·필드일·목표 세일즈·목표 AVG가 이곳에 자동으로 표시됩니다.</div>`}</div></article>`;}).join('');
@@ -5516,6 +5526,16 @@ function presenceScheduleTLMemberProjection(){
 }
 function presenceTLWorkspaceLeaders(){return Object.entries(TL_HOME_CONFIGS).filter(function(pair){return pair[1].kind==='team';}).map(function(pair){const uid=pair[0],cfg=pair[1],account=(state.users||{})[uid]||{};return {uid:uid,name:account.name||cfg.leaderName,teamKey:cfg.teamKey,teamName:cfg.teamName,status:account.status||'',role:account.role||''};});}
 let presenceTLPreviewTeam='fuse';
+let servicePlanTeam='presence';
+function tlOperationConfig(){
+  const base=tlHomeConfig(me);
+  if(!base||!isServiceWorkspaceAdmin(me)||!isFounder(me)||tlHomeView!=='weekly')return base;
+  return Object.values(TL_HOME_CONFIGS).find(c=>c.teamKey===servicePlanTeam)||base;
+}
+function servicePlanSelect(key){
+  if(!isServiceWorkspaceAdmin(me)||!isFounder(me)||!Object.values(TL_HOME_CONFIGS).some(c=>c.teamKey===key))return;
+  servicePlanTeam=key;tlCalendarEditId='';renderTLHome();
+}
 function presenceTLWorkspaceConfig(){return isFounder(me)?Object.values(TL_HOME_CONFIGS).find(c=>c.kind==='team'&&c.teamKey===presenceTLPreviewTeam):tlHomeConfig(me);}
 function presenceTLPreviewSelect(value){if(!isFounder(me)||!['fuse','youngwave'].includes(value))return;presenceTLPreviewTeam=value;renderTLHome();}
 function presenceTLWorkspaceUpdateRecap(){const mount=document.getElementById('tlhExecutiveRecapMount'),cfg=presenceTLWorkspaceConfig();if(!mount||!cfg)return;const access=window.PresenceTLWorkspaceAccess,grant=access&&access.get(me,cfg),allowed=isFounder(me)||!!(grant&&grant.teamKey===cfg.teamKey&&grant.capabilities&&grant.capabilities.recap===true);if(!allowed){mount.replaceChildren();return;}if(window.PresenceExecutiveRecap)window.PresenceExecutiveRecap.render(mount,{actor:me,config:cfg});}
@@ -5526,14 +5546,14 @@ function tlhSetView(value){if(!['manage','weekly','catchup'].includes(value))ret
 /* Catch-up documents are private owner leaves; the source sales remain read-only. */
 let weeklyCatchupAssetsPromise=null,weeklyCatchupMount=null,weeklyCatchupAdminTeam='presence',weeklyCatchupCampSubscription=null,weeklyCatchupCampGeneration=0;
 function weeklyCatchupScopes(){return Object.entries(TL_HOME_CONFIGS).map(function(pair){return Object.assign({},pair[1],{ownerUid:pair[0],uid:pair[0]});});}
-function weeklyCatchupIsOwner(actor){const owner=weeklyCatchupScopes().find(function(scope){return scope.teamKey==='presence';});return !!(actor&&actor.status==='active'&&owner&&actor.uid===owner.ownerUid&&tlHomeConfig(actor));}
+function weeklyCatchupIsOwner(actor){const owner=weeklyCatchupScopes().find(function(scope){return scope.teamKey==='presence';});return !!(actor&&actor.status==='active'&&owner&&(actor.uid===owner.ownerUid||isServiceWorkspaceAdmin(actor)&&isFounder(actor))&&tlHomeConfig(actor));}
 function weeklyCatchupSelectedConfig(own){return weeklyCatchupIsOwner(me)?weeklyCatchupScopes().find(function(scope){return scope.teamKey===weeklyCatchupAdminTeam;})||own:own;}
 function weeklyCatchupSelectTeam(key){if(!weeklyCatchupIsOwner(me)||!weeklyCatchupScopes().some(function(scope){return scope.teamKey===key;}))return;weeklyCatchupAdminTeam=key;renderTLHome();}
 function weeklyCatchupDispose(forget){weeklyCatchupRecruitingStop();if(weeklyCatchupMount)window.PresenceWeeklyCatchup?.dispose(weeklyCatchupMount,{forget:!!forget});if(forget){window.PresenceWeeklyCatchup?.forgetActor(tlHomeViewActor);weeklyCatchupAdminTeam='presence';}weeklyCatchupMount=null;}
 function ensureWeeklyCatchupAssets(){
   if(window.PresenceWeeklyCatchup&&window.PresenceWeeklyCatchupModel&&window.PresenceTeamWeeklyRecap&&window.PresenceWeeklyCatchupShare&&window.PresenceWeeklyCatchupRecruiting)return Promise.resolve();
   const script=function(src,version){return new Promise(function(resolve,reject){const node=document.createElement('script');node.src=src+'?v='+(version||'20261201-recruiting-funnel1');node.onload=resolve;node.onerror=reject;document.head.appendChild(node);});};
-  if(!weeklyCatchupAssetsPromise)weeklyCatchupAssetsPromise=Promise.all([ensureTeamWeeklyAssets(),new Promise(function(resolve,reject){const link=document.createElement('link');link.rel='stylesheet';link.href='assets/presence-weekly-catchup.css?v=20261201-recruiting-funnel1';link.onload=resolve;link.onerror=reject;document.head.appendChild(link);}),script('assets/presence-weekly-catchup-model.js','20261201-catchup-member-lines1'),script('assets/presence-weekly-catchup-recruiting.js')]).then(function(){return script('assets/presence-weekly-catchup-share.js');}).then(function(){return script('assets/presence-weekly-catchup.js');}).catch(function(error){weeklyCatchupAssetsPromise=null;throw error;});
+  if(!weeklyCatchupAssetsPromise)weeklyCatchupAssetsPromise=Promise.all([ensureTeamWeeklyAssets(),new Promise(function(resolve,reject){const link=document.createElement('link');link.rel='stylesheet';link.href='assets/presence-weekly-catchup.css?v=20261201-recruiting-funnel1';link.onload=resolve;link.onerror=reject;document.head.appendChild(link);}),script('assets/presence-weekly-catchup-model.js','20261201-catchup-member-lines1'),script('assets/presence-weekly-catchup-recruiting.js','20261213-operations')]).then(function(){return script('assets/presence-weekly-catchup-share.js');}).then(function(){return script('assets/presence-weekly-catchup.js');}).catch(function(error){weeklyCatchupAssetsPromise=null;throw error;});
   return weeklyCatchupAssetsPromise;
 }
 function weeklyCatchupSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.teamWeeklySalesError)return 'error';return LIVE&&window.__firebaseReady&&ready.sales&&ready.users&&ready.dossier?'ready':'loading';}
@@ -5548,7 +5568,7 @@ function weeklyCatchupRecruitingSubscribe(cfg){
   const refresh=()=>{if(valid())renderTLHome();};
   try{active.off=DB.on('userPreferences/admin/recruitingCamp/candidates',function(value){if(!valid())return;try{state.weeklyCatchupCampCandidates=PresenceWeeklyCatchupRecruiting.projectCandidates(value);state.weeklyCatchupCampStatus='ready';}catch(error){state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='error';}refresh();},function(){if(!valid())return;state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='error';refresh();});}catch(error){state.weeklyCatchupCampStatus='error';refresh();}
 }
-function weeklyCatchupRecruiting(cfg,period){const scope=weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return PresenceWeeklyCatchupRecruiting.summarizeCamp(state.weeklyCatchupCampCandidates,period,{actorUid:weeklyCatchupRecruitingAllowed(cfg)?me.uid:'',recordOwnerUid:scope&&scope.ownerUid,teamKey:cfg.teamKey,sourceStatus:state.weeklyCatchupCampStatus},PresenceWorkspaceCore,{daily:state.daisoRecruitDaily,dailyStatus:weeklyCatchupRecruitingSourceStatus()});}
+function weeklyCatchupRecruiting(cfg,period){const scope=weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return PresenceWeeklyCatchupRecruiting.summarizeCamp(state.weeklyCatchupCampCandidates,period,{serviceActor:weeklyCatchupRecruitingAllowed(cfg)&&isServiceWorkspaceAdmin(me)?me:null,actorUid:weeklyCatchupRecruitingAllowed(cfg)?me.uid:'',recordOwnerUid:scope&&scope.ownerUid,teamKey:cfg.teamKey,sourceStatus:state.weeklyCatchupCampStatus},PresenceWorkspaceCore,{daily:state.daisoRecruitDaily,dailyStatus:weeklyCatchupRecruitingSourceStatus()});}
 window.addEventListener('presence:firebase-ready',function(){if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
 function weeklyCatchupRoster(cfg,period){
   const C=window.PresenceWorkspaceCore,previous=PresenceTeamWeeklyRecap.previousWeek(),current=C.monday(C.dateKey()),users=state.users||{},byUid=new Map(),currentNames=new Set(tlhMembers(cfg).map(function(x){return nk(x.name);}));let unknown=0,employmentUnknown=0;
@@ -5616,7 +5636,7 @@ function weeklyCatchupEnv(cfg){
   };
 }
 function renderWeeklyCatchup(root,cfg){
-  if(!weeklyCatchupMount||!weeklyCatchupMount.isConnected||weeklyCatchupMount.dataset.actor!==me.uid){weeklyCatchupDispose(false);root.innerHTML='<header class="ptw-tl-header"><div><small>TL HOME · '+esc(cfg.teamName)+'</small><h1>'+esc(me.name)+' <span>'+(cfg.kind==='aop'?'AOP':'팀 리더')+'</span></h1></div></header><nav class="tlh-view-tabs" aria-label="팀 리더 업무 구분"><button type="button" data-tlh-view="manage" aria-pressed="false" onclick="tlhSetView(\'manage\')">팀 관리</button><button type="button" data-tlh-view="weekly" aria-pressed="false" onclick="tlhSetView(\'weekly\')">주간 운영</button><button type="button" data-tlh-view="catchup" aria-pressed="true" onclick="tlhSetView(\'catchup\')">주간 캐치업</button></nav><div id="tlWeeklyCatchupMount" role="region" aria-label="주간 캐치업"></div>';weeklyCatchupMount=document.getElementById('tlWeeklyCatchupMount');weeklyCatchupMount.dataset.actor=me.uid;}
+  if(!weeklyCatchupMount||!weeklyCatchupMount.isConnected||weeklyCatchupMount.dataset.actor!==me.uid){weeklyCatchupDispose(false);root.innerHTML='<header class="ptw-tl-header"><div><small>TL HOME · '+esc(cfg.teamName)+'</small><h1>'+esc(me.name)+(isServiceAccountProfile(me)?'':' <span>'+(cfg.kind==='aop'?'AOP':'팀 리더')+'</span>')+'</h1></div></header><nav class="tlh-view-tabs" aria-label="팀 리더 업무 구분"><button type="button" data-tlh-view="manage" aria-pressed="false" onclick="tlhSetView(\'manage\')">팀 관리</button><button type="button" data-tlh-view="weekly" aria-pressed="false" onclick="tlhSetView(\'weekly\')">주간 운영</button><button type="button" data-tlh-view="catchup" aria-pressed="true" onclick="tlhSetView(\'catchup\')">주간 캐치업</button></nav><div id="tlWeeklyCatchupMount" role="region" aria-label="주간 캐치업"></div>';weeklyCatchupMount=document.getElementById('tlWeeklyCatchupMount');weeklyCatchupMount.dataset.actor=me.uid;}
   const host=weeklyCatchupMount,uid=me.uid;
   if(!window.PresenceWeeklyCatchup||!window.PresenceTeamWeeklyRecap){host.textContent='주간 캐치업을 준비하고 있어요…';ensureWeeklyCatchupAssets().then(function(){if(curTab==='tlhome'&&tlHomeView==='catchup'&&me&&me.uid===uid&&host.isConnected)renderWeeklyCatchup(root,tlHomeConfig(me));}).catch(function(){if(host.isConnected){host.innerHTML='<p role="status">화면을 불러오지 못했어요. 다시 시도해 주세요.</p><button type="button" style="min-height:44px;font-size:16px">다시 불러오기</button>';host.querySelector('button').onclick=function(){renderWeeklyCatchup(root,cfg);};}});return;}
   const selected=weeklyCatchupSelectedConfig(cfg);weeklyCatchupRecruitingSubscribe(selected);PresenceWeeklyCatchup.update(host,weeklyCatchupEnv(selected));
@@ -5633,7 +5653,7 @@ function teamWeeklyTerminated(member){
   if(typeof left!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(left)||!Number.isFinite(Date.parse(left+'T00:00:00Z')))return false;
   return new Date(left+'T00:00:00Z').toISOString().slice(0,10)===left&&left<=today;
 }
-function teamWeeklyRecapEnv(previewSelection){
+function teamWeeklyRecapEnv(previewSelection,reportPeriod){
   const cfg=tlHomeConfig(me);if(!cfg)return null;
   const labels={presence:'Presence',fuse:'Fuse',youngwave:'Young wave'},leaders={presence:TL_HOME_CONFIGS.admin.leaderName,fuse:TL_HOME_CONFIGS.umqn54ujf.leaderName,youngwave:TL_HOME_CONFIGS.umqna7jpj.leaderName};
   const rootKeys=isFounder(me)?Object.keys(state.recapStudioTeams||{}).filter(function(key){return !!((state.recapStudioTeams[key]||{}).roster);}):[cfg.teamKey];
@@ -5647,7 +5667,7 @@ function teamWeeklyRecapEnv(previewSelection){
   const selectedRoot=selection.rootKey||cfg.teamKey,teams=selection.all?(state.recapStudioTeams||{}):{[selectedRoot]:isFounder(me)?((state.recapStudioTeams||{})[selectedRoot]||{}):(state.recapStudioTeam||{})},byUid=new Map(),nameOwners=new Map();
   Object.keys(teams).forEach(function(teamKey){Object.entries((teams[teamKey]||{}).roster||{}).forEach(function(pair){const uid=pair[0],r=pair[1]||{},intervals=recapStudioRosterIntervals(r),u=(state.users||{})[uid]||{},name=r.name||u.name||(intervals[0]||{}).name;if(!name||isTestName_(name)||isRosterExcludedAccount(u))return;let entry=byUid.get(uid);if(!entry){const info=(state.memberInfo||{})[name]||{};entry={uid:uid,name:name,role:r.role||u.role||(intervals[0]||{}).role||'',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};byUid.set(uid,entry);}entry.intervals.push.apply(entry.intervals,intervals);});});
   /* A new member's explicit first week may precede the historical mirror; never backfill older weeks from today's tree. */
-  const period=window.PresenceTeamWeeklyRecap?PresenceTeamWeeklyRecap.previousWeek():null,rootLeader=selection.anchor||(selection.all?leaders.presence:leaders[selectedRoot]||'');
+  const period=reportPeriod||(window.PresenceTeamWeeklyRecap?PresenceTeamWeeklyRecap.previousWeek():null),rootLeader=selection.anchor||(selection.all?leaders.presence:leaders[selectedRoot]||'');
   Object.values(state.users||{}).forEach(function(u){
     if(!u||!u.uid||u.status!=='active'||isRosterExcludedAccount(u)||isTestName_(u.name)||!rootLeader||!orgIsDescendant(u.name,rootLeader)||byUid.has(u.uid))return;
     if(!selection.all&&Object.keys(leaders).some(function(key){return key!==selectedRoot&&orgIsDescendant(u.name,leaders[key])&&orgIsDescendant(leaders[key],leaders[selectedRoot]||'');}))return;
@@ -5660,7 +5680,7 @@ function teamWeeklyRecapEnv(previewSelection){
   const members=[...byUid.values()].filter(function(m){m.terminated=teamWeeklyTerminated(m);return !m.terminated&&nameOwners.get(m.name)===1&&!(period&&m.left&&m.left<=period.start)&&(!selection.anchor||orgIsDescendant(m.name,selection.anchor));});
   const env={sourceStatus:(state.recapStudioError||state.teamWeeklySalesError)?'error':(!(window.__presenceWorkspaceBaseReady||{}).sales?'loading':(isFounder(me)?(state.recapStudioCanonicalReady?'ready':'loading'):(state.recapStudioTeamKey===cfg.teamKey&&state.recapStudioTeam?'ready':'loading'))),actor:me,config:cfg,teamOptions:teamOptions,selectedTeam:selectedTeam,onSelectTeam:function(key){if(!teamOptions.some(function(t){return t.key===key;}))return;teamWeeklySelectedByUid[me.uid]=key;renderTeamWeeklyRecap();},teamName:teamOptions.find(function(t){return t.key===selectedTeam;}).label,members:members,excludedUids:['umqonn3id'],exclusionNote:'장기 NA 제외',sales:state.sales||{},openDay:teamWeeklyOpenDay,expectedOn:function(m,date){const records=(state.teamWeeklyOps||{})[period&&period.start]||{};let answer=null;Object.values(records).forEach(function(rec){Object.values((rec||{}).schedule||{}).forEach(function(row){if(row&&row.name===m.name&&Object.prototype.hasOwnProperty.call(row.dates||{},date)){if(row.dates[date]===true)answer=true;else if(row.dates[date]===false&&answer!==true)answer=false;}});});return answer;},countsAsWork:saleEntryCountsAsWork,isRecorded:saleEntryIsRecorded,beforeFirstField:saleBeforeFirstField,isActiveOn:function(m,date){return !m.currentOnly&&m.intervals.some(function(a){return (a.activeFrom||a.from||'0000-01-01')<=date&&date<=(a.activeTo||a.to||'9999-12-31');});},back:function(){if(location.hash==='#teamweeklyrecap')history.replaceState(null,'',location.pathname+location.search);goTab('tlhome');},calcPolicy:{unit:110000,factor:1,bondRate:.45,label:'리젝 반영 예상 총액',note:'세일즈 1건당 참고단가 110,000원 · 리젝 차감 후 예상지급 55% / 본드 45% · 실제 입금액과 다른 시뮬레이션 · 시급 정산 미포함'}};
   if(!previewSelection&&period&&window.PresenceTeamWeeklyRecap&&env.sourceStatus==='ready'){
-    env.teamOptions=teamOptions.map(function(option){const candidate=teamWeeklyRecapEnv(option.key),stats=PresenceTeamWeeklyRecap.summarize(candidate,period,30);return Object.assign({},option,{disabled:stats.rows.length===0&&PresenceTeamWeeklyRecap.missingReferences(candidate,period).length===0});});
+    env.teamOptions=teamOptions.map(function(option){const candidate=teamWeeklyRecapEnv(option.key,period),stats=PresenceTeamWeeklyRecap.summarize(candidate,period,30);return Object.assign({},option,{disabled:stats.rows.length===0&&PresenceTeamWeeklyRecap.missingReferences(candidate,period).length===0});});
   }
   return env;
 }
@@ -5670,6 +5690,7 @@ function teamWeeklyOpenDay(member,date){
   const target=env&&env.members.find(function(m){return m.uid===member.uid;});
   if(!target||!period||date<period.start||date>period.end||!env.isActiveOn(target,date)||saleBeforeFirstField(target.name,date)){toast('허용된 팀원과 날짜만 열 수 있어요');return;}
   teamWeeklySaleContext=null;goTab('sale');saleView='daily';
+  if(isServiceAccountProfile(me)&&serviceSaleTarget(target.name)?.uid!==target.uid){toast('현재 활동 중인 팀원만 수정할 수 있어요');return;}
   if(canManageTeamRecords(me)){saleAdminTargetName=target.name;fillAseUsers();const sel=document.getElementById('aseUser');if(sel)sel.value=target.name;}
   else if(target.uid!==me.uid)teamWeeklySaleContext={actorUid:me.uid,member:target};
   const back=document.getElementById('teamWeeklySaleBack');if(back)back.hidden=false;
@@ -5705,15 +5726,15 @@ window.addEventListener('focus',teamWeeklyCheckWeek);document.addEventListener('
 window.addEventListener('hashchange',function(){if((location.hash==='#profitrecap'||location.hash==='#recaplab')&&me&&canProfitRecap(me)){goTab(location.hash.slice(1));return;}if(location.hash==='#teamweeklyrecap'&&me&&isTlHomeUser(me))goTab('teamweeklyrecap');});
 function renderTLHome(){
   maybeTeamWeeklySundayNotice();
-  const root=document.getElementById('tlHomeRoot'),cfg=tlHomeConfig(me),btn=document.getElementById('tlHomeEntryBtn');if(btn){btn.classList.toggle('show',!!cfg);btn.setAttribute('aria-pressed',curTab==='tlhome'?'true':'false');}if(!root)return;if(!cfg){weeklyCatchupDispose(true);root.innerHTML='';if(curTab==='tlhome')goTab('home');return;}
+  const root=document.getElementById('tlHomeRoot'),cfg=tlOperationConfig(),btn=document.getElementById('tlHomeEntryBtn');if(btn){btn.classList.toggle('show',!!cfg);btn.setAttribute('aria-pressed',curTab==='tlhome'?'true':'false');}if(!root)return;if(!cfg){weeklyCatchupDispose(true);root.innerHTML='';if(curTab==='tlhome')goTab('home');return;}
   if(tlHomeViewActor!==me.uid){weeklyCatchupDispose(true);tlHomeViewActor=me.uid;tlHomeView='manage';}if(tlHomeView==='catchup'){renderWeeklyCatchup(root,cfg);return;}weeklyCatchupDispose(false);if(!tlHomeWeekStart)tlHomeWeekStart=tlhDefaultPlanWeek();const planSd=tlHomeWeekStart,draft=tlhDraft(cfg,planSd),pc=tlhPlanCounts(draft);
   const currentSd=tlhMonday(ymd(new Date())),currentEd=tlhAdd(currentSd,6),lastSd=tlhAdd(currentSd,-7),lastEd=tlhAdd(currentSd,-1),last=tlhStats(cfg,lastSd,lastEd),live=tlhStats(cfg,currentSd,currentEd),currentPlan=tlhSaved(currentSd,cfg.teamKey),goal=tlhNum(currentPlan&&currentPlan.targetSales),ach=tlhPct(live.sales,goal);
   const lastBreakdown=cfg.kind==='aop'?[{name:'Presence 전체',stats:last},{name:'YOUNG WAVE',stats:tlhStats({teamKey:'youngwave',teamName:'YOUNG WAVE',leaderName:'윤채영',kind:'team'},lastSd,lastEd)},{name:'FUSE',stats:tlhStats({teamKey:'fuse',teamName:'FUSE',leaderName:'고윤경',kind:'team'},lastSd,lastEd)}]:[];
   const managementCfg=presenceTLWorkspaceConfig()||cfg,managementStats=tlhStats(managementCfg,currentSd,currentEd);
   const summary=`${cfg.teamName} 팀 ${tlhWeekLabel(planSd)} 주간 HC는 <em>${pc.hc}명</em>입니다. 세일즈 목표는 <em>${Math.round(draft.targetSales||0)}개</em>, <em>${(draft.targetAvg||0).toFixed(2)} AVG</em>로 운영합니다.`;
-  root.innerHTML=`<header class="ptw-tl-header"><div><small>TL HOME · ${esc(cfg.teamName)}</small><h1>${esc(me.name)} <span>${cfg.kind==='aop'?'AOP':'팀 리더'}</span></h1></div></header>
+  root.innerHTML=`<header class="ptw-tl-header"><div><small>TL HOME · ${esc(cfg.teamName)}</small><h1>${esc(me.name)}${isServiceAccountProfile(me)?'':` <span>${cfg.kind==='aop'?'AOP':'팀 리더'}</span>`}</h1></div></header>
   <nav class="tlh-setup-shortcut" aria-label="현장 준비 바로가기" style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"><button type="button" id="tlHomeWeeklyRecapEntry" class="ppc-lead-entry" style="min-height:44px;min-width:44px;font-size:16px" onclick="location.hash='teamweeklyrecap';goTab('teamweeklyrecap')">▤ 우리팀 주간리캡</button>${tabVisible('recap')?`<button type="button" id="tlHomeRecapMaterialsEntry" class="ppc-lead-entry" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;max-width:100%;font-size:16px" onclick="goTab('recap')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3h9l4 4v14H5V3zM14 3v5h5M8 12h8M8 16h5"/></svg>리캡 자료 보기</button>`:''}${typeof tabVisible==='function'&&tabVisible('sites')?`<button type="button" id="tlHomeSitesEntry" class="ppc-lead-entry" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;max-width:100%;font-size:16px" onclick="goTab('sites')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 10c0 5-6 10-6 10S6 15 6 10a6 6 0 1 1 12 0Z"/><circle cx="12" cy="10" r="2"/></svg>사이트 찾기</button>`:''}${typeof canSetupKit==='function'&&canSetupKit(me)?`<button type="button" id="tlHomeSetupEntry" class="ppc-lead-entry" style="display:inline-flex;align-items:center;gap:8px;min-height:44px;min-width:44px;max-width:100%;font-size:16px" onclick="goTab('setupkit')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 10l2 2 4-4M8 16h8"/></svg>셋업 비서</button>`:''}</nav>
-  ${isFounder(me)?`<label class="ptw-scope" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">팀 리더 화면 미리보기<select aria-label="미리 볼 팀" style="min-height:44px;font-size:16px" onchange="presenceTLPreviewSelect(this.value)"><option value="fuse" ${presenceTLPreviewTeam==='fuse'?'selected':''}>FUSE · 고윤경</option><option value="youngwave" ${presenceTLPreviewTeam==='youngwave'?'selected':''}>YOUNG WAVE · 윤채영</option></select></label>`:''}
+  ${isServiceWorkspaceAdmin(me)&&tlHomeView==='weekly'?`<label class="ptw-scope" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">운영할 팀<select style="min-height:44px;font-size:16px" onchange="servicePlanSelect(this.value)">${Object.values(TL_HOME_CONFIGS).map(c=>`<option value="${c.teamKey}" ${servicePlanTeam===c.teamKey?'selected':''}>${c.teamName}</option>`).join('')}</select></label>`:isFounder(me)?`<label class="ptw-scope" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:12px 0">팀 리더 화면 미리보기<select aria-label="미리 볼 팀" style="min-height:44px;font-size:16px" onchange="presenceTLPreviewSelect(this.value)"><option value="fuse" ${presenceTLPreviewTeam==='fuse'?'selected':''}>FUSE · 고윤경</option><option value="youngwave" ${presenceTLPreviewTeam==='youngwave'?'selected':''}>YOUNG WAVE · 윤채영</option></select></label>`:''}
   <nav class="tlh-view-tabs" aria-label="팀 리더 업무 구분"><button type="button" data-tlh-view="manage" aria-pressed="${tlHomeView==='manage'}" onclick="tlhSetView('manage')">팀 관리</button><button type="button" data-tlh-view="weekly" aria-pressed="${tlHomeView==='weekly'}" onclick="tlhSetView('weekly')">주간 운영</button><button type="button" data-tlh-view="catchup" aria-pressed="${tlHomeView==='catchup'}" onclick="tlhSetView('catchup')">주간 캐치업</button></nav>
   ${tlHomeView==='manage'?`<section class="tlh-quick-status" aria-label="${esc(managementCfg.teamName)} 이번 주 팀 현황"><div><span>${esc(managementCfg.teamName)} 세일즈</span><strong>${managementStats.sales}<small>건</small></strong></div><div><span>기록된 필드일</span><strong>${managementStats.days}<small>인·일</small></strong></div><div><span>팀 AVG</span><strong>${managementStats.days?managementStats.avg.toFixed(2):'—'}</strong></div></section><div id="tlWorkspaceMount"></div>`:''}
   ${tlHomeView==='weekly'?`
@@ -5891,7 +5912,10 @@ async function renderPresenceAdminUsage(){const h=document.getElementById('admin
 
 function enterApp(){
   document.body.classList.remove('presence-recap-lab-route');
+  activateServiceMode(me);
   const serviceHome=isServiceWorkspaceAdmin(me);
+  const operationsRoute=serviceHome?new URLSearchParams(location.search).get('open'):'';
+  const serviceStart=operationsRoute==='teamsales'?'sale':operationsRoute==='teamreport'?'tlmanager':operationsRoute==='teamops'?'tlhome':'adminhome';
   const tlFast=isTlHomeUser(me);
   const teamWeeklyRequested=(location.hash==='#teamweeklyrecap'||new URLSearchParams(location.search).get('open')==='teamweeklyrecap')&&isTlHomeUser(me);
   const profitRecapRequested=(location.hash==='#profitrecap'||new URLSearchParams(location.search).get('open')==='profitrecap')&&canProfitRecap(me);
@@ -5927,7 +5951,7 @@ function enterApp(){
     window.__booting=false;buildRail();tlhSubscribe();goTab(adminUsageRequested?'adminusage':recapLabRequested?'recaplab':'profitrecap');try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
   }
   if(tlFast){
-    window.__booting=false;buildRail();tlhSubscribe();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':serviceHome?'adminhome':(window.PresenceWorkspace?'home':'tlhome'));renderTLHome();startAutoPull();subCbjournal();
+    window.__booting=false;buildRail();tlhSubscribe();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':serviceHome?serviceStart:(window.PresenceWorkspace?'home':'tlhome'));renderTLHome();startAutoPull();subCbjournal();
     try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}
     setTimeout(function(){try{renderAll();if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();}catch(e){console.warn('[deferred app render]',e);}},80);
   }else{
@@ -6224,7 +6248,7 @@ function autoPullSheet(){
   document.body.appendChild(s);
   setTimeout(()=>{if(!done){setSheetSync('err');window._pullFails=(window._pullFails||0)+1;if(window._pullFails>=4&&autoPullTimer){clearInterval(autoPullTimer);autoPullTimer=null;}try{delete window[cb];const x=document.getElementById(cb);if(x)x.remove();}catch(e){}}},12000);
 }
-function startAutoPull(){if(!me||!isFounder(me))return;autoPullSheet();if(autoPullTimer)clearInterval(autoPullTimer);autoPullTimer=setInterval(autoPullSheet,120000);}
+function startAutoPull(){if(!me||isServiceAccountProfile(me)||!isFounder(me))return;autoPullSheet();if(autoPullTimer)clearInterval(autoPullTimer);autoPullTimer=setInterval(autoPullSheet,120000);}
 function dailyDateVal(){const el=document.getElementById('dailyDate');return (el&&el.value)||TODAY;}
 function dpad(n){return (n<10?'0':'')+n;}
 let dailyCalYM=null;let dailyCalOpen=true;
@@ -6253,8 +6277,9 @@ function renderDailyCalendar(){
     `<div class="dc-wd"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>`+
     `<div class="dc-grid">${cells}</div>`;
 }
-function membersSorted(){var arr=Object.values(state.users).filter(u=>u.status==='active');var _jk={};arr.forEach(function(u){_jk[u.name]=joinKey(u.name);});return arr.sort(function(a,b){var ja=_jk[a.name]||'9999-12-31',jb=_jk[b.name]||'9999-12-31';return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));});}
+function membersSorted(){var arr=Object.values(state.users).filter(u=>u.status==='active'&&!isRosterExcludedAccount(u));var _jk={};arr.forEach(function(u){_jk[u.name]=joinKey(u.name);});return arr.sort(function(a,b){var ja=_jk[a.name]||'9999-12-31',jb=_jk[b.name]||'9999-12-31';return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));});}
 function dailyAdj(name,delta){
+  if(isServiceAccountProfile(me)){return serviceDailyChange(name,delta);}
   if(!canDaily(me)||!name)return;
   const d=dailyDateVal(),key=`${d}|${name}`,cur=state.sales[key],role=roleOf(name),t=Date.now();
   if(saleBeforeFirstField(name,d)){toast('첫 필드 이전 날짜에는 기록할 수 없어요');return;}
@@ -6264,6 +6289,7 @@ function dailyAdj(name,delta){
   renderDaily();renderScores();renderPerfGauge();renderComp();autoSyncCell(d,name);
 }
 function dailyNA(name){
+  if(isServiceAccountProfile(me)){return serviceDailyChange(name,'na');}
   if(!canDaily(me)||!name)return;
   const d=dailyDateVal(),key=`${d}|${name}`,cur=state.sales[key],role=roleOf(name),t=Date.now();
   if(saleBeforeFirstField(name,d)){toast('첫 필드 이전 날짜에는 NA를 기록할 수 없어요');return;}
@@ -6272,6 +6298,7 @@ function dailyNA(name){
   renderDaily();renderScores();renderPerfGauge();renderComp();autoSyncCell(d,name);
 }
 function dailyRally(name){
+  if(isServiceAccountProfile(me)){return serviceDailyChange(name,'rally');}
   if(!isFounder(me)||!name)return;
   const d=dailyDateVal(),key=`${d}|${name}`,cur=state.sales[key],role=roleOf(name),t=Date.now();
   if(saleBeforeFirstField(name,d)){toast('첫 필드 이전 날짜에는 기록할 수 없어요');return;}
@@ -6535,7 +6562,7 @@ function prcMoneyInput(el){const pos=prcWon(el.value);el.value=pos?prcFmt(pos):'
 function prcMyRecord(pay,uid){uid=uid||((me||{}).uid);return ((prcReadableWeekly()[pay]||{})[uid]||null);}
 const PRC_RECAP_MEMBER_POLICIES=[{name:'김하진',excludedFrom:'2026-09',excludedThrough:'2026-10'}];
 function prcMemberEligibleForRecap(person,periodKey){
-  if(!person)return false;
+  if(!person||memberRosterIsTest(person))return false;
   const name=String(person.name||person).replace(/\s/g,''),raw=String(periodKey||profitRecapPayDate||TODAY),match=raw.match(/^(\d{4}-\d{2})/),month=match?match[1]:'';
   const policy=PRC_RECAP_MEMBER_POLICIES.find(function(item){return String(item.name||'').replace(/\s/g,'')===name;});
   return !policy||!month||month<policy.excludedFrom||!!policy.excludedThrough&&month>policy.excludedThrough;
@@ -7709,7 +7736,8 @@ function goTab(name){
   /* 레거시 검색 버튼은 새 QUICK ACCESS 검색바로 대체됨 — 재노출하지 않음 */
   if(name==='sale'||name==='profitrecap'||name==='recruitdaily'||name==='comp'||name==='perf'){try{renderPerfSeg(name);}catch(e){}}
   if(name==='hall'){try{renderHall();}catch(e){}}
-  if(name==='sale'){initSaleEditor();renderAdminSaleEdit();}
+  if(name==='sale')initSaleEditor();
+  if(name==='sale'&&isServiceAccountProfile(me))document.getElementById('saleDailyPanel')?.setAttribute('aria-label','팀원 결과 대리 입력');
   if(name==='tlhome'){tlhSubscribe();renderTLHome();}
   if(name==='teamweeklyrecap'){tlhSubscribe();renderTeamWeeklyRecap();}
   if(name==='recaplab'){tlhSubscribe();renderPresenceRecapLab();}
@@ -8849,7 +8877,51 @@ function saleWeeklyGoalHTML(target){
 function saleMonthlyGoalHTML(target){const mk=saleCalMonth,plan=saleGoalPlan(target,mk);return '<div class="sale-goal-head"><div><h3>'+esc(target.name)+'님의 먼슬리 목표</h3><p>월 목표를 저장하면 활동 가능한 날짜에 맞춰 주간·일간 목표가 자동 배분됩니다. 저장된 NA는 목표 일수에서 제외됩니다.</p></div><input class="sale-goal-month" id="saleGoalMonth" type="month" value="'+mk+'" onchange="saleGoalMonthChange(this.value)" aria-label="목표 월"></div><div class="sale-goal-editor"><input id="saleGoalInput" type="number" min="0" step="1" value="'+plan.goal+'" placeholder="이번 달 목표 세일즈" aria-label="월 세일즈 목표"><button onclick="saveSalesGoal()">월 목표 저장</button></div><div class="sale-goal-kpis"><div class="sale-goal-kpi"><span>월 목표</span><b>'+plan.goal+'건</b></div><div class="sale-goal-kpi"><span>현재 세일즈</span><b class="accent">'+plan.sales+'건</b></div><div class="sale-goal-kpi"><span>달성률</span><b>'+plan.pct+'%</b></div></div>'+saleGoalGaugeHTML(plan.sales,plan.goal)+'<div class="sale-week-grid">'+plan.weeks.map(function(w,i){return '<div class="sale-week-card '+(TODAY>=w.sd&&TODAY<=w.ed?'today':'')+'"><span>'+(i+1)+'주 · '+w.sd.slice(5).replace('-','.')+'–'+w.ed.slice(5).replace('-','.')+'</span><b>'+w.sales+' / '+w.target+'건</b><small>'+((w.target?Math.round(w.sales/w.target*100):0))+'% 달성</small></div>';}).join('')+'</div>';}
 async function saveSalesGoal(){const target=saleTargetUser(),mk=(document.getElementById('saleGoalMonth')||{}).value||saleCalMonth,input=document.getElementById('saleGoalInput'),goal=Math.max(0,Math.round(Number(input&&input.value)||0));if(!target)return;if(target.uid!==me.uid&&!canManageTeamRecords(me)){toast('본인 목표만 설정할 수 있어요');return;}const prior=saleGoalRecord(target.uid,mk),next={goal:goal,updatedAt:Date.now(),updatedBy:me.uid};state.salesGoals=state.salesGoals||{};state.salesGoals[target.uid]=state.salesGoals[target.uid]||{};state.salesGoals[target.uid][mk]=next;renderSales();try{if(LIVE)await DB.set('salesGoals/'+target.uid+'/'+mk,next);toast(target.name+'님의 '+mk.replace('-','년 ')+'월 목표 '+goal+'건을 저장했어요');}catch(e){state.salesGoals[target.uid][mk]=prior;renderSales();console.warn('[sales-goal-save]',e);toast('목표를 저장하지 못했어요. 연결을 확인해 주세요');}}
 function renderSaleGoalPanels(){const target=saleTargetUser()||me,daily=document.getElementById('saleDailyPanel'),weekly=document.getElementById('saleWeeklyPanel'),monthly=document.getElementById('saleMonthlyPanel');['daily','weekly','monthly'].forEach(function(v){const b=document.getElementById('saleTab'+v[0].toUpperCase()+v.slice(1));if(b){const on=saleView===v;b.classList.toggle('on',on);b.setAttribute('aria-selected',on?'true':'false');}});if(daily)daily.hidden=saleView!=='daily';if(weekly){weekly.hidden=saleView!=='weekly';if(!weekly.hidden)weekly.innerHTML=saleWeeklyGoalHTML(target);}if(monthly){monthly.hidden=saleView!=='monthly';if(!monthly.hidden)monthly.innerHTML=saleMonthlyGoalHTML(target);}}
+function serviceSaleTarget(name){
+  if(!name||!isServiceWorkspaceAdmin(me)||!canManageTeamRecords(me)||memberRosterIsTest(name))return null;
+  const matches=Object.values(state.users||{}).filter(u=>u&&nk(u.name)===nk(name)&&u.status==='active');
+  const u=matches[0];
+  return matches.length===1&&u.uid&&u.uid!==me.uid&&u.name===name&&!isRosterExcludedAccount(u)&&!isDeparted(name)?u:null;
+}
+function openTeamSale(name,date){
+  if(!canManageTeamRecords(me)||!window.PresenceWorkspaceCore.validDate(date)||date>TODAY||!rosterMembers().some(u=>u.name===name)||isServiceAccountProfile(me)&&!serviceSaleTarget(name)){
+    toast('입력할 팀원과 날짜를 확인해 주세요');return;
+  }
+  goTab('sale');saleView='daily';saleAdminTargetName=name;
+  const sel=document.getElementById('aseUser');sel.value=name;
+  salePickDate(date);sel.focus({preventScroll:true});
+}
+async function serviceDailyChange(name,action){
+  const target=serviceSaleTarget(name),date=dailyDateVal(),key=date+'|'+name,prior=state.sales[key];
+  if(!target||saleSaveBusy||date>TODAY||saleBeforeFirstField(name,date))return;
+  const entry={date,name,role:target.role,count:0,checked:true,t:Date.now()};
+  if(typeof action==='number')entry.count=Math.max(0,Number(prior?.count||0)+action);
+  else if(prior?.[action])Object.assign(entry,{cleared:true,checked:false,clearedBy:me.uid});
+  else entry[action]=true;
+  saleSaveBusy=true;
+  try{
+    if(!LIVE)throw Error('offline');
+    state.sales[key]=await saveServiceSale(target,date,prior,entry);
+    autoSyncCell(date,name);
+  }catch(error){toast('저장하지 못했어요. 최신 기록과 날짜를 확인해 주세요');}
+  finally{saleSaveBusy=false;renderDaily();renderScores();renderPerfGauge();renderComp();}
+}
+function serviceSaleFields(entry){
+  return {count:Number(entry?.count||0),checked:entry?.checked===true,na:!!entry?.na,rally:!!entry?.rally,cleared:!!entry?.cleared,t:Number(entry?.updatedAt||entry?.t||0)};
+}
+async function saveServiceSale(target,date,prior,entry){
+  const actor=me?.uid;
+  if(!target?.uid||!window.PresenceWorkspaceCore.validDate(date)||saleBeforeFirstField(target.name,date)||date>TODAY&&(!entry.na||date>saleNAFutureLimit()))throw Error('날짜를 확인해 주세요');
+  const valid=()=>actor===me?.uid&&serviceSaleTarget(target.name)?.uid===target.uid;
+  const result=await DB.tx('sales/'+date+'/'+nk(target.name),current=>{
+    if(!valid()||!!current!==!!prior||current&&(current.uid&&current.uid!==target.uid||current.name&&current.name!==target.name||JSON.stringify(serviceSaleFields(current))!==JSON.stringify(serviceSaleFields(prior))))return;
+    return {...entry,uid:target.uid,updatedBy:actor,updatedAt:entry.t,source:'workbook'};
+  },{applyLocally:false});
+  if(!result?.committed||!valid())throw Error('다른 창의 변경 또는 권한을 확인해 주세요');
+  return result.snapshot;
+}
 function saleTargetUser(){
+  if(isServiceAccountProfile(me))return serviceSaleTarget(document.getElementById("aseUser")?.value);
   if(teamWeeklySaleReadOnly()){const env=teamWeeklyRecapEnv(),target=env&&env.members.find(function(m){return m.uid===teamWeeklySaleContext.member.uid;});if(target)return target;teamWeeklySaleContext=null;}
   if(me&&canManageTeamRecords(me)){
     const sel=document.getElementById('aseUser'),wanted=(sel&&sel.value)||saleAdminTargetName;
@@ -8863,7 +8935,15 @@ function saleEditorCount(date){const e=saleEditorRecord(date);return (e&&!e.na&&
 function saleNAFutureLimit(){const d=new Date(TODAY+'T12:00:00');d.setDate(d.getDate()+7);return d.toISOString().slice(0,10)}
 function saleCanSave(){if(teamWeeklySaleReadOnly())return false;const target=saleTargetUser();return !!(target&&!saleBeforeFirstField(target.name,saleEditDate)&&(saleEditDate<=TODAY||(saleDraftNA&&saleEditDate<=saleNAFutureLimit())))}
 function saleLoadDraft(){const e=saleEditorRecord(saleEditDate);saleDraft=(e&&!e.na&&!e.rally)?Math.max(0,+e.count||0):0;saleDraftNA=!!(e&&e.na);saleEditing=false;}
-function initSaleEditor(){teamWeeklySaleContext=null;const back=document.getElementById('teamWeeklySaleBack');if(back)back.hidden=true;if(me){saleAdminTargetName=saleAdminTargetName||me.name;saleEditDate=TODAY;saleCalMonth=TODAY.slice(0,7);saleLoadDraft();renderSales();}}
+function initSaleEditor(){
+  teamWeeklySaleContext=null;const back=document.getElementById('teamWeeklySaleBack');if(back)back.hidden=true;
+  if(!me)return;
+  saleView='daily';saleEditDate=TODAY;saleCalMonth=TODAY.slice(0,7);
+  saleAdminTargetName=isServiceAccountProfile(me)?'':me.name;
+  const sel=document.getElementById('aseUser'),dt=document.getElementById('aseDate');
+  if(sel)sel.value=saleAdminTargetName;if(dt)dt.value=saleEditDate;
+  renderAdminSaleEdit();saleLoadDraft();renderSales();
+}
 function salePickDate(ds){window.PresenceSalesHoliday?.cancel();if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;saleEditDate=ds;saleCalMonth=ds.slice(0,7);const dt=document.getElementById('aseDate');if(me&&canManageTeamRecords(me)&&dt)dt.value=ds;saleLoadDraft();renderSales();if(me&&canManageTeamRecords(me))aseLoad();}
 function saleMoveDate(n){const d=new Date(saleEditDate+'T12:00:00');d.setDate(d.getDate()+n);salePickDate(d.toISOString().slice(0,10));}
 function saleMonthMove(n){window.PresenceSalesHoliday?.cancel();const d=new Date(saleCalMonth+'-01T12:00:00');d.setMonth(d.getMonth()+n);saleCalMonth=d.toISOString().slice(0,7);saleEditing=false;renderSales();}
@@ -8899,9 +8979,10 @@ async function commitSale(){
   const date=saleEditDate,key=`${date}|${target.name}`,t=Date.now(),prior=state.sales[key],prevCount=(prior&&!prior.na&&!prior.rally)?(+prior.count||0):0;
   const entry=saleDraftNA?{name:target.name,role:target.role,date,count:0,na:true,checked:true,t}:{name:target.name,role:target.role,date,count:Math.max(0,+saleDraft||0),checked:true,t};
   const holidayActorUid=me.uid,holidayToken=window.PresenceSalesHoliday?.capture({actorUid:me.uid,targetUid:target.uid||target.name,date});let holidaySaved=false,holidaySuccessMessage='';
-  saleSaveBusy=true;state.sales[key]=entry;renderSales();renderPerfGauge();renderScores();renderComp();renderDaisoCompetition();
+  saleSaveBusy=true;if(!isServiceAccountProfile(me))state.sales[key]=entry;renderSales();renderPerfGauge();renderScores();renderComp();renderDaisoCompetition();
   try{
-    if(LIVE)await DB.set(`sales/${date}/${nk(target.name)}`,{name:target.name,role:target.role,count:entry.count,na:!!entry.na,checked:true,t});
+    if(LIVE&&isServiceAccountProfile(me))state.sales[key]=await saveServiceSale(target,date,prior,entry);
+    else if(LIVE)await DB.set(`sales/${date}/${nk(target.name)}`,{name:target.name,role:target.role,count:entry.count,na:!!entry.na,checked:true,t});
     holidaySaved=!!LIVE;
     autoSyncCell(date,target.name);
     sendSaleToSheet({date,name:target.name,uid:target.uid||target.name,role:target.role,count:entry?entry.count:0,na:!!(entry&&entry.na),t});
@@ -8909,7 +8990,7 @@ async function commitSale(){
     if(newNoZero&&document.getElementById('m-comp')&&document.getElementById('m-comp').classList.contains('active'))feedAnimalAnim();
     const who=target.uid!==me.uid?target.name+'님 · ':'';
     holidaySuccessMessage=entry.na?`${who}${date}을 NA로 저장했어요 · 일일결과와 시트에 반영됩니다`:entry.count===0?`${who}${date} 세일즈 0건 입력 완료 · 달력과 시트에 반영됩니다`:`${who}${date} 세일즈 ${entry.count}건 저장 · 컴페티션 순위에 즉시 반영됩니다`;
-  }catch(e){holidaySaved=false;if(prior)state.sales[key]=prior;else delete state.sales[key];console.warn('[sale-save]',e);toast('저장하지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요');}
+  }catch(e){holidaySaved=false;if(state.sales[key]===entry){if(prior)state.sales[key]=prior;else delete state.sales[key];}console.warn('[sale-save]',e);toast('저장하지 못했어요. 최신 기록과 권한을 확인해 주세요');}
   finally{saleSaveBusy=false;saleLoadDraft();renderSales();renderPerfGauge();renderComp();renderScores();renderDaisoCompetition();aseLoad();if(holidaySuccessMessage&&me&&me.uid===holidayActorUid&&saleEditDate===date&&saleTargetUser()?.uid===target.uid&&curTab==='sale'){const status=document.getElementById('saleStatus');if(status){status.textContent=holidaySuccessMessage;status.setAttribute('role','status');}}if(holidaySaved&&me&&me.uid===holidayActorUid&&curTab==='sale')window.PresenceSalesHoliday?.confirmed(holidayToken,{actorUid:holidayActorUid,targetUid:target.uid||target.name,date,source:holidaySource==='admin'?'admin':'primary',count:entry.count,previous:prevCount,na:!!entry.na,cleared:!!entry.cleared,live:true});window.PresenceSalesHoliday?.cancel(true);}
 }
 async function clearSaleRecord(){
@@ -8924,11 +9005,12 @@ async function clearSaleRecord(){
   if(!confirm(`${target.name}님 · ${date}\n저장된 ${label} 기록을 체크 해제할까요?\n\n이 날짜만 미입력 빈칸으로 바뀌고 필드일수·세일즈 집계에서 제외됩니다.\n다른 날짜는 유지되며, 필요하면 다시 입력해서 저장할 수 있어요.`))return;
   // A tombstone (not a checked zero) prevents stale sheet imports restoring this day.
   const t=Date.now(),entry={name:target.name,role:target.role,date,count:0,checked:false,cleared:true,clearedBy:me.uid,t};
-  saleSaveBusy=true;state.sales[key]=entry;saleEditing=false;renderSales();
+  saleSaveBusy=true;if(!isServiceAccountProfile(me))state.sales[key]=entry;saleEditing=false;renderSales();
   try{
-    if(LIVE)await DB.set(`sales/${date}/${nk(target.name)}`,entry);
+    if(LIVE&&isServiceAccountProfile(me))state.sales[key]=await saveServiceSale(target,date,prior,entry);
+    else if(LIVE)await DB.set(`sales/${date}/${nk(target.name)}`,entry);
   }catch(e){
-    state.sales[key]=prior;console.warn('[sale-clear]',e);toast('체크 해제하지 못했어요. 기존 기록은 유지됩니다. 연결을 확인한 뒤 다시 눌러 주세요');return;
+    if(state.sales[key]===entry)state.sales[key]=prior;console.warn('[sale-clear]',e);toast('체크 해제하지 못했어요. 기존 기록은 유지됩니다. 연결을 확인한 뒤 다시 눌러 주세요');return;
   }finally{
     saleSaveBusy=false;saleLoadDraft();renderSales();renderPerfGauge();renderComp();renderScores();renderDaisoCompetition();aseLoad();
   }
@@ -8976,6 +9058,27 @@ function setGauge(fillId,pctId,valId,tgtId,cur,target){
 }
 function renderSales(){
   if(!me)return;
+  const service=isServiceAccountProfile(me);
+  const salePanel=document.getElementById('m-sale');
+  salePanel.classList.toggle('service-sales',service);
+  const heading=salePanel.querySelector('.sec-head h2');
+  if(heading)heading.textContent=service?'팀원 결과 대리 입력':'🔔 세일즈';
+  const sub=salePanel.querySelector('.sec-head .ko');
+  if(sub)sub.textContent=service?'': '오늘의 세일즈를 기록해요';
+  document.getElementById('saleSync').textContent=LIVE?'실시간':'데모';
+  if(service&&canManageTeamRecords(me))fillAseUsers();
+  const unselected=service&&!saleTargetUser();
+  document.querySelectorAll('#m-sale .sales-hero,#adminSaleEdit .admin-sale-stepper,#saleTabWeekly,#saleTabMonthly').forEach(el=>el.hidden=unselected);
+  if(unselected){
+    saleView='daily';saleDraft=0;saleEditing=false;saleDraftNA=false;
+    document.getElementById('aseTitle').textContent='팀원 결과 대리 입력';
+    document.getElementById('saleDailyPanel').hidden=false;
+    ['saleWeeklyPanel','saleMonthlyPanel'].forEach(id=>{const el=document.getElementById(id);el.hidden=true;el.replaceChildren();});
+    document.getElementById('saleCalendar').replaceChildren();
+    document.getElementById('saleWho').textContent='';
+    return;
+  }
+  if(service){const title=document.getElementById('aseTitle');title.textContent=saleTargetUser().name+' · '+saleEditDate.replaceAll('-','.');}
   const target=saleTargetUser()||me,cal=document.getElementById('saleCalendar');if(cal){cal.innerHTML=saleCalendarHTML();cal.setAttribute('aria-label',target.name+' '+target.role+' 날짜별 세일즈 달력');}
   window.PresenceSalesHoliday?.context({actorUid:me.uid,targetUid:target.uid||target.name,date:saleEditDate});
   document.getElementById('saleDate').textContent=new Date(saleEditDate+'T12:00:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'short'});
@@ -9008,12 +9111,25 @@ function renderPerfGauge(){
   renderPrevMonth();renderAdminSaleEdit();
 }
 function testSheet(){const url=effectiveWebhook();if(!url){toast('웹훅 URL이 없어요');return}postWebhook({type:'sale',date:TODAY,name:'연동테스트',id:'_연동테스트',role:'IC',count:1,at:new Date().toISOString()});toast('테스트 전송! 새 탭의 응답이 alive면 배포 OK · 시트 "세일즈로그"에 _연동테스트 행 확인');window.open(url,'_blank')}
-function fillAseUsers(){const sel=document.getElementById('aseUser');if(!sel)return;const us=rosterMembers(),cur=sel.value||saleAdminTargetName||(me&&me.name);sel.innerHTML=us.map(u=>`<option value="${esc(u.name)}">${esc(u.name)} · ${u.role}</option>`).join('');if(cur&&us.some(u=>u.name===cur))sel.value=cur;saleAdminTargetName=sel.value||''}
-function aseLoad(){const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate'),count=document.getElementById('aseCount');if(!u||!dt||!count||!u.value||!dt.value)return;const e=state.sales[`${dt.value}|${u.value}`];count.value=e&&!e.na?e.count:0;const title=document.getElementById('aseTitle'),target=rosterMembers().find(x=>x.name===u.value);if(title)title.textContent='✏️ '+u.value+(target?' · '+target.role:'')+' 세일즈 수정'}
-function aseSelectUser(){if(!me||!canManageTeamRecords(me))return;const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate');if(!u||!u.value)return;saleAdminTargetName=u.value;if(dt&&dt.value){saleEditDate=dt.value;saleCalMonth=dt.value.slice(0,7);}saleLoadDraft();aseLoad();renderSales()}
+function fillAseUsers(){
+  const sel=document.getElementById('aseUser');if(!sel)return;
+  const service=isServiceAccountProfile(me),cur=sel.value||saleAdminTargetName;
+  const us=rosterMembers().filter(u=>!service||serviceSaleTarget(u.name));
+  const labels=us.map(u=>{
+    const row=saleRecordFor(u.name,saleEditDate);
+    const status=!service?'':saleBeforeFirstField(u.name,saleEditDate)?' · 입사 전':!saleEntryIsRecorded(row)?' · 미입력':row.na?' · NA':row.rally?' · 랠리':' · '+Number(row.count||0)+'건';
+    return '<option value="'+esc(u.name)+'">'+esc(u.name)+' · '+esc(u.role)+status+'</option>';
+  });
+  if(service)labels.unshift('<option value="">대리 입력할 팀원 선택</option>');
+  sel.innerHTML=labels.join('');
+  if(cur&&us.some(u=>u.name===cur))sel.value=cur;
+  saleAdminTargetName=sel.value||'';
+}
+function aseLoad(){const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate'),count=document.getElementById('aseCount');if(!u||!dt||!count||!u.value||!dt.value)return;const e=state.sales[`${dt.value}|${u.value}`];count.value=e&&!e.na?e.count:0;const title=document.getElementById('aseTitle'),target=rosterMembers().find(x=>x.name===u.value);if(title)title.textContent=isServiceAccountProfile(me)?u.value+' · '+dt.value.replaceAll('-','.'):'✏️ '+u.value+(target?' · '+target.role:'')+' 세일즈 수정'}
+function aseSelectUser(){if(!me||!canManageTeamRecords(me))return;const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate');if(!u)return;saleAdminTargetName=u.value;if(dt&&dt.value){saleEditDate=dt.value;saleCalMonth=dt.value.slice(0,7);}saleLoadDraft();aseLoad();renderSales()}
 function aseSelectDate(){if(!me||!canManageTeamRecords(me))return;const dt=document.getElementById('aseDate');if(dt&&dt.value)salePickDate(dt.value)}
 function aseAdj(d){const i=document.getElementById('aseCount'),prior=Math.max(0,parseInt(i.value,10)||0);i.value=Math.max(0,prior+d);if(d!==0&&Number(i.value)!==prior&&me){const target=saleTargetUser(),date=document.getElementById('aseDate')?.value||saleEditDate;if(target){const meta={actorUid:me.uid,targetUid:target.uid||target.name,date,from:prior,to:Number(i.value)};window.PresenceSalesHoliday?.context(meta);window.PresenceSalesHoliday?.adjust(meta);}}}
-async function aseSave(){if(!me||!canManageTeamRecords(me))return;const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate'),count=document.getElementById('aseCount'),name=u&&u.value,date=dt&&dt.value,cnt=Math.max(0,parseInt(count&&count.value,10)||0);if(!name||!date){toast('팀원과 날짜를 선택하세요');return}saleAdminTargetName=name;saleEditDate=date;saleCalMonth=date.slice(0,7);saleDraft=cnt;saleDraftNA=false;saleEditing=true;await commitSale('admin')}
+async function aseSave(){if(!me||!canManageTeamRecords(me))return;const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate'),count=document.getElementById('aseCount'),name=u&&u.value,date=dt&&dt.value,cnt=Number(count?.value);if(!name||!date){toast('팀원과 날짜를 선택하세요');return}if(!count.value.trim()||!Number.isInteger(cnt)||cnt<0||cnt>300){toast('0부터 300까지의 정수를 입력해 주세요');return;}if(isServiceAccountProfile(me)&&!serviceSaleTarget(name))return;saleAdminTargetName=name;saleEditDate=date;saleCalMonth=date.slice(0,7);saleDraft=cnt;saleDraftNA=false;saleEditing=true;await commitSale('admin')}
 function renderAdminSaleEdit(){const card=document.getElementById('adminSaleEdit');if(!card)return;if(!(me&&canManageTeamRecords(me))){card.style.display='none';return}card.style.display='';fillAseUsers();const dt=document.getElementById('aseDate');if(dt&&!dt.value)dt.value=saleEditDate||TODAY;aseLoad()}
 function renderPrevMonth(){
   const box=document.getElementById('prevMonthCard');if(!box)return;
@@ -10965,6 +11081,7 @@ async function initFirebase(generation){
     const profile=await within(profileRequest,8000,'user profile'),serviceGrant=await within(serviceGrantRequest,3000,'service admin access').catch(()=>null);
     if(authGeneration!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}
     setServiceWorkspaceAdminGrant(uid,serviceGrant);
+    activateServiceMode(profile);
     const owner=isWorkspaceAdmin(profile);
     if(profile&&profile.serviceAccount===true){
       profitRecapOff.push(rawOn('serviceAdminAccess/'+uid,grant=>{if(authGeneration!==loginGeneration)return;const had=isServiceWorkspaceAdmin(profile);setServiceWorkspaceAdminGrant(uid,grant);if(had!==isServiceWorkspaceAdmin(profile)&&me&&me.uid===uid){clearServiceWorkspaceAdmin();toast('관리 권한이 변경되었습니다. 다시 로그인해 주세요');logout();}},()=>{if(authGeneration!==loginGeneration)return;const had=isServiceWorkspaceAdmin(profile);clearServiceWorkspaceAdmin();if(had&&me&&me.uid===uid)logout();}));
@@ -11083,6 +11200,7 @@ async function initFirebase(generation){
   DB.on('rnPresets',v=>{state.rnPresets=v||null;if(typeof curTab!=='undefined'&&curTab==='rejectnote'&&typeof renderRejectNote==='function')renderRejectNote();});
   DB.on('sales',v=>{
     state.sales=saleRecordsFromSnapshot(v);state.teamWeeklySalesError=false;
+    if(me&&curTab==='tlmanager')window.dispatchEvent(new Event('presence:team-records'));
     (window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).sales=true;
     if(me){renderSales();renderPerfGauge();}
     renderScores();renderComp();renderDaisoCompetition();
@@ -14221,7 +14339,7 @@ function spawnKernel(layer,cx,cy){
   function pmsrSyncAdminBtn(){
     var b=document.getElementById('admToggle');
     var eye=document.getElementById('eyeToggle');
-    var owner=pmsrRealFounder(me);
+    var owner=pmsrRealFounder(me)&&!isServiceAccountProfile(me);
     if(b){
       if(owner){
         b.style.display='';
@@ -16123,6 +16241,7 @@ window.tfKakao=function(idx){ var s=tfFull(idx); if(!s)return; tfDoCopy(s); try{
   if(typeof window.toggleAdminMode==='function'){
     var _tam=window.toggleAdminMode;
     window.toggleAdminMode=function(){
+      if(isServiceAccountProfile(me))return;
       _tam();
       try{ localStorage.setItem('pms_admin_on', window.__adminOff?'0':'1'); }catch(e){}
     };
@@ -18443,14 +18562,14 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-home-calm.css?v=20261119-home-christmas1">
 <link rel="stylesheet" href="assets/presence-mobile-safety.css?v=20261119-homeweeklydock2">
 <script src="assets/presence-sales-holiday.js?v=20261110-sales-visible2"></script>
-<script src="assets/presence-workspace-core.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-workspace-core.js?v=20261213-operations1"></script>
 <script src="assets/presence-promotion-core.js?v=20260928-promotion-plan-13"></script>
 <script src="assets/presence-promotion-planner.js?v=20260928-promotion-journey-14"></script>
-<script src="assets/presence-workspace-v2.js?v=20261213-service-admin2"></script>
+<script src="assets/presence-workspace-v2.js?v=20261213-operations1"></script>
 <script src="assets/presence-executive-recap.js?v=20261202-rejection-alignment1"></script>
 <script src="assets/presence-tl-workspace-access.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-tl-workspace.js?v=20261109-winter-polish1"></script>
-<script src="assets/presence-admin-home.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-admin-home.js?v=20261213-operations1"></script>
 <script src="assets/presence-recap-assignment-periods.js?v=20261111-periods1"></script>
 <script src="assets/presence-promotion-journey.js?v=20261213-service-admin2"></script>
 <script src="assets/presence-public-roster.js?v=20261213-service-admin1"></script>
@@ -18464,6 +18583,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
-<script src="assets/presence-renewal.js?v=20261213-service-admin2"></script>
+<script src="assets/presence-renewal.js?v=20261213-operations1"></script>
 </body>
 </html>

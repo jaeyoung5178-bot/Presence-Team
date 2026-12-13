@@ -29,6 +29,28 @@ async function seed(){const r=await req('PUT','',initial,'seed');assert.equal(r.
   await check('root owner still manages team','PUT','managers',['member'],true,'ownerAuth');
   await check('verified service manages team','PUT','managers',['member'],true);
   await check('verified service reads owner-only usage','GET','presenceUsageDays',undefined,true);
+  const salePath='sales/2026-12-04/member',sale={name:'member',role:'IC',count:0,checked:true,t:512,updatedBy:'svc'};
+  await check('team sales','GET','sales',undefined,true);
+  await check('zero on behalf of member','PUT',salePath,sale,true);
+  await check('correct member','PUT',salePath,{...sale,count:3},true);
+  await check('no self sale','PUT','sales/2026-12-04/testbot',{...sale,name:'testbot'},false);
+  await check('no fake actor','PUT',salePath,{...sale,updatedBy:'admin'},false);
+  await check('no bulk erase','DELETE','sales',undefined,false);
+  await check('regular member recording preserved','PUT',salePath,{name:'member',count:1},true,'memberAuth');
+  await check('roster sync normal','PUT','memberDirectory/member',{name:'member'},true,'ownerAuth');
+  await check('service never rostered','PUT','memberDirectory/svc',{name:'testbot'},false,'ownerAuth');
+  for(const id of ['admin','umqn54ujf','umqna7jpj']){
+    await check('read TL catchup '+id,'GET','userPreferences/'+id+'/weeklyCatchups/2026-12-07',undefined,true);
+    await check('cannot impersonate TL '+id,'PUT','userPreferences/'+id+'/weeklyCatchups/2026-12-07',{revision:1},false);
+  }
+  await check('read only official recruiting feed','GET','userPreferences/admin/recruitingCamp/candidates',undefined,true);
+  await check('no other owner preferences','GET','userPreferences/admin',undefined,false);
+  await check('non-manager cannot read owner feed','GET','userPreferences/admin/recruitingCamp/candidates',undefined,false,'memberAuth');
+  for(const teamKey of ['presence','fuse','youngwave']){
+    await check('TL calendar '+teamKey,'PUT','teamCalendarEvents/evt'+teamKey,{teamKey,teamName:teamKey,date:'2026-12-10',time:'11:00',title:'test',type:'team',createdBy:'svc',leaderName:'testbot',createdAt:1,updatedAt:1},true);
+    await check('TL weekly plan '+teamKey,'PUT','teamWeeklyOps/2026-12-07/'+teamKey,{teamKey,teamName:teamKey,weekStart:'2026-12-07',weekEnd:'2026-12-13',targetSales:2,targetAvg:2,hc:1,fieldDays:1,schedule:{member:{name:'member',dates:{'2026-12-10':true}}},leaderUid:'svc',leaderName:'testbot',updatedAt:1},true);
+    await check('TL recap '+teamKey,'GET','recapStudioTeams/'+teamKey,undefined,true);
+  }
   await check('normal member cannot manage team','PUT','managers',['member'],false,'memberAuth');
   await check('forged role/service flag is not admin','PUT','managers',['member'],false,'forgedAuth');
   await check('member cannot self-mark as service','PUT','users/member/serviceAccount',true,false,'memberAuth');
@@ -51,6 +73,7 @@ async function seed(){const r=await req('PUT','',initial,'seed');assert.equal(r.
   await check('service can reset ordinary member password','PUT','privateAuth/byId/member/pwHash','reset-member-proof',true);
   await check('original owner can manage grant','PUT','serviceAdminAccess/svc/enabled',false,true,'ownerAuth');
   await check('revocation removes admin writes immediately','PUT','managers',['member'],false);
+  await check('revocation removes delegated sale writes','PUT',salePath,sale,false);
   await seed();await req('PUT','serviceAdminAccess/svc/revokedAt',0,'seed');
   await check('revokedAt presence denies even when zero','PUT','managers',['member'],false);
   await seed();await req('PUT','serviceAdminAccess/svc/expiresAt',1,'seed');

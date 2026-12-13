@@ -49,6 +49,23 @@ function transform(input){
       '.validate':"!newData.exists() || (newData.hasChildren(['enabled','loginKey','createdAt','createdBy']) && newData.child('enabled').isBoolean() && newData.child('loginKey').isString() && newData.child('loginKey').val() == root.child('users').child($uid).child('loginKey').val() && root.child('privateAuth').child('byId').child(newData.child('loginKey').val()).child('uid').val() == $uid && root.child('users').child($uid).child('serviceAccount').val() == true && root.child('users').child($uid).child('excludeFromRoster').val() == true && newData.child('createdAt').isNumber() && newData.child('createdBy').val() == 'admin' && (newData.child('enabled').val() != true || (root.child('users').child($uid).child('mustChangePw').val() != true && root.child('privateAuth').child('byId').child(newData.child('loginKey').val()).child('pwHash').val() != '"+INITIAL_PROOF+"')))"
     }
   };
+  // Protect the projected staff list even when an older workbook syncs it.
+  const prefs=rules.userPreferences.$uid;
+  rules.memberDirectory.$uid={'.validate':"root.child('users').child($uid).child('serviceAccount').val() != true && root.child('users').child($uid).child('excludeFromRoster').val() != true"};
+  // Read only the TL records the representative can see, never their preferences.
+  prefs.weeklyCatchups['.read']=`(${prefs.weeklyCatchups['.read']}) || ($uid == 'admin' && ${SERVICE})`;
+  prefs.recruitingCamp={candidates:{'.read':`$uid == 'admin' && ${SERVICE}`}};
+  const event=rules.teamCalendarEvents.$eventId;
+  event['.write']=`(${event['.write']}) || (${SERVICE} && ((!data.exists() && newData.child('createdBy').val() == ${ACTOR}) || (data.child('createdBy').val() == ${ACTOR} && (!newData.exists() || (newData.child('createdBy').val() == ${ACTOR} && newData.child('teamKey').val() == data.child('teamKey').val())))))`;
+  // A service actor can edit one member/day at a time. Do not inherit the
+  // legacy active-user grant at /sales, which also permits bulk deletions.
+  const regular=`(${USER}.child('serviceAccount').val() != true && !${GRANT}.exists())`;
+  rules.sales['.write']=`(${rules.sales['.write']}) && ${regular}`;
+  rules.sales.$date={$name:{
+    '.write':`${SERVICE} && $date.matches(/^\\d{4}-\\d{2}-\\d{2}$/) && newData.exists() && newData.child('name').val() == $name && $name != ${USER}.child('name').val() && newData.child('count').isNumber() && newData.child('count').val() >= 0 && newData.child('count').val() <= 300 && newData.child('count').val() % 1 == 0 && newData.child('updatedBy').val() == ${ACTOR}`,
+    '.validate':"$name != 'testbot' && newData.child('name').val() != 'testbot'"
+  }};
+  rules.salesGoals.$uid['.write']=`(${rules.salesGoals.$uid['.write']}) && root.child('users').child($uid).child('serviceAccount').val() != true`;
   return {doc,changes};
 }
 module.exports={transform,OWNER,SERVICE,INITIAL_PROOF};

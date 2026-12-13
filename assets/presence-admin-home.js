@@ -322,6 +322,7 @@ function bindRepair(root){
   function runAction(action) {
     var actor = currentActor();
     if (!isAuthorized(actor) || !session.actor || actor.uid !== session.actor.uid) return;
+    if (['sale','tlhome','profithub','tlmanager'].includes(action) && global.PresenceAdminAccess?.isService?.(actor)) { navigate(action); return; }
     if (action === 'birthday') { navigate('events'); return; }
     if (action === 'promotion-campaign') { window.PresencePromotionCampaignController?.openAdmin(); return; }
     if (action === 'recap') { if (canOpenRecap()) navigate('recap'); return; }
@@ -452,6 +453,11 @@ function bindRepair(root){
       '</div>' +
       '<div class="pah-section-head"><div><span>QUICK OPERATIONS</span><h3>자주 쓰는 관리 업무</h3></div><p>한 번의 클릭으로 기존 관리 화면을 엽니다.</p></div>' +
       '<div class="pah-actions" aria-label="관리자 빠른 실행">' +
+        (global.PresenceAdminAccess?.isService?.(actor) ?
+          actionCard('sale','01','팀원 결과 대리 입력','날짜와 팀원을 고르고 미입력 건을 채우거나 기존 실적을 수정합니다.','') +
+          actionCard('profithub','02','전체 실적 조회','기간별 수치와 팀원별 세일즈를 비교합니다.','') +
+          actionCard('tlmanager','03','지난주 팀별 실적','팀별 세일즈와 누락 내역을 확인하고 리캡을 내려받습니다.','') +
+          actionCard('tlhome','04','TL 업무','팀 관리, 주간 일정과 목표, 캐치업을 엽니다.','') : '') +
         actionCard('birthday', 'BD', '기념일 관리', '생일 날짜와 사진을 미리 확인하고 당일 표시를 관리합니다.', '<span class="pah-status">BIRTHDAY</span>') +
         actionCard('promotion-campaign', 'GOAL', '프로모션 관리', '주간 목표와 일별 모금액을 관리합니다.', '<span class="pah-status">AOP</span>') +
         (canOpenRecap() ? actionCard('recap', 'RC', '리캡 자료 보기', '월별 성과를 미리 보고 PPT 자료로 내려받습니다.', '<span class="pah-status">RECAP</span>') : '') +

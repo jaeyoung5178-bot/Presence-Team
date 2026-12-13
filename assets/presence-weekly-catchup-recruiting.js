@@ -7,7 +7,7 @@
   'use strict';
   var CAMP_TYPES=['opened','booked','showed','starter','absent','rejected','noShow','cancelled'];
   var DISPLAY_TYPES=['opened','booked','showed','starter','absent','rejected'];
-  function allowed(scope){return !!(scope&&scope.actorUid==='admin'&&scope.recordOwnerUid==='admin'&&scope.teamKey==='presence');}
+  function allowed(scope){return !!(scope&&(scope.actorUid==='admin'||scope.serviceActor?.uid===scope.actorUid&&root.PresenceAdminAccess?.isService?.(scope.serviceActor)===true)&&scope.recordOwnerUid==='admin'&&scope.teamKey==='presence');}
   function projectCandidates(raw){
     if(raw===null||raw===undefined)return {};
     if(typeof raw!=='object'||Array.isArray(raw))throw Error('리쿠르팅 원본 형식을 확인해 주세요.');

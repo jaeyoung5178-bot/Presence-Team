@@ -38,7 +38,7 @@
   }
   function pendingSubmissions(members,records,date,isRecorded,isBeforeStart) {
     const latest=new Map();Object.values(records||{}).forEach(e=>{if(!e||e.date!==date)return;const old=latest.get(e.name);if(!old||Number(e.t||0)>=Number(old.t||0))latest.set(e.name,e);});
-    return (members||[]).filter(m=>m&&m.name&&!(isBeforeStart&&isBeforeStart(m.name,date))&&!isRecorded(latest.get(m.name)));
+    return (members||[]).filter(m=>m&&m.name&&!m.serviceAccount&&!m.excludeFromRoster&&!m.test&&!m.isTest&&!m.isTestBot&&!/^(testbot|tester|테스트|테스터)/i.test(m.name.replace(/\s/g,''))&&!(isBeforeStart&&isBeforeStart(m.name,date))&&!isRecorded(latest.get(m.name)));
   }
   function waterCount(record) { const count=Number(record?.count);return Number.isFinite(count)?Math.max(0,Math.floor(count)):0; }
   function gardenTotal(legacyTotal,legacy,current) { return Math.max(Number(legacyTotal)||0,Object.values(legacy||{}).reduce((n,r)=>n+waterCount(r),0))+Object.values(current||{}).reduce((n,r)=>n+waterCount(r),0); }
