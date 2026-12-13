@@ -175,6 +175,7 @@ function upcoming(){
 function receiveSummary(value){
   live=value?{...value,days:value.days||[]}:null;
   options.onData?.();
+  openRequestedReminders();
 }
 function paint(){
   if(!canRead()){if(account)stop();return}
@@ -205,6 +206,7 @@ function paint(){
   host.innerHTML=`<header class="iv-hero iv-card"><small>INTERVIEW LOG　 /　 PRESENCE</small><h2>리쿠르팅</h2>
     <p class="iv-welcome">함께할 동료를 만나는 곳</p>
     <span class="iv-sync ${stale(live)?'warn':''}" role="status">${status(live)}</span></header>
+    ${options.remind?'<div class="iv-reminder"><button type="button" data-remind><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-6 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M8 9h8M8 12h5"/></svg>오늘 면접 리마인드 ↗</button><small>내 허브 일정 · 문자 앱에서 직접 전송</small></div>':''}
     <div class="iv-flex iv-tools"><div><button data-mode="month" aria-pressed="${!weekly}">월간</button><button data-mode="week" aria-pressed="${weekly}">주간</button></div>
     ${weekly?'<input aria-label="주간 기준일" type="date" value="'+day+'">':'<select aria-label="월 선택" data-filter="month">'+opts(live.months.map(m=>[m,m.replace('-','년 ')+'월']),month)+'</select>'}
     <select aria-label="팀 선택" data-filter="team">${opts([['','모든 팀'],...teamKeys.map(k=>[k,teams[k]])],group)}</select>
@@ -231,7 +233,22 @@ function paint(){
   host.querySelectorAll('details').forEach((d,i)=>d.open=!!expanded[i]);
   if(selector)host.querySelector(selector)?.focus({preventScroll:true});
 }
+let reminderUntil=0;
+function openRequestedReminders(){
+  if(!reminderUntil)return;
+  if(!canRead()||!options.remind||Date.now()>reminderUntil){reminderUntil=0;return}
+  if(!live?.success)return;
+  reminderUntil=0;
+  options.remind();
+}
+function requestReminders(){
+  if(!canRead()||!options.remind)return false;
+  reminderUntil=Date.now()+15000;
+  openRequestedReminders();
+  return true;
+}
 function stop(){
+  reminderUntil=0;
   seq++;for(const fn of off)fn?.();off=[];clearInterval(timer);clearTimeout(expiry);
   if(host){host.onchange=null;host.onclick=null;}
   host?.replaceChildren();for(const id of Object.keys(filters))document.getElementById(id)?.replaceChildren();
@@ -245,6 +262,7 @@ function start(db,user,config={}){
   if(!host){stop();return}
   host.onclick=e=>{
     const b=e.target.closest('button');if(!b)return;
+    if(b.hasAttribute('data-remind')){requestReminders();return}
     if(b.dataset.source){
       channel=channel===b.dataset.source?'':b.dataset.source;paint();
       host.querySelector('[data-source="'+b.dataset.source+'"]')?.focus({preventScroll:true});return;
@@ -296,5 +314,5 @@ function start(db,user,config={}){
   if(token!==seq)return;
   timer=setInterval(()=>{if(!canRead()||!host?.contains(document.activeElement))paint()},60000);paint();
 }
-root.InterviewBoard={start,stop,clearRecap,refresh:paint,recap,report,week,rate,rank,slides,summary:scope=>canRead()?report(live,scope):null};
+root.InterviewBoard={start,stop,requestReminders,clearRecap,refresh:paint,recap,report,week,rate,rank,slides,summary:scope=>canRead()?report(live,scope):null};
 })(globalThis);

@@ -247,3 +247,9 @@ body:has(#m-recruitdaily.active) :is(#fxCanvas,#presenceWinterCanvas){visibility
 #interviewBoard .iv-source-heaven i{background-image:url('interview-heaven.svg')}
 #interviewBoard .iv-source-local i{background-image:url('interview-local.svg')}
 #interviewBoard .iv-source-unknown i{background-image:url('interview-unknown.svg')}
+
+#interviewBoard .iv-reminder{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:14px 0}
+#interviewBoard .iv-reminder button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;color:#fffdf2;background:#174b37;border:1px solid #174b37;border-radius:14px;font-weight:800;cursor:pointer}
+#interviewBoard .iv-reminder button svg{color:#d8fb86}
+#interviewBoard .iv-reminder button:is(:hover,:focus-visible){background:#256049;outline:2px solid #bc974f;outline-offset:2px}
+@media(max-width:480px){#interviewBoard .iv-reminder{justify-content:center}#interviewBoard .iv-reminder button{width:100%}}

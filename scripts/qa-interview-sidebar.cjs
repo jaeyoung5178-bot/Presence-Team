@@ -43,6 +43,25 @@ const base='https://workbook.invalid';
    buildRail();goTab('home');
   },role);
   const allowed=['owner','service'].includes(role);
+  await p.evaluate(()=>{
+   window.handoffs=[];
+   document.addEventListener('click',e=>{
+    const a=e.target.closest?.('a');
+    if(a?.href.includes('hub.presence.co.kr')){e.preventDefault();handoffs.push([a.href,a.referrerPolicy]);}
+   },true);
+   const original=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){
+    if(!this.isConnected&&this.href.includes('hub.presence.co.kr')){handoffs.push([this.href,this.referrerPolicy]);return}
+    return original.call(this);
+   };
+  });
+  const cmd='오늘 면접자들에게 면접 리마인드 연락 보내줘~';
+  assert.equal(await p.evaluate(q=>isTodayInterviewReminder(q),cmd),true);
+  for(const no of ['내일 면접 리마인드 보내줘','오늘 면접 리마인드 보내지 마','오늘 면접 리마인드 발송 취소','오늘 면접자 명단 보여줘','오늘 셋업인원'])assert.equal(await p.evaluate(q=>isTodayInterviewReminder(q),no),false);
+  if(role!=='owner'){
+   assert.match(await p.evaluate(q=>aiReply(q).html,cmd),/대표 관리자/);
+   assert.equal(await p.evaluate(()=>InterviewBoard.requestReminders()),false);
+  }
   const nav=width>=980?'#rail':'#botbar',sel=nav+' [data-group=recruiting]';
   assert.equal(await p.locator(sel).count(),allowed?1:0,role);
   if(allowed){
@@ -83,6 +102,15 @@ const base='https://workbook.invalid';
    if(width<980)assert.ok(state.sameLine);assert.equal(state.color,'rgb(23, 75, 55)');assert.equal(state.order,'profit');assert.equal(state.read,3);assert.equal(state.total,10);
    assert.ok(state.x>=-1&&state.end<=width+1&&state.overflow<2);assert.equal(state.hidden,'none');
    if(role==='service')assert.equal(await p.locator('#interviewBoard a').count(),0);
+   const launch=p.locator('#interviewBoard [data-remind]');
+   assert.equal(await launch.count(),role==='owner'?1:0);
+   if(role==='owner'){
+    await launch.evaluate(btn=>btn.click());
+    await p.evaluate(q=>aiReply(q),cmd);
+    const expected=['https://hub.presence.co.kr/recruiting/index.html#reminders','no-referrer'];
+    assert.deepEqual(await p.evaluate(()=>handoffs),[expected,expected]);
+    console.log('PASS owner command and button, fixed URL without referrer');
+   }else assert.deepEqual(await p.evaluate(()=>handoffs),[]);
    await p.evaluate(()=>{
     goTab('calling');
     window.__presenceRenewalLabFixture=api=>({
@@ -105,6 +133,7 @@ const base='https://workbook.invalid';
     return [InterviewBoard.summary({from:'2026-12',to:'2026-12'}),document.getElementById('ivLabWeek').textContent,document.getElementById('ivLabMonth').textContent,unsub.filter(k=>k.startsWith('interviewActivity/')).length];
    });
    assert.deepEqual(cleared,[null,'','',3]);
+   assert.equal(await p.evaluate(()=>InterviewBoard.requestReminders()),false);
   }else{
    const blocked=await p.evaluate(()=>{
     for(const route of ['recruitdaily','calling','recruiting']){goTab(route);if(curTab==='recruitdaily')return false;}

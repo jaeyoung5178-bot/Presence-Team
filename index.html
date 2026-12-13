@@ -2514,8 +2514,8 @@ body{-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 }catch(e){}})();
 </script>
 <script>if(new URLSearchParams(location.search).get('open')==='recaplab'||location.hash==='#recaplab')document.title='Presence 리캡센터';</script>
-<link rel="stylesheet" href="assets/interview-board.css?v=20261213-channel2">
-<script src="assets/interview-board.js?v=20261213-channel2"></script>
+<link rel="stylesheet" href="assets/interview-board.css?v=20261213-reminders1">
+<script src="assets/interview-board.js?v=20261213-reminders1"></script>
 <script src="assets/org-review.js"></script>
 </head>
 
@@ -5959,6 +5959,8 @@ function enterApp(){
   const profitRecapRequested=(location.hash==='#profitrecap'||new URLSearchParams(location.search).get('open')==='profitrecap')&&canProfitRecap(me);
   const recapLabRequested=(location.hash==='#recaplab'||new URLSearchParams(location.search).get('open')==='recaplab')&&canProfitRecap(me);
   const wantsInterviews=[location.hash.slice(1),new URLSearchParams(location.search).get('open')].some(x=>['recruiting','recruitdaily','calling'].includes(x))&&canReadInterviews(me);
+  const reminderRequest=location.search==='?open=recruiting&action=interview-reminders'&&!location.hash;
+  if(reminderRequest)history.replaceState(history.state,'',location.pathname+'?open=recruiting');
   const wantsUsage=location.hash==='#adminusage'||new URLSearchParams(location.search).get('open')==='adminusage';
   if(wantsUsage&&isWorkspaceAdmin(me)&&isOwnerAccount(me)&&!window.__previewRole&&window.__adminOff&&window.confirm('이용 통계를 확인할 수 있도록 이 창에서 관리자 모드를 켤까요?'))window.__adminOff=false;
   const adminUsageRequested=wantsUsage&&presenceUsageOwner(me);
@@ -5989,7 +5991,9 @@ function enterApp(){
     presenceRecapMaterialsResume();try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
   }
   if(wantsInterviews||recapLabRequested||profitRecapRequested||adminUsageRequested){
-    window.__booting=false;buildRail();tlhSubscribe();goTab(wantsInterviews?'recruitdaily':adminUsageRequested?'adminusage':recapLabRequested?'recaplab':'profitrecap');try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
+    window.__booting=false;buildRail();tlhSubscribe();goTab(wantsInterviews?'recruitdaily':adminUsageRequested?'adminusage':recapLabRequested?'recaplab':'profitrecap');
+    if(reminderRequest&&wantsInterviews&&canOpenInterviewReminders())globalThis.InterviewBoard?.requestReminders();
+    try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
   }
   if(tlFast){
     window.__booting=false;buildRail();tlhSubscribe();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':serviceHome?serviceStart:(window.PresenceWorkspace?'home':'tlhome'));renderTLHome();startAutoPull();subCbjournal();
@@ -7559,6 +7563,26 @@ function canReadInterviews(u){
   if(!u||u.status!=='active'||window.__adminOff||window.__previewRole)return false;
   return (u.uid==='admin'&&isFounder(u))||(isServiceWorkspaceAdmin(u)&&serviceWorkspaceGrant.loginKey==='testbot');
 }
+function isTodayInterviewReminder(q){
+  const text=String(q||'').normalize('NFKC').replace(/\s+/g,'').replace(/[~!?.。]+$/,'');
+  return /^(?:프레니(?:야|에게)?[,，]?)?오늘(?:의)?면접(?:자|대상자|예정자|지원자)?(?:분)?(?:들)?(?:에게|한테|께)?(?:면접)?리마인드(?:연락|문자|메시지|문자메시지)?(?:을|를)?(?:좀)?(?:보내|발송해|해|열어)(?:줘|줘요|주세요|줄래|줄래요|주라)$/.test(text);
+}
+function canOpenInterviewReminders(){
+  return canReadInterviews(me)&&me.uid==='admin'&&isFounder(me)&&!isServiceWorkspaceAdmin(me);
+}
+function requestInterviewReminders(){
+  if(!canOpenInterviewReminders())return false;
+  goTab('recruitdaily');
+  return curTab==='recruitdaily'&&!!globalThis.InterviewBoard?.requestReminders();
+}
+function openInterviewReminders(){
+  if(curTab!=='recruitdaily'||!canOpenInterviewReminders())return;
+  // The hub owns authentication, today's KST date, personal records and the SMS composer.
+  // No query text, parameters, user identifiers or workbook data cross this boundary.
+  const link=document.createElement('a');
+  link.href='https://hub.presence.co.kr/recruiting/index.html#reminders';
+  link.referrerPolicy='no-referrer';link.rel='noreferrer';link.click();
+}
 function clearInterviewView(){
   globalThis.InterviewBoard?.stop();
   for(const id of ['ivWeek','ivMonth','ivLabWeek','ivLabMonth','ftRcPR'])document.getElementById(id)?.replaceChildren();
@@ -8610,6 +8634,7 @@ function renderRecruitDaily(){
   const links=readOnly?'':(isTLplus(me.role)?'<a href="'+CALLING_URL+'" target="_blank" rel="noopener noreferrer">콜링 열기 ↗</a>':'')+
     (isFounder(me)?' <a href="https://recruiting-desk-kr.jaeyoung5178.chatgpt.site/" target="_blank" rel="noopener noreferrer">Recruiting Desk ↗</a>':'');
   globalThis.InterviewBoard?.start(DB,me,{admin:true,check:uid=>me?.uid===uid&&canReadInterviews(me),
+    remind:canOpenInterviewReminders()?openInterviewReminders:null,
     until:readOnly?serviceWorkspaceGrant?.expiresAt:null,
     onExpired:()=>{clearInterviewView();buildRail();if(curTab==='recruitdaily')goTab('home');},
     onDenied:()=>{document.getElementById('ftRcPR')?.replaceChildren()},onData:()=>{
@@ -11973,6 +11998,10 @@ var OBJECTION_SCRIPTS=[
 ];
 function aiScriptMenu(){ return {html:'상황을 고르면 <b>후원 응대 멘트 초안</b>을 드릴게요 🎤<br><span class="ai-dim">그대로 읽기보다 나만의 말로 바꿔 쓰면 더 좋아요.</span>',chips:OBJECTION_SCRIPTS.map(function(o){return o.k;}).concat(['주간 브리핑'])}; }
 function aiReply(q){
+  if(isTodayInterviewReminder(q)){
+    if(!canOpenInterviewReminders())return {html:'면접 문자 관리는 대표 관리자만 열 수 있습니다.',chips:AI_DEFAULT_CHIPS};
+    return {html:requestInterviewReminders()?'내 허브 계정의 오늘 면접 문자 화면을 엽니다. 수신자와 문구를 확인한 뒤 문자 앱에서 전송하세요.':'리쿠르팅 연결을 확인해 주세요. 발송한 문자는 없습니다.',chips:AI_DEFAULT_CHIPS};
+  }
   var t=q.toLowerCase().replace(/\s/g,'');
   var mn=parseInt(aiMonthKey().slice(5,7),10);
   // 도움/인사
