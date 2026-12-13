@@ -2516,6 +2516,7 @@ body{-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 <script>if(new URLSearchParams(location.search).get('open')==='recaplab'||location.hash==='#recaplab')document.title='Presence 리캡센터';</script>
 <link rel="stylesheet" href="assets/interview-board.css?v=20261213-reminders1">
 <script src="assets/interview-board.js?v=20261213-reminders1"></script>
+<script src="assets/field-setup.js?v=20261213-live1"></script>
 <script src="assets/org-review.js"></script>
 </head>
 
@@ -5951,6 +5952,10 @@ async function renderPresenceAdminUsage(){const h=document.getElementById('admin
 function enterApp(){
   document.body.classList.remove('presence-recap-lab-route');
   activateServiceMode(me);
+  if(new URLSearchParams(location.search).get('open')==='fieldsetup'){
+    const fieldActor=me?.uid;
+    window.PresenceFieldSetup?.start({get:path=>DB.get(path),allowed:()=>!!fieldActor&&me?.uid===fieldActor&&canReadInterviews(me)});
+  }
   const serviceHome=isServiceWorkspaceAdmin(me);
   const operationsRoute=serviceHome?new URLSearchParams(location.search).get('open'):'';
   const serviceStart=operationsRoute==='teamsales'?'sale':operationsRoute==='teamreport'?'tlmanager':operationsRoute==='teamops'?'tlhome':'adminhome';
@@ -6033,6 +6038,7 @@ async function reconcileAuthProfiles(){
   else window.__authProfileRetryCount=0;
 }
 async function logout(){
+  window.PresenceFieldSetup?.close();
   globalThis.InterviewBoard?.stop();
   clearServiceWorkspaceAdmin();
   presenceUsageDispose();weeklyCatchupRecruitingStop();state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
