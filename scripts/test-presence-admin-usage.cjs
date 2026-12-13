@@ -26,6 +26,11 @@ async function main(){
  let release,delayedWrites=[],delayedStore=storage();
  const delayed=U.createTracker({...env(),storage:delayedStore,db:{update:async(path,patch)=>{delayedWrites.push(copy(patch));if(delayedWrites.length===1)await new Promise(r=>release=r);}}});
  delayed.trackFeature('home');const first=delayed.flush();delayed.trackFeature('today');release();await first;t+=61000;await delayed.flush();
+ assert.deepEqual(delayedWrites[0].firstSeen,{'.sv':'timestamp'});assert(!('firstSeen' in delayedWrites[1]));
+ let visible=false;
+ const hiddenDb=fakeDB(()=>t),hidden=U.createTracker({...env(),db:hiddenDb,storage:storage(),isVisible:()=>visible});
+ assert.equal(hidden.trackFeature('recaplab'),false);hidden.activity();await hidden.flush();assert.equal(hiddenDb.writes.length,0);
+ visible=true;hidden.activity();await hidden.flush();assert.deepEqual(Object.values(hiddenDb.records)[0].features,{recaplab:1});hidden.stop();
  assert(!('startedAt' in delayedWrites[0]));assert(!('startedAt' in delayedWrites[1]));assert.equal(delayedWrites[0].pageViews['.sv'].increment,1);assert.equal(delayedWrites[1].pageViews['.sv'].increment,1);delayed.stop();
  assert.deepEqual(U.datesFor(7,Date.parse('2026-12-01T00:05:00+09:00')),['2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30','2026-12-01']);
  const day='2026-11-22',start=Date.parse(day+'T12:00:00+09:00');const data={[day]:{a:{s:{v:1,dayIndex:U.dayIndex(start),lastSeen:start+1000,pageViews:2,features:{home:1,recaplab:1,unknown:200}}},retired:{s:{v:1,dayIndex:U.dayIndex(start),lastSeen:start+1000,pageViews:500,features:{home:500}}}}};

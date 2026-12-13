@@ -66,6 +66,7 @@ function transform(input){
     '.validate':"$name != 'testbot' && newData.child('name').val() != 'testbot'"
   }};
   rules.salesGoals.$uid['.write']=`(${rules.salesGoals.$uid['.write']}) && root.child('users').child($uid).child('serviceAccount').val() != true`;
+  rules.presenceUsageDays=require('./update-usage-node.cjs')(rules.presenceUsageDays);
   return {doc,changes};
 }
 module.exports={transform,OWNER,SERVICE,INITIAL_PROOF};

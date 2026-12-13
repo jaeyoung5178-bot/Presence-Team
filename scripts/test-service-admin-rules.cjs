@@ -29,6 +29,8 @@ async function seed(){const r=await req('PUT','',initial,'seed');assert.equal(r.
   await check('root owner still manages team','PUT','managers',['member'],true,'ownerAuth');
   await check('verified service manages team','PUT','managers',['member'],true);
   await check('verified service reads owner-only usage','GET','presenceUsageDays',undefined,true);
+  const usageIndex=Math.floor((Date.now()+32400000)/86400000);
+  await check('service excluded from visit writes','PUT','presenceUsageDays/'+usageIndex+'/svc/session_test_bot',{v:1,dayIndex:usageIndex,lastSeen:{'.sv':'timestamp'},pageViews:1,features:{home:1}},false);
   const salePath='sales/2026-12-04/member',sale={name:'member',role:'IC',count:0,checked:true,t:512,updatedBy:'svc'};
   await check('team sales','GET','sales',undefined,true);
   await check('zero on behalf of member','PUT',salePath,sale,true);

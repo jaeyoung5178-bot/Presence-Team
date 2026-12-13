@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
-const host='http://127.0.0.1:19019',ns='presence-usage-regression',node=JSON.parse(fs.readFileSync(path.join(__dirname,'presence-admin-usage.node.json'))),full=process.env.RULES_FILE?JSON.parse(fs.readFileSync(process.env.RULES_FILE)):null,rules=full?(full.rules||full):{'.read':false,'.write':false};rules.presenceUsageDays=node;
+const host='http://127.0.0.1:19019',ns='presence-usage-regression',node=JSON.parse(fs.readFileSync(path.join(__dirname,'presence-admin-usage.node.json'))),full=process.env.RULES_FILE?JSON.parse(fs.readFileSync(process.env.RULES_FILE)):null,rules=full?(full.rules||full):{'.read':false,'.write':false};rules.presenceUsageDays=require('./update-usage-node.cjs')(rules.presenceUsageDays||node);
 const day=Math.floor((Date.now()+32400000)/86400000),sid='synthetic_session_01',base='presenceUsageDays/'+day+'/member/'+sid,proof=[];
 function token(uid){return Buffer.from(JSON.stringify({alg:'none',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:uid,user_id:uid,iat:1,exp:9999999999,aud:ns,iss:'https://securetoken.google.com/'+ns})).toString('base64url')+'.';}
 async function req(method,p,value,actor='memberAuth'){const r=await fetch(host+'/'+p+'.json?ns='+ns+(actor==='seed'?'':'&auth='+token(actor)),{method,headers:{'Content-Type':'application/json',...(actor==='seed'?{Authorization:'Bearer owner'}:{})},...(value===undefined?{}:{body:JSON.stringify(value)})});return{status:r.status,text:await r.text()};}
@@ -8,6 +8,13 @@ async function check(label,method,p,value,allow,actor){const r=await req(method,
 (async()=>{let r=await req('PUT','.settings/rules',{rules},'seed');assert.equal(r.status,200,r.text);r=await req('PUT','',{users:{admin:{status:'active'},member:{status:'active'},other:{status:'active'},otherAdmin:{status:'active',role:'OP'},inactive:{status:'retired'}},authSessions:{adminAuth:{userUid:'admin'},memberAuth:{userUid:'member'},deviceA:{userUid:'member'},deviceB:{userUid:'member'},otherAuth:{userUid:'other'},otherAdminAuth:{userUid:'otherAdmin'},inactiveAuth:{userUid:'inactive'}}},'seed');assert.equal(r.status,200);
 const doc={v:1,dayIndex:day,lastSeen:{'.sv':'timestamp'},pageViews:1,features:{home:1}};
 await check('active self create','PUT',base,doc,true);
+const fresh=base+'_fresh';
+await check('start from server','PATCH',fresh,{...doc,firstSeen:{'.sv':'timestamp'},features:{learnhub:1,profithub:1}},true);
+await check('later update','PATCH',fresh,{lastSeen:{'.sv':'timestamp'},'features/tlmanager':1},true);
+await check('start time immutable','PATCH',fresh,{firstSeen:10000},false);
+await check('no backfill of legacy record','PATCH',base,{firstSeen:{'.sv':'timestamp'}},false);
+await check('reject removal of new key','DELETE',fresh+'/features/learnhub',undefined,false);
+await check('reject deletion of start','DELETE',fresh+'/firstSeen',undefined,false);
 await check('owner root read','GET','presenceUsageDays',undefined,true,'adminAuth');
 await check('member root read denied','GET','presenceUsageDays',undefined,false);
 await check('member own leaf read denied','GET',base,undefined,false);

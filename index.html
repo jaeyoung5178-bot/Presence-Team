@@ -5943,10 +5943,10 @@ function sendSurveyToSheet(user,key,rec){
 var presenceUsageAssetPromise=null,presenceUsageActor='',presenceUsageEpoch=0;
 function presenceUsageTrackable(u){return !!u&&u.status==='active'&&(!(window.__presenceWorkspaceBaseReady||{}).users||!!(state.users||{})[u.uid]&&(state.users[u.uid].status==='active'))&&!isRosterExcludedAccount(u)&&!window.__previewRole&&!(u.uid===FOUNDER.uid&&window.__adminOff);}
 function presenceUsageOwner(u){return !!u&&isWorkspaceAdmin(u)&&u.status==='active'&&isFounder(u);}
-function presenceUsageAssets(){if(window.PresenceAdminUsage)return Promise.resolve();if(presenceUsageAssetPromise)return presenceUsageAssetPromise;presenceUsageAssetPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='assets/presence-admin-usage.js?v=20261213-service-admin1';el.onload=resolve;el.onerror=()=>{presenceUsageAssetPromise=null;el.remove();reject(Error('usage module unavailable'));};document.head.appendChild(el);});return presenceUsageAssetPromise;}
+function presenceUsageAssets(){if(window.PresenceAdminUsage)return Promise.resolve();if(presenceUsageAssetPromise)return presenceUsageAssetPromise;presenceUsageAssetPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='assets/presence-admin-usage.js?v=20261213-usage4';el.onload=resolve;el.onerror=()=>{presenceUsageAssetPromise=null;el.remove();reject(Error('usage module unavailable'));};document.head.appendChild(el);});return presenceUsageAssetPromise;}
 function presenceUsageDispose(){presenceUsageEpoch++;presenceUsageActor='';try{window.PresenceAdminUsage?.stop();const h=document.getElementById('adminUsageRoot');if(h)window.PresenceAdminUsage?.unmount(h);}catch(e){}}
 function presenceUsageTrack(tab){const uid=me&&me.uid,epoch=presenceUsageEpoch;if(!uid||!presenceUsageTrackable(me))return;presenceUsageAssets().then(()=>{if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageTrackable(me))return;if(presenceUsageActor!==uid){window.PresenceAdminUsage.start({actor:me,getActor:()=>me,db:DB,canTrack:presenceUsageTrackable});presenceUsageActor=uid;}window.PresenceAdminUsage.trackFeature(tab);}).catch(()=>{});}
-async function renderPresenceAdminUsage(){const h=document.getElementById('adminUsageRoot'),uid=me&&me.uid,epoch=presenceUsageEpoch;if(!h||!presenceUsageOwner(me)){if(h)h.replaceChildren();return;}h.textContent='이용 현황을 불러오고 있어요…';try{await presenceUsageAssets();if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageOwner(me)||curTab!=='adminusage')return;await new Promise((resolve,reject)=>{let l=document.getElementById('presenceUsageCSS');if(l&&l.sheet){resolve();return;}if(!l){l=document.createElement('link');l.id='presenceUsageCSS';l.rel='stylesheet';l.href='assets/presence-admin-usage.css?v=20261122-usage-visits3';l.onload=resolve;l.onerror=()=>{l.remove();reject(Error('usage styles unavailable'));};document.head.appendChild(l);}else{l.addEventListener('load',resolve,{once:true});l.addEventListener('error',reject,{once:true});}});if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageOwner(me)||curTab!=='adminusage')return;window.PresenceAdminUsage.mount(h,{actor:me,getActor:()=>me,isAdmin:presenceUsageOwner,db:DB,users:state.users||{},getUsers:()=>state.users||{}});}catch(e){if(me&&me.uid===uid&&presenceUsageOwner(me))h.textContent='이용 현황 연결을 확인해주세요. 다른 기능은 계속 이용할 수 있습니다.';}}
+async function renderPresenceAdminUsage(){const h=document.getElementById('adminUsageRoot'),uid=me&&me.uid,epoch=presenceUsageEpoch;if(!h||!presenceUsageOwner(me)){if(h)h.replaceChildren();return;}h.textContent='이용 통계를 불러오고 있어요…';try{await presenceUsageAssets();if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageOwner(me)||curTab!=='adminusage')return;await new Promise((resolve,reject)=>{let l=document.getElementById('presenceUsageCSS');if(l&&l.sheet){resolve();return;}if(!l){l=document.createElement('link');l.id='presenceUsageCSS';l.rel='stylesheet';l.href='assets/presence-admin-usage.css?v=20261213-usage4';l.onload=resolve;l.onerror=()=>{l.remove();reject(Error('usage styles unavailable'));};document.head.appendChild(l);}else{l.addEventListener('load',resolve,{once:true});l.addEventListener('error',reject,{once:true});}});if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageOwner(me)||curTab!=='adminusage')return;window.PresenceAdminUsage.mount(h,{actor:me,getActor:()=>me,isAdmin:presenceUsageOwner,db:DB,users:state.users||{},getUsers:()=>state.users||{},getTeam:u=>window.PresenceWorkspace?.data?.access?.[u.uid]?.teamName||dossierOf(u.name)?.teamName||'Presence',back:()=>goTab('adminhome')});}catch(e){if(me&&me.uid===uid&&presenceUsageOwner(me))h.textContent='이용 통계 연결을 확인해주세요. 다른 기능은 계속 이용할 수 있습니다.';}}
 
 function enterApp(){
   document.body.classList.remove('presence-recap-lab-route');
@@ -5958,7 +5958,9 @@ function enterApp(){
   const teamWeeklyRequested=(location.hash==='#teamweeklyrecap'||new URLSearchParams(location.search).get('open')==='teamweeklyrecap')&&isTlHomeUser(me);
   const profitRecapRequested=(location.hash==='#profitrecap'||new URLSearchParams(location.search).get('open')==='profitrecap')&&canProfitRecap(me);
   const recapLabRequested=(location.hash==='#recaplab'||new URLSearchParams(location.search).get('open')==='recaplab')&&canProfitRecap(me);
-  const adminUsageRequested=(location.hash==='#adminusage'||new URLSearchParams(location.search).get('open')==='adminusage')&&presenceUsageOwner(me);
+  const wantsUsage=location.hash==='#adminusage'||new URLSearchParams(location.search).get('open')==='adminusage';
+  if(wantsUsage&&isWorkspaceAdmin(me)&&isOwnerAccount(me)&&!window.__previewRole&&window.__adminOff&&window.confirm('이용 통계를 확인할 수 있도록 이 창에서 관리자 모드를 켤까요?'))window.__adminOff=false;
+  const adminUsageRequested=wantsUsage&&presenceUsageOwner(me);
   const recapMaterialsRequested=(location.hash==='#recap'||new URLSearchParams(location.search).get('open')==='recap')&&!!me&&me.status==='active'&&!window.__previewRole&&(isWorkspaceAdmin(me)&&!window.__adminOff||['umqn54ujf','umqna7jpj'].includes(me.uid)&&isTlHomeUser(me));
   presenceRecapMaterialsPendingUid='';
   const setupManagerRequested=new URLSearchParams(location.search).get('open')==='setup-manager'&&typeof canSetupKit==='function'&&canSetupKit(me);
@@ -7660,7 +7662,7 @@ const TABMETA={
   teamtree:{e:'🧭',l:'Team Tree',g:()=>isFounder(me)||isLeader(me.role)},
   setupkit:{e:'🐑',l:'셋업 비서',g:()=>typeof canSetupKit==='function'&&canSetupKit(me)},
   rejectnote:{e:'🛡️',l:'리젝노트',g:()=>typeof canRejectNote==='function'&&canRejectNote(me)},
-  adminusage:{e:'▥',l:'이용 현황',g:()=>presenceUsageOwner(me)},
+  adminusage:{e:'▥',l:'이용 통계',g:()=>presenceUsageOwner(me)},
   admin:{e:'⚙️',l:'관리',c:'pend',g:()=>isFounder(me)}
 };
 let curGroup='home',curTab='home';
@@ -7762,7 +7764,7 @@ function goTab(name){
   if(name!=='tlhome')weeklyCatchupRecruitingStop();
   {const q=new URL(location.href);if(name==='recaplab'){q.searchParams.set('open','recaplab');if(q.hash==='#profitrecap')q.hash='recaplab';}else if(q.searchParams.get('open')==='recaplab'||q.hash==='#recaplab'||q.hash==='#profitrecap'){if(q.searchParams.get('open')==='recaplab')q.searchParams.delete('open');if(q.hash==='#recaplab'||q.hash==='#profitrecap')q.hash='';}history.replaceState(null,'',q.pathname+q.search+q.hash);}
   window.PresenceWorkspace?.beforeNavigate(name);
-  curTab=name;if(name!=='adminusage'){try{const h=document.getElementById('adminUsageRoot');if(h)window.PresenceAdminUsage?.unmount(h);}catch(e){}}presenceUsageTrack(name);window.PresenceUISystem?.refresh();document.body.classList.toggle('presence-recap-lab-route',name==='recaplab');subRailExpanded=false;try{recordRecentTab(name);}catch(e){}const gk=groupFor(name);
+  curTab=name;if(name!=='adminusage'){try{const h=document.getElementById('adminUsageRoot');if(h)window.PresenceAdminUsage?.unmount(h);}catch(e){}}presenceUsageTrack(name==='home'&&(requestedTab==='adminhome'||requestedTab==='admin-home')&&presenceUsageOwner(me)?'adminhome':name);window.PresenceUISystem?.refresh();document.body.classList.toggle('presence-recap-lab-route',name==='recaplab');subRailExpanded=false;try{recordRecentTab(name);}catch(e){}const gk=groupFor(name);
   var _adminHomeActive=requestedTab==='adminhome'||requestedTab==='admin-home';
   renderServiceNavigation(_adminHomeActive?'adminhome':name);
   var _homeEntry=document.getElementById('homeEntryBtn');if(_homeEntry)_homeEntry.classList.toggle('active',name==='home'&&!_adminHomeActive);
@@ -11216,7 +11218,7 @@ async function initFirebase(generation){
     }
     return within(profileRequest,8000,'user profile');};
   DB.push=(p,v)=>fb.push(fb.ref(db,p),v);DB.set=(p,v)=>rawSet(p,v);DB.get=p=>rawGet(p);DB.update=(p,v)=>fb.update(p?fb.ref(db,p):fb.ref(db),v);DB.remove=p=>fb.remove(fb.ref(db,p));
-  DB.getUsageDays=async(from,to)=>{if(!presenceUsageOwner(me))throw Error('이용 현황은 대표만 볼 수 있습니다.');if(!/^\d{1,8}$/.test(String(from))||!/^\d{1,8}$/.test(String(to))||Number(to)<Number(from)||Number(to)-Number(from)>89)throw Error('이용 현황 조회 범위가 올바르지 않습니다.');return (await fb.get(fb.query(fb.ref(db,'presenceUsageDays'),fb.orderByKey(),fb.startAt(String(from)),fb.endAt(String(to))))).val();};
+  DB.getUsageDays=async(from,to)=>{if(!presenceUsageOwner(me))throw Error('이용 통계는 관리자만 볼 수 있습니다.');if(!/^\d{1,8}$/.test(String(from))||!/^\d{1,8}$/.test(String(to))||Number(to)<Number(from)||Number(to)-Number(from)>89)throw Error('이용 현황 조회 범위가 올바르지 않습니다.');return (await fb.get(fb.query(fb.ref(db,'presenceUsageDays'),fb.orderByKey(),fb.startAt(String(from)),fb.endAt(String(to))))).val();};
   DB.tx=(p,fn,options)=>fb.runTransaction(fb.ref(db,p),fn,options).then(r=>({committed:r.committed,snapshot:r.snapshot&&r.snapshot.val()}));DB.clearProfitRecapSession=clearProfitRecapSession;
   DB.on=(p,cb,onError)=>{if(p==='.info/connected'||unlocked)return rawOn(p,cb,onError);const q={path:p,callback:cb,error:onError,cancelled:false,off:null};queued.push(q);return ()=>{q.cancelled=true;if(q.off)q.off();};};
   /* 기존 세션 삭제→재생성의 두 단계 사이에서 연결이 끊기면 정상 비밀번호도 실패했다.
@@ -11324,6 +11326,7 @@ async function initFirebase(generation){
     if(me&&isFounder(me)){syncHubDirectory();presenceScheduleTLMemberProjection();}
     if(me&&curTab==='teamtree')orgRefreshTree();
     window.PresenceAdminHome?.invalidate?.();
+    if(me&&curTab==='adminusage')window.PresenceAdminUsage?.refreshUsers?.();
     if(me&&curTab==='recap'&&canManageTeamRecords(me))renderProfitRecapAdminView();
   });
   if(generation&&generation!==firebaseInitGeneration)return false;
@@ -13833,7 +13836,7 @@ function ftWkRollup(){
    BOOT
    ============================================================ */
 /* ===== 버전 · 자동 업데이트 (PWA 캐시 우회) ===== */
-const APP_VERSION='2026-12-13.service-login-v3';
+const APP_VERSION='2026-12-13.usage-v4';
 let _updPrompted=false,_updBaseSig=null;
 function _updSig(t){ var h=5381,i=t.length; while(i){h=(h*33)^t.charCodeAt(--i);} return (h>>>0).toString(36)+'.'+t.length; }
 function showUpdateBanner(v){
@@ -18676,7 +18679,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <script src="assets/presence-executive-recap.js?v=20261202-rejection-alignment1"></script>
 <script src="assets/presence-tl-workspace-access.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-tl-workspace.js?v=20261109-winter-polish1"></script>
-<script src="assets/presence-admin-home.js?v=20261213-operations1"></script>
+<script src="assets/presence-admin-home.js?v=20261213-usage4"></script>
 <script src="assets/presence-recap-assignment-periods.js?v=20261111-periods1"></script>
 <script src="assets/presence-promotion-journey.js?v=20261213-service-admin2"></script>
 <script src="assets/presence-public-roster.js?v=20261213-service-admin1"></script>
@@ -18690,6 +18693,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
-<script src="assets/presence-renewal.js?v=20261213-service-calendar2"></script>
+<script src="assets/presence-renewal.js?v=20261213-usage4"></script>
 </body>
 </html>

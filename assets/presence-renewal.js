@@ -426,8 +426,9 @@
     SUBRAIL_SECTIONS.people=[['팀과 관계',['peoplehub','teamtree','contacts','oneonone']],['함께한 순간',['networkalbum','activityalbum']],['우리의 약속',['corevalues']]];
     SUBRAIL_SECTIONS.tlmanager=[['팀 리캡',['tlmanager']]];
     TABMETA.tlmanager={e:'▤',l:'TL Manager',g:managerAllowed};TABMETA.networkalbum={e:'◎',l:'네트워킹 사진',g:()=>!!actor()};TABMETA.activityalbum={e:'◎',l:'팀활동 사진',g:()=>!!actor()};TABMETA.codbasic={e:'↗',l:'COD 기초',g:()=>!!actor()};TABMETA.sitesbasic={e:'⌖',l:'사이트 찾기',g:()=>!!actor()};
-    const admin=NAV.find(g=>g.k==='admin');if(admin)admin.tabs=[...new Set([...admin.tabs,'dailyfeedback'])];
-    TABMETA.dailyfeedback={e:'▤',l:'데일리 피드백',g:feedbackAllowed};SUBRAIL_PRIMARY.admin=[...new Set(['admin','dailyfeedback',...(SUBRAIL_PRIMARY.admin||[])])];
+    const admin=NAV.find(g=>g.k==='admin');if(admin)admin.tabs=[...new Set([...admin.tabs,'adminusage','dailyfeedback'])];
+    TABMETA.dailyfeedback={e:'▤',l:'데일리 피드백',g:feedbackAllowed};SUBRAIL_PRIMARY.admin=[...new Set(['admin','adminusage','dailyfeedback',...(SUBRAIL_PRIMARY.admin||[])])];
+    if(typeof SEARCH_ALIASES!=='undefined')SEARCH_ALIASES.adminusage=['이용 통계','이용통계','이용 현황','접속 통계','방문자','사용 시간대','방문 횟수'];
     if(typeof SEARCH_ALIASES!=='undefined')SEARCH_ALIASES.dailyfeedback=['데일리 피드백','일일 피드백','필드 후기','트레이닝 후기'];
   }
   function route() {

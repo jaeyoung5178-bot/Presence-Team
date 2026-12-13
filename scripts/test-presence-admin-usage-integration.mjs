@@ -18,7 +18,9 @@ if(role==='admin'){
  await p.waitForFunction(()=>curTab==='adminusage'&&document.querySelector('.pau-person')&&!document.querySelector('[data-pau-reload]').disabled);
  await p.waitForFunction(()=>document.querySelector('.pau-room-art').complete&&document.querySelector('.pau-room-art').naturalWidth>0);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
+ await p.locator('.pau-hours summary').click();
  const controls=await p.locator('#adminUsageRoot button').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().height));assert(controls.every(h=>h>=44),JSON.stringify(controls));
+ await p.locator('.pau-hours summary').click();
  await p.screenshot({path:out+'/'+engine+'-owner-'+width+'-usage.png',fullPage:true});
  await p.evaluate(()=>{window.__adminOff=true;presenceUsageDispose();});assert.equal(await p.locator('#adminUsageRoot').textContent(),'');
  await p.evaluate(()=>{window.__adminOff=false;goTab('home');});assert.equal(await p.evaluate(()=>curTab),'home');
@@ -26,5 +28,10 @@ if(role==='admin'){
 }else{assert.notEqual(await p.evaluate(()=>curTab),'adminusage');assert.equal(await p.locator('#adminUsageRoot').textContent(),'');assert.equal(await p.evaluate(()=>window.usageRangeCalls||0),0);}
 console.log('PASS usage integration',engine,role,width);
 `;
-source=source.replace("console.log('PASS fullindex',engine,role,width);await p.close();",extra+"console.log('PASS fullindex',engine,role,width);await p.close();");
+// Share the local server, blocked external network and authenticated fixture.
+// The recap lab's own suite checks its November pay dates independently.
+const setupEnd=source.indexOf('await p.evaluate(fixture,role);');
+const teardown=source.lastIndexOf('await p.close();');
+if(setupEnd<0||teardown<=setupEnd)throw Error('Review the shared workbook fixture');
+source=source.slice(0,setupEnd)+'await p.evaluate(fixture,role);'+extra+'assert.deepEqual(errors,[]);'+source.slice(teardown);
 await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));

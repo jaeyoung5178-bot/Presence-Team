@@ -1,6 +1,6 @@
 import {createRequire}from'node:module';import{mkdir,writeFile}from'node:fs/promises';import assert from'node:assert/strict';
 const require=createRequire(import.meta.url),{chromium,webkit}=require('/Users/jaeyoung5178/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const root=new URL('../',import.meta.url).pathname,out=process.env.PRESENCE_QA_OUT||'/tmp/presence-admin-usage-qa';await mkdir(out,{recursive:true});const proof=[];
+const root=require('node:url').fileURLToPath(new URL('../',import.meta.url)),out=process.env.PRESENCE_QA_OUT||'/tmp/presence-admin-usage-qa';await mkdir(out,{recursive:true});const proof=[];
 for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
  const browser=await(engine==='webkit'?webkit.launch({headless:true}):chromium.launch({channel:'chrome',headless:true}));
  try{for(const role of ['IC','TL','admin'])for(const width of [390,1024,1440]){
@@ -14,6 +14,7 @@ for(const engine of(process.env.QA_ENGINES||'chromium').split(',')){
   await page.screenshot({path:`${out}/${engine}-admin-${width}-filled.png`,fullPage:true});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false);
   assert(await page.locator('button,summary').evaluateAll(es=>es.filter(e=>e.getClientRects().length).every(e=>e.getBoundingClientRect().height>=44)));
+  await page.locator('.pau-detail-panel>summary').click();
   for(const peak of [3,5]){await page.evaluate(peak=>{const day=Object.keys(data).sort().at(-1),sessions=data[day]['synthetic-3'],base=Object.values(sessions)[0];for(const k of Object.keys(sessions))if(k.startsWith('peak'))delete sessions[k];for(let i=1;i<peak;i++)sessions['peak'+i]={...base};},peak);await page.locator('[data-pau-reload]').click();await page.waitForFunction(()=>!document.querySelector('[data-pau-reload]').disabled);const aligned=await page.evaluate(()=>{const labels=[...document.querySelectorAll('.pau-line-y>span')],lines=[...document.querySelectorAll('.pau-line-grid')],svg=document.querySelector('.pau-line-plot svg').getBoundingClientRect();return labels.every((e,i)=>{const r=e.getBoundingClientRect();return Math.abs(r.top+r.height/2-svg.top-Number(lines[i].getAttribute('y1')))<1&&Number.parseFloat(getComputedStyle(e).fontSize)>=12;});});assert.equal(aligned,true,'integer Y ticks align with their exact grid coordinates at peak '+peak);}
   assert.equal(await page.locator('.pau-visitors button').count(),4);assert.equal(await page.locator('[data-pau-visit-person]').inputValue(),'synthetic-3');assert.equal(await page.locator('.pau-visit-table tbody tr').count(),7);
   await page.locator('[data-pau-person="synthetic-0"]').click();assert.equal(await page.locator('[data-pau-visit-person]').inputValue(),'synthetic-0');assert.equal(await page.locator('[data-pau-person="synthetic-0"]').getAttribute('aria-pressed'),'true');

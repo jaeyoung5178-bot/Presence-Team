@@ -9,6 +9,15 @@ data[days[3]]={one:{f:session(days[3])},two:{g:session(days[3]),h:session(days[3
 data[days[6]]={one:{i:session(days[6]),badDay:{...session(days[6]),dayIndex:1},badTime:{...session(days[6]),lastSeen:Date.parse(days[6]+'T16:00:00Z')},badVersion:{...session(days[6]),v:2}},foreign:{j:session(days[6])}};
 const v=U.aggregate(data,days,users),one=v.rows.find(r=>r.uid==='one'),two=v.rows.find(r=>r.uid==='two'),empty=v.rows.find(r=>r.uid==='empty');
 assert.equal(v.sessions,7);assert.equal(v.active,2);assert.equal(v.rows.length,3);
+assert.deepEqual(v.daily.map(d=>d.active),[2,0,0,2,0,0,1]);
+assert.equal(v.fallback,7);assert.equal(v.hours[12],7);
+const roster={...users,one:{...users.one,team:'A'},svc:{status:'active',serviceAccount:true,excludeFromRoster:true}};
+const early={...session(days[0]),firstSeen:Date.parse(days[0]+'T00:03:00+09:00'),features:{recaplab:1}};
+const extra={[days[0]]:{one:{early,late:session(days[0])},two:{early},svc:{early}}};
+const filtered=U.aggregate(extra,days,roster,{team:'A',role:'TL',person:'one',hour:'0',feature:'recaplab'});
+assert.equal(filtered.sessions,1);assert.equal(filtered.active,1);assert.equal(filtered.hours[0],1);assert.equal(filtered.fallback,0);
+assert.equal(U.aggregate(extra,days,roster).sessions,3);
+assert.equal(U.aggregate(extra,days,roster,{feature:'home',hour:'0'}).sessions,0);
 assert.deepEqual(one.daily.map(d=>d.sessions),[2,0,0,1,0,0,1]);assert.equal(one.visitDays,3);assert.equal(one.sessions,4);
 assert.deepEqual(two.daily.map(d=>d.sessions),[1,0,0,2,0,0,0]);assert.equal(two.visitDays,2);assert.equal(two.sessions,3);
 assert.equal(empty.visitDays,0);assert(empty.daily.every(d=>d.sessions===0));

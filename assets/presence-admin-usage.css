@@ -98,3 +98,106 @@ body.presence-workspace-v2 #app #m-adminusage>.wrap>.sec{background:transparent!
 .pau-line-plot{position:relative}.pau-line-x{position:relative;height:20px;display:block}.pau-line-x>span{position:absolute;transform:translateX(-50%)}.pau-line-x>.is-first{transform:none}.pau-line-x>.is-last{transform:translateX(-100%)}.pau-line-point{position:absolute;display:block;width:10px;height:10px;border:2px solid #315f42;border-radius:50%;background:#f7e4a4;transform:translate(-50%,-50%);pointer-events:none}
 .pau-visit-overview.pau-visits-compact{grid-template-columns:minmax(0,1fr)}.pau-visits-compact .pau-visitors{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}body.presence-workspace-v2 #app #adminUsageRoot select{background:#fffdf5!important;color:#214a35!important;-webkit-text-fill-color:#214a35!important;border-color:#c3d1ba!important;color-scheme:light}
 @media(prefers-reduced-motion:reduce){.pau-caret{transition:none}.presence-admin-usage button:active:not(:disabled){transform:none}}
+
+/* The usage report shares the workbook's warm paper and evergreen palette. */
+.presence-admin-usage{--pau-cream:#fffefa;--pau-pine:#124b38;--pau-line:#dedfd3;--pau-muted:#576c60;background:none;box-shadow:none;border:0;border-radius:0;padding:0 0 30px;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;container-type:inline-size}
+.presence-admin-usage .pau-head{padding:4px 4px 12px;display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px}
+.presence-admin-usage .pau-room-art{width:130px;max-height:118px;filter:none;justify-self:end}
+.presence-admin-usage .pau-head h2{font-size:clamp(27px,4cqi,36px);margin:4px 0;color:#163f30;font-weight:820;line-height:1.3}
+.presence-admin-usage .pau-head p,.pau-kicker{font-size:13px;color:#55675d;line-height:1.55}
+.presence-admin-usage .pau-kicker{color:#a42730;font-size:11px}
+.presence-admin-usage :is(button,select){font-family:inherit;min-height:44px;box-shadow:none;border:1px solid #d5dacd;border-radius:9px;color:#204934;background:#fffefa;padding:0 14px;line-height:1.35;cursor:pointer}
+.presence-admin-usage button[aria-pressed=true],.presence-admin-usage [data-usage-expand][aria-expanded=true]{background:#124c37;border-color:#124c37;color:white;box-shadow:none}
+.presence-admin-usage .pau-toolbar,.pau-actions,.presence-admin-usage .pau-filters,.pau-title,.pau-key,.pau-axis,.pau-readout,.pau-method,.pau-options footer{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.presence-admin-usage .pau-toolbar{padding:0;flex-wrap:wrap;background:none;border:0;box-shadow:none}
+.presence-admin-usage .pau-filters,.pau-actions{flex:none;flex-wrap:nowrap}
+.presence-admin-usage .pau-toolbar button,.presence-admin-usage .pau-method button,.presence-admin-usage .pau-options button{font-size:14px;white-space:nowrap;min-height:44px;flex:1;padding:0 15px}
+.presence-admin-usage .pau-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:14px;padding:18px;background:#edf2e8;border-radius:14px}
+.pau-options label{display:grid;gap:6px;font-size:13px;font-weight:750}
+.presence-admin-usage select{width:100%;font-size:16px}
+.pau-options footer{grid-column:1/-1;flex-wrap:wrap;color:#415945;font-size:13px}
+.presence-admin-usage .pau-options button,.presence-admin-usage .pau-method button{flex:none}
+.presence-admin-usage .pau-status:empty{display:none}
+.presence-admin-usage .pau-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:#124834;color:#fff;overflow:hidden;border-radius:16px;margin:16px 0;padding:20px 0}
+.presence-admin-usage .pau-metrics article:nth-child(n){display:block;border-radius:0;grid-column:auto;border:0;box-shadow:none;background:none;color:#fff;padding:0 clamp(12px,3cqi,30px)}
+.presence-admin-usage .pau-metrics article:nth-child(n+2){border-left:1px solid #ffffff45}
+.presence-admin-usage .pau-metrics article:nth-child(n)>span{font-size:14px;line-height:1.5;color:#e3efe4;font-weight:650}
+.presence-admin-usage .pau-metrics article:nth-child(n)>strong{font-size:clamp(22px,4cqi,35px);margin:5px 0 0;line-height:1.25;color:#fff9ec}
+.presence-admin-usage .pau-metrics small{font-size:14px;color:#ecd5a2;font-weight:650}
+.presence-admin-usage .pau-overview{display:grid;gap:16px;grid-template-columns:1.15fr 1fr;margin:0 0 16px;align-items:start}
+.presence-admin-usage .pau-card{background:#fffefa;border:1px solid #dadfd2;box-shadow:none;border-radius:16px;padding:clamp(16px,2.3cqi,25px);color:#203f30}
+.presence-admin-usage .pau-card h3,.pau-detail-panel>summary{font-size:19px;font-weight:800;letter-spacing:-.035em;line-height:1.45;color:#183f31}
+.pau-title{flex-wrap:wrap}
+.pau-title b,.pau-title>span{font-size:14px;color:#23634b}
+.pau-key{font-size:12px;color:#4b6053;gap:12px}
+.pau-key span:before{content:"";display:inline-block;width:8px;height:8px;margin-right:5px;border-radius:50%;background:#bb7020}
+.pau-key span+span:before{background:#16634c}
+.pau-graph{position:relative;margin:16px 10px 0 34px;cursor:crosshair;touch-action:pan-y}
+.pau-graph svg{display:block;width:100%;height:156px;overflow:visible}
+.pau-graph svg path{vector-effect:non-scaling-stroke}
+.pau-hair{stroke:#dae4d9;stroke-width:1}
+.pau-user-line,.pau-total-line{fill:none;stroke:#16634c;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pau-user-line{stroke:#bb7020;stroke-width:2.3}
+.pau-y,.pau-axis,.pau-caption{color:#56685c;font-size:12px;line-height:1.5}
+.pau-y{position:absolute;right:calc(100% + 9px);transform:translateY(-50%)}
+.pau-dot{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #fff;width:12px;height:12px;background:#16634c}
+.pau-dot.active{background:#bb7020;width:10px;height:10px}
+.pau-axis{margin-top:4px}
+.pau-readout{margin:12px 0 0;border-top:1px solid var(--pau-line);padding:10px 0 0;justify-content:flex-start;gap:18px;font-size:16px}
+.pau-readout strong{color:#925210}
+.pau-readout strong+strong{color:#11563f}
+.presence-admin-usage .pau-readout select{width:auto;min-width:98px}
+.pau-hours>ol{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:clamp(2px,.45cqi,6px);align-items:end;padding:0 0 1px;height:156px;margin:16px 0 0;list-style:none;background:repeating-linear-gradient(to top,#dce5d9 0px,#dce5d9 1px,transparent 1px,transparent 51px)}
+.pau-hours>ol li{display:flex;height:100%;align-items:end}
+.pau-hours>ol i{width:100%;border-radius:5px 5px 1px 1px;background:#75a98b}
+.pau-hours>ol i.peak{background:#b72d3b}
+.presence-admin-usage .pau-caption{font-size:13px;min-height:56px;display:flex;align-items:center;margin:12px 0 0;padding-top:10px;border-top:1px solid var(--pau-line)}
+.pau-hour-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px}
+.presence-admin-usage .pau-hour-detail button{font-size:13px;padding:0 4px}
+.presence-admin-usage .pau-more{margin:6px 0 0}
+.presence-admin-usage summary{min-height:44px;cursor:pointer;align-content:center;line-height:1.5}
+.pau-numbers table{width:100%;font-size:13px;text-align:right;border-collapse:collapse}
+.pau-numbers :is(th,td){padding:8px 2px;border-bottom:1px solid var(--pau-line)}
+.pau-numbers th:first-child{text-align:left}
+.presence-admin-usage :is(.pau-feature-card,.pau-visitor-card){align-self:stretch}
+.presence-admin-usage .pau-features{margin:12px 0 0}
+.presence-admin-usage .pau-bar{height:7px;border:0;background:#e3ecdf}
+.presence-admin-usage .pau-bar i{background:#337862}
+.presence-admin-usage .pau-visitors button[aria-pressed=true]{background:#e9f4e9;color:#164632;border-color:#91b59a}
+.presence-admin-usage .pau-detail-panel{padding-block:10px;margin-bottom:16px;scroll-margin:160px 0 120px}
+.pau-detail-panel[open]>.pau-features{padding-bottom:16px}
+.pau-log{margin:0;padding:0;list-style:none}
+.pau-log li{display:flex;gap:10px 24px;flex-wrap:wrap;padding:12px 0;font-size:14px;border-bottom:1px solid var(--pau-line)}
+.pau-log li span{color:#496351}
+.presence-admin-usage .pau-method{align-items:flex-start;gap:16px;padding:16px 0;font-size:13px;color:var(--pau-muted);line-height:1.7}
+.pau-method details{flex:1}
+.pau-method summary{font-weight:760}
+.pau-method p+p{margin-top:6px}
+@media(min-width:981px) and (max-width:1200px){
+  #adminUsageRoot.presence-admin-usage{padding-left:18px}
+}
+.pau-graph .pau-axis span:only-child{margin:auto}
+@container (max-width:760px){
+  .presence-admin-usage .pau-overview{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
+  .presence-admin-usage .pau-options{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}
+}
+@container (max-width:540px){
+  .presence-admin-usage .pau-head{grid-template-columns:minmax(0,1fr) 84px;padding:0 0 10px}
+  .presence-admin-usage .pau-head-copy{display:block}
+  .presence-admin-usage .pau-head p{font-size:12px;letter-spacing:-.035em;margin-top:0}
+  .presence-admin-usage .pau-room-art{width:84px;grid-column:auto;grid-row:auto}
+  .presence-admin-usage .pau-actions,.presence-admin-usage .pau-filters{width:100%;display:flex}
+  .presence-admin-usage .pau-toolbar button{padding:0 4px}
+  .presence-admin-usage .pau-metrics{padding:16px 0;border-radius:14px;margin:12px 0}
+  .presence-admin-usage .pau-metrics article:nth-child(n){text-align:center;padding:0 4px}
+  .presence-admin-usage .pau-metrics article:nth-child(n)>span{font-size:13px}
+  .presence-admin-usage .pau-metrics article:nth-child(n)>strong{font-size:clamp(17px,6cqi,24px)}
+  .presence-admin-usage .pau-metrics small{font-size:12px;margin-left:2px}
+  .presence-admin-usage .pau-card h3,.pau-detail-panel>summary{font-size:17px}
+  .presence-admin-usage .pau-readout{gap:12px}
+  .presence-admin-usage .pau-method{flex-wrap:wrap}
+  .presence-admin-usage .pau-metrics article.pau-large-count>strong{font-size:clamp(15px,4.5cqi,20px)}
+  .presence-admin-usage .pau-metrics:has(.pau-wide-count){grid-template-columns:1fr;padding:5px 16px}
+  .presence-admin-usage .pau-metrics:has(.pau-wide-count) article:nth-child(n){display:flex;align-items:center;justify-content:space-between;border:0;padding:6px 0}
+  .presence-admin-usage .pau-metrics:has(.pau-wide-count) article:nth-child(n)>strong{margin:0;font-size:19px}
+}

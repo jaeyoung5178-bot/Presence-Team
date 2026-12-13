@@ -109,6 +109,7 @@
   }
 
   function actionIcon(action){
+    if(action==='adminusage')return '<svg class="pah-action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-4m5 4V6m5 10V9"/></svg>';
     var paths={'birthday':'<path d="M4 11h16v10H4zM4 15c2 3 4-3 6 0s4-3 6 0 4-3 4 0M8 11V7m4 4V6m4 5V7M8 4v1m4-3v2m4 0v1"/>','recap-repair':'<path d="M5 8a7 7 0 1 1-1 8M5 3v5h5"/><path d="m9 13 2 2 4-4"/>','survey':'<path d="M8 4H5v17h14V4h-3M9 2h6v4H9zM8 11h8M8 15h6"/>','new-member':'<circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 12-5m5-1v8m-4-4h8"/>','permissions':'<path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6z"/><path d="m8 11 3 3 5-6"/>','departed':'<path d="M10 4H4v16h6m4-12 4 4-4 4m-6-4h14"/>','approvals':'<circle cx="9" cy="7" r="4"/><path d="M2 21v-3a7 7 0 0 1 11-6m2 5 3 3 5-6"/>'};
     paths.recap='<path d="M6 3h9l4 4v14H5V3zM14 3v5h5M8 12h8M8 16h5"/>';
     return '<svg class="pah-action-icon" viewBox="0 0 24 24" aria-hidden="true">'+(paths[action]||paths.permissions)+'</svg>';
@@ -322,6 +323,7 @@ function bindRepair(root){
   function runAction(action) {
     var actor = currentActor();
     if (!isAuthorized(actor) || !session.actor || actor.uid !== session.actor.uid) return;
+    if (action === 'adminusage') { navigate('adminusage'); return; }
     if (['sale','tlhome','profithub','tlmanager'].includes(action) && global.PresenceAdminAccess?.isService?.(actor)) { navigate(action); return; }
     if (action === 'birthday') { navigate('events'); return; }
     if (action === 'promotion-campaign') { window.PresencePromotionCampaignController?.openAdmin(); return; }
@@ -453,6 +455,7 @@ function bindRepair(root){
       '</div>' +
       '<div class="pah-section-head"><div><span>QUICK OPERATIONS</span><h3>자주 쓰는 관리 업무</h3></div><p>한 번의 클릭으로 기존 관리 화면을 엽니다.</p></div>' +
       '<div class="pah-actions" aria-label="관리자 빠른 실행">' +
+        actionCard('adminusage','DATA','이용 통계','방문자 수와 접속 시간대, 팀원별로 자주 쓰는 기능을 확인합니다.','') +
         (global.PresenceAdminAccess?.isService?.(actor) ?
           actionCard('sale','01','팀원 결과 대리 입력','날짜와 팀원을 고르고 미입력 건을 채우거나 기존 실적을 수정합니다.','') +
           actionCard('profithub','02','전체 실적 조회','기간별 수치와 팀원별 세일즈를 비교합니다.','') +

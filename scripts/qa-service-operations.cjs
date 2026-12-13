@@ -40,6 +40,20 @@ fs.mkdirSync(out,{recursive:true});
      DB.set=DB.update=DB.remove=DB.push=async()=>{};
      DB.tx=async(path,fn)=>{const v=fn(opsData[path]||null);if(!v)return {committed:false};opsData[path]=v;opsWrites.push({path,v});return {committed:true,snapshot:v};};
      autoSyncCell=sendSaleToSheet=startAutoPull=()=>{};
+     window.statReads=0;
+     DB.getUsageDays=async(first,last)=>{
+       window.statReads++;
+       const data={};
+       for(let i=Number(first);i<=Number(last);i++){
+         const visit=(hour,n,feature)=>({v:1,dayIndex:i,firstSeen:i*86400000+(hour-9)*3600000,lastSeen:i*86400000+(hour-9)*3600000+300000,pageViews:n,features:{[feature]:n}});
+         const day={ic:{a:visit(9,2,'sale'),b:visit(17,3,'recaplab')},svc:{a:visit(13,1900,'adminhome')}};
+         if(i%3!==1)day.umqn54ujf={a:visit(9,2,'tlhome')};
+         if(i%3!==2)day.umqna7jpj={a:visit(10,4,'profithub'),b:visit(19,1,'sale')};
+         if(i%2)day.admin={a:visit(20,3,'setupkit')};
+         data[i]=day;
+       }
+       return data;
+     };
      if(role==='service'){
        DB.login=async(id,proof)=>{
          if(id!=='testbot'||proof!==hash('fixture-only-current'))return null;
@@ -72,6 +86,49 @@ fs.mkdirSync(out,{recursive:true});
      await p.screenshot({path:out+'/'+role+'-'+width+'-'+name+'.png'});
    }
    await check('home');
+   if(admin){
+     if(role==='admin')await p.evaluate(()=>goTab('adminhome'));
+     await p.locator('[data-pah-action=adminusage]').click();
+     await p.waitForSelector('.pau-graph');
+     await check('statistics');
+     assert.equal(await p.locator('.pau-metrics article strong').first().textContent(),'4명');
+     assert.equal(await p.locator('.pau-hours li').count(),24);
+     assert(await p.locator('.pau-room-art').evaluate(img=>img.complete&&img.naturalWidth>0));
+     const plot=p.locator('[data-usage-daily]');
+     await plot.click({position:{x:2,y:65}});
+     assert.equal(await p.locator('[data-usage-date]').inputValue(),await p.locator('[data-usage-date] option').first().getAttribute('value'));
+     assert(await p.locator('.pau-toolbar button, .pau-readout select').evaluateAll(nodes=>nodes.every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44)));
+     assert(!(await p.locator('#adminUsageRoot').textContent()).includes('testbot'));
+     await p.locator('[data-usage-expand]').click();
+     await p.locator('[data-usage-filter=role]').selectOption('IC');
+     await p.locator('[data-usage-filter=feature]').selectOption('sale');
+     await p.locator('[data-usage-filter=hour]').selectOption('9');
+     await check('filters');
+     assert.equal(await p.locator('.pau-metrics article strong').nth(1).textContent(),'7회');
+     await p.locator('[data-usage-filter=person]').selectOption('ic');
+     await p.locator('[data-usage-filter=day]').selectOption({index:1});
+     assert.equal(await p.locator('.pau-metrics article strong').nth(1).textContent(),'1회');
+     await p.locator('[data-usage-filter=day]').selectOption('');
+     await p.locator('[data-pau-person=ic]').click();
+     assert(await p.locator('.pau-visit-table').isVisible());
+     await p.locator('[data-usage-expand]').click();
+     assert.equal(await p.locator('[data-usage-filter]').count(),0);
+     assert.equal(await p.locator('.pau-metrics article strong').first().textContent(),'4명');
+     await p.locator('[data-pau-days="1"]').click();
+     await p.waitForSelector('.pau-graph');
+     assert.equal(await p.locator('.pau-numbers tbody tr').count(),1);
+     assert.equal(await p.evaluate(()=>statReads),2);
+     await p.locator('[data-usage-back]').click();
+     await p.evaluate(()=>{history.replaceState(null,'','?open=adminusage');enterApp();});
+     await p.waitForSelector('.pau-graph');
+     assert.equal(await p.evaluate(()=>curTab),'adminusage');
+     await p.locator('[data-usage-back]').click();
+   }else{
+     await p.evaluate(()=>goTab('adminusage'));
+     assert.equal(await p.evaluate(()=>statReads),0);
+     assert.equal(await p.locator('#adminUsageRoot').textContent(),'');
+     assert.equal(await p.locator('[data-pah-action=adminusage]').count(),0);
+   }
    if(role==='service'){
      await p.locator('[data-pah-action=sale]').first().waitFor();
      const nav=key=>p.locator('[data-service-tab='+key+']');
