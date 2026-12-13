@@ -31,6 +31,10 @@ async function seed(){const r=await req('PUT','',initial,'seed');assert.equal(r.
   await check('verified service reads owner-only usage','GET','presenceUsageDays',undefined,true);
   await check('normal member cannot manage team','PUT','managers',['member'],false,'memberAuth');
   await check('forged role/service flag is not admin','PUT','managers',['member'],false,'forgedAuth');
+  await check('member cannot self-mark as service','PUT','users/member/serviceAccount',true,false,'memberAuth');
+  await check('member cannot self-hide from roster','PUT','users/member/excludeFromRoster',true,false,'memberAuth');
+  await check('signup cannot forge service markers','PUT','users/newAuth',{uid:'newAuth',id:'new',name:'new',loginKey:'new',role:'IC',status:'pending',serviceAccount:true,excludeFromRoster:true},false,'newAuth');
+  await check('ordinary signup remains available','PUT','users/newAuth',{uid:'newAuth',id:'new',name:'new',loginKey:'new',role:'IC',status:'pending'},true,'newAuth');
   await check('service reads own grant','GET','serviceAdminAccess/svc',undefined,true);
   await check('service cannot read all grants','GET','serviceAdminAccess',undefined,false);
   await check('member cannot inspect service grant','GET','serviceAdminAccess/svc',undefined,false,'memberAuth');

@@ -4478,15 +4478,18 @@ const FOUNDER = {uid:'admin', name:'', id:''};
 const TEST_BOTS=['testbot1','testbot2','testbot3','test1','test2','test3','테스터','테스트','tester'];
 function isTestName_(s){s=(s||'').toLowerCase().replace(/\s/g,'');return TEST_BOTS.includes(s);}
 function isTestBot(u){return !!(u&&(u.test===true||isTestName_(u.name)||isTestName_(u.id)));}
+function isServiceAccountProfile(u){return !!(u&&u.serviceAccount===true);}
+function accountRoleLabel(u){return isServiceAccountProfile(u)?'':String(u&&(ROLE_LABEL[u.role]||u.role)||'');}
 function isRosterExcludedAccount(u){return !!u&&(u.serviceAccount===true||u.excludeFromRoster===true||isTestBot(u));}
 function isReadOnlyTestBot(u){return !!u&&(isTestBot(u)||u.serviceAccount===true)&&!isServiceWorkspaceAdmin(u);}
-function meIsBot(){return isReadOnlyTestBot(me);}
+function meIsBot(){return isReadOnlyTestBot(me)&&!isServiceAccountProfile(me);}
 function canonBot(id){id=(id||'').toLowerCase().replace(/\s/g,'');if(id==='test1')return 'testbot1';if(id==='test2')return 'testbot2';if(id==='test3')return 'testbot3';return id;}
 function testBotObj(id){var c=canonBot(id);var role=(c==='testbot2')?'LR':'IC';return {uid:c,name:c,id:c,role:role,status:'active',surveys:{},test:true,obs:(c==='testbot3'),createdAt:0,lastLogin:Date.now()};}
 function testbot1Obj(){return testBotObj('testbot1');}
 function botSurveyKey(){if(!me)return 'IC';return (me.role==='LR')?'LR':(me.role==='TL')?'TL':'IC';}
 function skipSurveyTest(){if(!(me&&isRosterExcludedAccount(me)))return;toast('테스트봇 — 설문 생략하고 입장합니다');enterApp();}
 function botPromote(){
+  if(isServiceAccountProfile(me))return;
   if(!meIsBot())return;
   var order=['IC','LR','TL','AOP','O'];var i=order.indexOf(me.role);var nx=order[(i+1)%order.length];
   me.role=nx;
@@ -4764,7 +4767,7 @@ async function recapStudioResolveAssignment(uid,pay,month,requireMonth){
   const scoped=recapStudioScopedTeam(me);if(scoped&&weekly.teamKey!==scoped)throw Object.assign(new Error('Requested member is outside the exact TL team'),{code:'recap/team-scope'});return weekly;
 }
 let SURVEY_EXEMPT=[];
-function isSurveyExempt(name){return SURVEY_EXEMPT.map(s=>s.replace(/\s/g,'')).includes((name||'').replace(/\s/g,''))}
+function isSurveyExempt(name){const key=String(name||'').replace(/\s/g,'');if(SURVEY_EXEMPT.map(s=>s.replace(/\s/g,'')).includes(key))return true;try{return Object.values(state.users||{}).some(u=>u&&u.serviceAccount===true&&String(u.name||'').replace(/\s/g,'')===key)||!!(me&&me.serviceAccount===true&&String(me.name||'').replace(/\s/g,'')===key);}catch(e){return false;}}
 const reqSurvey=(r,name)=>{if(name&&isSurveyExempt(name))return null;if(r==='IC')return 'IC';if(r==='LR')return 'LR';if(['TL','AOP','OP','O'].includes(r))return 'TL';return null;};
 
 function applyPrivateConfig(c){
@@ -5094,9 +5097,9 @@ function promotionSurveyLink(invite){
 function promotionToken(){
   try{return crypto.randomUUID().replace(/-/g,'')}catch(e){return String(Date.now())+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)}
 }
-function buildPromotionInvite(u,role,key){return {uid:u.uid,name:u.name||'',role:role,surveyKey:key,token:promotionToken(),status:'pending',createdAt:Date.now(),createdBy:(me&&me.uid)||u.uid,completedAt:0};}
+function buildPromotionInvite(u,role,key){if(u&&u.serviceAccount===true)return null;return {uid:u.uid,name:u.name||'',role:role,surveyKey:key,token:promotionToken(),status:'pending',createdAt:Date.now(),createdBy:(me&&me.uid)||u.uid,completedAt:0};}
 function promotionRecords(){
-  const out=[];Object.keys(state.promotionSurveys||{}).forEach(uid=>Object.keys(state.promotionSurveys[uid]||{}).forEach(key=>{const r=state.promotionSurveys[uid][key];if(r&&r.uid&&SURVEYS[r.surveyKey])out.push(r)}));
+  const out=[];Object.keys(state.promotionSurveys||{}).forEach(uid=>{if(((state.users||{})[uid]||{}).serviceAccount===true)return;Object.keys(state.promotionSurveys[uid]||{}).forEach(key=>{const r=state.promotionSurveys[uid][key];if(r&&r.uid&&SURVEYS[r.surveyKey])out.push(r)});});
   return out.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
 }
 function pendingPromotionSurveyInvites(){
@@ -5109,6 +5112,7 @@ function clearPromotionSurveyQuery(){
   try{const u=new URL(location.href);u.searchParams.delete('promotionSurvey');history.replaceState(history.state,'',u.pathname+(u.search?u.search:'')+(u.hash||''));}catch(e){}
 }
 async function ensurePromotionInvite(u){
+  if(u&&u.serviceAccount===true)return null;
   const key=reqSurvey(u&&u.role,u&&u.name);if(!u||!key||!SURVEYS[key])return null;
   let current=promotionInviteFor(u.uid,key);
   if(!current&&LIVE){try{current=await DB.get('promotionSurveys/'+u.uid+'/'+key);}catch(e){console.warn('[promotion invite read]',e&&e.code||e)}}
@@ -5166,6 +5170,7 @@ function openPromotionSurveyInvite(uid,key,token){
   showPromotionInfo(rec,'target');
 }
 function openPromotionSurveyForm(uid,key,token){
+  if(isServiceAccountProfile(me)){toast('관리용 계정은 팀원 설문에 참여하지 않습니다');return;}
   const rec=promotionInviteFor(uid,key);if(!me||me.uid!==uid||!rec||rec.token!==token||rec.status!=='pending'){toast('대상자 본인만 참여할 수 있어요');return}
   closeModal('promotionSurveyModal');surveySubmitInFlight=false;authState.view='survey';authState.surveyKey=key;authState.surveyCtx='promotion';authState.promotionUid=uid;authState.promotionToken=token;authState.sel={};renderAuth();
 }
@@ -5174,6 +5179,7 @@ function closePromotionSurveyForm(){
   const gate=document.getElementById('authGate');if(gate){gate.classList.add('hidden');gate.setAttribute('aria-hidden','true')}clearPromotionSurveyQuery();toast('설문은 알림이나 관리자에게 받은 링크에서 언제든 작성할 수 있어요');
 }
 async function maybeShowPromotionSurveyPopup(){
+  if(isServiceAccountProfile(me))return;
   if(!me||!document.body.classList.contains('app-on')||window.__promotionPopupBusy)return;
   window.__promotionPopupBusy=true;
   try{
@@ -5773,6 +5779,7 @@ function pickOpt(el,qid,multi,max){
   else{if(cur.length>=max){toast(`최대 ${max}개까지 선택할 수 있어요`);return}el.classList.add('sel');authState.sel[qid]=[...cur,val]}
 }
 async function submitSurvey(){
+  if(isServiceAccountProfile(me)){toast('관리용 계정은 팀원 설문에 참여하지 않습니다');return;}
   if(surveySubmitInFlight)return;
   const key=authState.surveyKey,S=SURVEYS[key],ans={};
   for(const q of S.q){
@@ -5884,6 +5891,7 @@ async function renderPresenceAdminUsage(){const h=document.getElementById('admin
 
 function enterApp(){
   document.body.classList.remove('presence-recap-lab-route');
+  const serviceHome=isServiceWorkspaceAdmin(me);
   const tlFast=isTlHomeUser(me);
   const teamWeeklyRequested=(location.hash==='#teamweeklyrecap'||new URLSearchParams(location.search).get('open')==='teamweeklyrecap')&&isTlHomeUser(me);
   const profitRecapRequested=(location.hash==='#profitrecap'||new URLSearchParams(location.search).get('open')==='profitrecap')&&canProfitRecap(me);
@@ -5905,7 +5913,7 @@ function enterApp(){
   document.body.classList.toggle('can-daily',canDaily(me));
   document.body.classList.toggle('is-bot',meIsBot());
   document.getElementById('mePillNm').textContent=me.name;
-  document.getElementById('mePillRole').textContent=me.role;
+  const rolePill=document.getElementById('mePillRole');rolePill.textContent=isServiceAccountProfile(me)?'':me.role;rolePill.hidden=isServiceAccountProfile(me);rolePill.style.display=isServiceAccountProfile(me)?'none':'';
   paintMePill();renderBell();
   document.getElementById('greet').innerHTML=`안녕하세요, <b>${esc(me.name)}</b>님 👋`;
   // prefill name fields
@@ -5919,12 +5927,12 @@ function enterApp(){
     window.__booting=false;buildRail();tlhSubscribe();goTab(adminUsageRequested?'adminusage':recapLabRequested?'recaplab':'profitrecap');try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
   }
   if(tlFast){
-    window.__booting=false;buildRail();tlhSubscribe();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':(window.PresenceWorkspace?'home':'tlhome'));renderTLHome();startAutoPull();subCbjournal();
+    window.__booting=false;buildRail();tlhSubscribe();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':serviceHome?'adminhome':(window.PresenceWorkspace?'home':'tlhome'));renderTLHome();startAutoPull();subCbjournal();
     try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}
     setTimeout(function(){try{renderAll();if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();}catch(e){console.warn('[deferred app render]',e);}},80);
   }else{
     window.__booting=true; try{loadBarStart();}catch(e){}
-    buildRail();renderAll();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':'home');startAutoPull();subCbjournal();
+    buildRail();renderAll();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':serviceHome?'adminhome':'home');startAutoPull();subCbjournal();
     const bootActor=me.uid,bootStarted=performance.now();
     function finishReadyHome(){
       if(!me||me.uid!==bootActor)return;
@@ -8095,6 +8103,7 @@ function farmGiftPickerHTML(){
 }
 
 function maybeDemoFarmGift(){
+  if(isServiceAccountProfile(me))return;
   try{
     if(!me||!isFounder(me))return;
     if(lsGet('presence_demo_farmgift'))return;
@@ -9697,12 +9706,13 @@ function mbDeleteAcct(){if(!mbName||!(me&&isFounder(me)))return;var u=userByName
 
 function renderMember(){
   var name=mbName;if(!name)return;var E=esc,u=userByName(name),d=dossierOf(name);
-  var role=u?u.role:roleOf(name),roleLbl=ROLE_LABEL[role]||role,ten=mbTenure(name),team=d.teamName||'',up=d.upline||'';
+  var role=u?u.role:roleOf(name),roleLbl=u?accountRoleLabel(u):(ROLE_LABEL[role]||role),ten=isServiceAccountProfile(u)?null:mbTenure(name),team=d.teamName||'',up=d.upline||'';
   var hd=document.getElementById('mbHead');
   hd.innerHTML='<span class="av" style="background:'+avColor(name)+'">'+avInner(name)+'</span>'
-    +'<div class="who"><div class="nm">'+E(name)+'<span class="rk">'+E(roleLbl)+'</span></div>'
+    +'<div class="who"><div class="nm">'+E(name)+(roleLbl?'<span class="rk">'+E(roleLbl)+'</span>':'')+'</div>'
     +'<div class="sub">'+(team?'🏷️ <b>'+E(team)+'</b>':'')+(up?'<span>· 상위 '+E(up)+'</span>':'')+((ten&&ten.days!=null)?'<span>· 📅 근무 '+ten.days+'일차</span>':'')+((ten&&ten.leaderHit)?'<span>· 🎖️ 리더힛 '+E(ten.leaderHit)+'</span>':'')+'</div></div>'
     +'<button class="x" aria-label="닫기" onclick="closeMember()">×</button>';
+  if(isServiceAccountProfile(u)){mbOrgEdit=null;document.getElementById('mbFoot').classList.remove('mb-org-actions');document.getElementById('mbBody').innerHTML='<div class="mb-card mb-mhint">관리용 계정입니다. 직급·첫 필드·가입 및 승진 설문·근무 기록의 대상이 아니며 팀원 명단과 집계에 포함되지 않습니다.</div>';document.getElementById('mbFoot').innerHTML='<button class="sheet" onclick="closeMember()">닫기</button>';return;}
   if(mbOrgEdit&&mbOrgEdit.name===name&&mbCanCoach()){mbRenderOrgEditor(false);return;}
   mbOrgEdit=null;document.getElementById('mbFoot').classList.remove('mb-org-actions');
   var a=(u&&u.surveys)?surveyMerged(u):{},h='';
@@ -9908,13 +9918,13 @@ function memberSurveyFullHTML(u){
 }
 function memberCardHTML(name){
   var E=esc,u=userByName(name),d=dossierOf(name);
-  var role=ROLE_LABEL[roleOf(name)]||roleOf(name),ten=mbTenure(name),a=(u&&u.surveys)?surveyMerged(u):{};
+  var role=u?accountRoleLabel(u):(ROLE_LABEL[roleOf(name)]||roleOf(name)),ten=isServiceAccountProfile(u)?null:mbTenure(name),a=(u&&u.surveys)?surveyMerged(u):{};
   var ck=curMonthKey(),pk=prevMonthKey(),cm=mbMonth(name,ck),pm=mbMonth(name,pk),sub=mbSubteam(name);
   function items(o,one){o=o||{};var ids=Object.keys(o).sort(function(x,y){return (o[y].t||0)-(o[x].t||0);});if(!ids.length)return '<div class="p-item" style="color:#999">기록 없음</div>';
     return ids.map(function(id){var x=o[id];if(one)return '<div class="p-item"><span class="m">'+E(x.date||'')+' · '+E(x.by||'')+'</span><br><b>'+E(x.topic||'')+'</b>'+(x.note?'<br>'+E(x.note):'')+'</div>';
       var dt=x.t?new Date(x.t):null,ds=dt?((dt.getMonth()+1)+'/'+dt.getDate()):'';return '<div class="p-item"><span class="m">'+E(x.by||'')+' '+ds+'</span><br>'+E(x.text||'')+'</div>';}).join('');}
   function sb(lbl,o){return '<span class="p-stat">'+lbl+'<b>'+o.sales+' pcs</b>'+o.days+'일 · AVG '+(o.avg?o.avg.toFixed(1):'-')+(o.income?' · '+E(o.income):'')+(o.rej!=null&&o.rej!==''?' · 리젝 '+E(String(o.rej)):'')+'</span>';}
-  var html='<div class="p-card"><div class="p-hd"><h1>'+E(name)+' · '+E(role)+'</h1><div class="p-meta">팀: '+E(d.teamName||'-')+(d.upline?' · 상위: '+E(d.upline):'')+((ten&&ten.days!=null)?' · 근무 '+ten.days+'일차 (시작 '+E(ten.join)+')':'')+((ten&&ten.leaderHit)?' · 리더힛 '+E(ten.leaderHit):'')+' · 출력 '+new Date().toLocaleDateString('ko-KR')+'</div></div>';
+  var html='<div class="p-card"><div class="p-hd"><h1>'+E(name)+(role?' · '+E(role):'')+'</h1><div class="p-meta">팀: '+E(d.teamName||'-')+(d.upline?' · 상위: '+E(d.upline):'')+((ten&&ten.days!=null)?' · 근무 '+ten.days+'일차 (시작 '+E(ten.join)+')':'')+((ten&&ten.leaderHit)?' · 리더힛 '+E(ten.leaderHit):'')+' · 출력 '+new Date().toLocaleDateString('ko-KR')+'</div></div>';
   html+='<h2>기본 정보</h2><div class="p-grid">'+((function(){var _jn=((typeof miInfo==='function'?miInfo(name):{})||{}).join||a.firstField||'';return _jn?'<div><b>첫필드</b> '+E(_jn)+'</div>':'';})())+(a.leaderHit?'<div><b>리더힛</b> '+E(a.leaderHit)+'</div>':'')+(a.phone?'<div><b>연락처</b> '+E(a.phone)+'</div>':'')+(a.birth6?'<div><b>생일</b> '+E(a.birth6)+'</div>':'')+(a.email?'<div><b>이메일</b> '+E(a.email)+'</div>':'')+'</div>';
   html+='<h2>최근 결과 (자동 집계)</h2>'+sb(ck.slice(5)+'월',cm)+sb(pk.slice(5)+'월',pm);
   var _prc=(u&&typeof rcRec==='function')?rcRec(u.uid,recruitMonth()):null;
@@ -10330,7 +10340,8 @@ function printPdfOverlay(){
 }
 
 /* ME modal */
-function paintMePill(){const av=document.getElementById('mePillAv');if(!av)return;if(me&&me.photo){av.innerHTML=`<img src="${me.photo}" alt="">`;av.style.background='transparent'}else{av.innerHTML=esc((me&&me.name&&me.name[0])||'?');av.style.background=avColor(me?me.name:'?')}}
+function paintMeAccountRole(){const el=document.getElementById('mePillRole');if(!el)return;const service=isServiceAccountProfile(me);el.textContent=service?'':String(me&&me.role||'');el.hidden=service;el.style.display=service?'none':'';}
+function paintMePill(){paintMeAccountRole();const av=document.getElementById('mePillAv');if(!av)return;if(me&&me.photo){av.innerHTML=`<img src="${me.photo}" alt="">`;av.style.background='transparent'}else{av.innerHTML=esc((me&&me.name&&me.name[0])||'?');av.style.background=avColor(me?me.name:'?')}}
 function renderMePhoto(){const box=document.getElementById('mePhotoArea');if(!box||!me)return;const av=me.photo?`<img src="${me.photo}" style="width:66px;height:66px;border-radius:50%;object-fit:cover;flex:0 0 auto">`:`<span style="width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:27px;color:var(--green-ink);background:${avColor(me.name)};flex:0 0 auto">${esc(me.name[0]||'?')}</span>`;box.innerHTML=`${av}<div style="display:flex;flex-direction:column;gap:7px"><button class="btn ghost sm" onclick="document.getElementById('profilePhotoInput').click()">📷 사진 ${me.photo?'변경':'올리기'}</button>${me.photo?'<button class="btn ghost sm" onclick="removeProfilePhoto()">사진 삭제</button>':''}</div>`}
 function onProfilePhoto(file){if(!file||!me)return;compressImg(file,data=>{me.photo=data;if(LIVE)DB.set('users/'+me.uid+'/photo',data);paintMePill();renderMePhoto();renderAll();toast('프로필 사진을 변경했어요 📷')})}
 function removeProfilePhoto(){if(!me)return;delete me.photo;if(LIVE)DB.set('users/'+me.uid+'/photo',null);paintMePill();renderMePhoto();renderAll();toast('프로필 사진을 삭제했어요')}
@@ -10596,6 +10607,7 @@ function maybeShowGiftPopup(){
   g.popupSeen=true;if(LIVE)DB.set('notifs/'+me.uid,list);
 }
 function maybeShowWelcome(){
+  if(isServiceAccountProfile(me))return;
   if(!me||window._welcomeShown)return;
   const list=myNotifs();const w=list.find(n=>n&&n.type==='welcome'&&n.popup&&!n.popupSeen);
   if(!w)return;window._welcomeShown=true;
@@ -10606,7 +10618,7 @@ function maybeShowWelcome(){
 }
 function closeGiftWin(){closeModal('giftWinModal');}
 function openNotifs(){if(!me)return;renderNotifList();openModal('notifModal');const list=myNotifs();let ch=false;list.forEach(n=>{if(!n.read&&n.type!=='tokengrant'){n.read=true;ch=true}});if(ch){if(LIVE)DB.set('notifs/'+me.uid,list);renderBell()}}
-function openMe(){if(!me)return;document.getElementById('meName').textContent=me.name;document.getElementById('meDesc').textContent=`${ROLE_LABEL[me.role]||me.role||''}${me.id?' · @'+me.id:''}`;renderMePhoto();const done=Object.keys(me.surveys||{}).filter(k=>SURVEYS[k]);document.getElementById('meBody').innerHTML=isFounder(me)?(done.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px">작성한 설문</div>`+done.map(k=>`<div style="margin-bottom:8px"><button class="btn ghost sm" onclick="viewSurvey('${me.uid}','${k}')">${SURVEYS[k].title} 보기</button></div>`).join(''):'<div style="color:var(--faint);font-size:13px">작성한 설문이 없어요</div>'):(done.length?`<div style="color:var(--faint);font-size:12.5px;line-height:1.5">✅ 제출한 설문: ${done.map(k=>esc(SURVEYS[k].title)).join(', ')}<br><span style="color:var(--faint)">설문 내용은 관리자만 열람할 수 있어요</span></div>`:'<div style="color:var(--faint);font-size:13px">작성한 설문이 없어요</div>');var _mv=document.getElementById('meVer');if(_mv)_mv.innerHTML='버전 '+APP_VERSION+' · <button onclick="forceRefresh()" style="background:none;border:none;color:var(--green-soft);font:inherit;font-size:11px;cursor:pointer;padding:0;text-decoration:underline">🔄 최신버전 새로고침</button>';openModal('meModal')}
+function openMe(){if(!me)return;document.getElementById('meName').textContent=me.name;document.getElementById('meDesc').textContent=[accountRoleLabel(me),me.id?'@'+me.id:''].filter(Boolean).join(' · ');renderMePhoto();const done=Object.keys(me.surveys||{}).filter(k=>SURVEYS[k]);document.getElementById('meBody').innerHTML=isServiceAccountProfile(me)?'<div class="mb-mhint">관리용 계정은 직급과 팀원 설문을 사용하지 않습니다.</div>':isFounder(me)?(done.length?`<div style="font-size:12px;color:var(--muted);margin-bottom:6px">작성한 설문</div>`+done.map(k=>`<div style="margin-bottom:8px"><button class="btn ghost sm" onclick="viewSurvey('${me.uid}','${k}')">${SURVEYS[k].title} 보기</button></div>`).join(''):'<div style="color:var(--faint);font-size:13px">작성한 설문이 없어요</div>'):(done.length?`<div style="color:var(--faint);font-size:12.5px;line-height:1.5">✅ 제출한 설문: ${done.map(k=>esc(SURVEYS[k].title)).join(', ')}<br><span style="color:var(--faint)">설문 내용은 관리자만 열람할 수 있어요</span></div>`:'<div style="color:var(--faint);font-size:13px">작성한 설문이 없어요</div>');var _mv=document.getElementById('meVer');if(_mv)_mv.innerHTML='버전 '+APP_VERSION+' · <button onclick="forceRefresh()" style="background:none;border:none;color:var(--green-soft);font:inherit;font-size:11px;cursor:pointer;padding:0;text-decoration:underline">🔄 최신버전 새로고침</button>';openModal('meModal')}
 
 /* modals */
 function openModal(id){const el=document.getElementById(id);if(el)el.classList.add('on')}
@@ -11722,7 +11734,7 @@ function renderHomeDash(){
     goalH='<div class="hd-goal"><div class="hd-goal-top"><span>🎯 '+mn2+'월 팀 목표</span><b>'+ta+' / '+tt+' · '+pct+'%</b></div><div class="hd-goal-bar"><div class="hd-goal-fill" style="width:'+pct+'%"></div></div></div>'; }
   }catch(e){}
   box.innerHTML=
-    '<div class="hd-top"><div class="hd-hi">'+esc(me.name)+'님, '+greetWord()+' 👋</div><div class="hd-date">'+dateStr+' · '+esc(ROLE_LABEL[me.role]||me.role||'')+'</div></div>'+
+    '<div class="hd-top"><div class="hd-hi">'+esc(me.name)+'님, '+greetWord()+' 👋</div><div class="hd-date">'+dateStr+(accountRoleLabel(me)?' · '+esc(accountRoleLabel(me)):'')+'</div></div>'+
     briefH+
     focusH+
     goalH+
@@ -13309,6 +13321,7 @@ function onboardNudge(){
   try{openModal('obNudgeModal');}catch(e){}
 }
 function recallOnboardNotifs(){
+  if(isServiceAccountProfile(me))return;
   if(!me||!isFounder(me)||!state.notifs) return;
   if(lsGet('onboard_recalled_v1')) return;
   var changed=0;
@@ -13321,6 +13334,7 @@ function recallOnboardNotifs(){
   if(changed){ try{renderBell();}catch(e){} if(typeof toast==='function')toast('잘못 발송된 신입 알림을 회수했어요'); }
 }
 function leaderOnboardNudge(){
+  if(isServiceAccountProfile(me))return;
   if(!me) return;
   var pend=[];
   try{ rosterMembers().forEach(function(u){
@@ -18432,13 +18446,13 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <script src="assets/presence-workspace-core.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-promotion-core.js?v=20260928-promotion-plan-13"></script>
 <script src="assets/presence-promotion-planner.js?v=20260928-promotion-journey-14"></script>
-<script src="assets/presence-workspace-v2.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-workspace-v2.js?v=20261213-service-admin2"></script>
 <script src="assets/presence-executive-recap.js?v=20261202-rejection-alignment1"></script>
 <script src="assets/presence-tl-workspace-access.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-tl-workspace.js?v=20261109-winter-polish1"></script>
 <script src="assets/presence-admin-home.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-recap-assignment-periods.js?v=20261111-periods1"></script>
-<script src="assets/presence-promotion-journey.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-promotion-journey.js?v=20261213-service-admin2"></script>
 <script src="assets/presence-public-roster.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-season.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-birthday-cloud.js?v=20261213-service-admin1"></script>
@@ -18450,6 +18464,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
-<script src="assets/presence-renewal.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-renewal.js?v=20261213-service-admin2"></script>
 </body>
 </html>

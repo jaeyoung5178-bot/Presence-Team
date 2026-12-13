@@ -5,7 +5,7 @@ const html=fs.readFileSync(require('node:path').join(__dirname,'../index.html'),
 function between(start,end){const a=html.indexOf(start),b=html.indexOf(end,a);assert(a>=0&&b>a,start);return html.slice(a,b);}
 function line(start){const x=html.split('\n').find(l=>l.startsWith(start));assert(x,start);return x;}
 const base=between('const isFounder=','function canProfitRecap(');
-const observation=['const TEST_BOTS=','function isTestName_(','function isTestBot(','function isRosterExcludedAccount(','function isReadOnlyTestBot(','function memberRosterIsTest('].map(line).join('\n');
+const observation=['const TEST_BOTS=','function isTestName_(','function isTestBot(','function isServiceAccountProfile(','function accountRoleLabel(','function isRosterExcludedAccount(','function isReadOnlyTestBot(','function memberRosterIsTest('].map(line).join('\n');
 function harness(){
   const profiles={admin:{uid:'admin',id:'Presence',name:'대표',role:'AOP',status:'active'},svc:{uid:'svc',id:'testbot',loginKey:'testbot',name:'testbot',role:'AOP',status:'active',serviceAccount:true,excludeFromRoster:true,mustChangePw:false},other:{uid:'other',id:'other',name:'일반',role:'AOP',status:'active'},ic:{uid:'ic',id:'ic',name:'팀원',role:'IC',status:'active'}};
   const data={'users/admin':profiles.admin,'users/svc':profiles.svc,'users/other':profiles.other,'users/ic':profiles.ic,'loginIndex/testbot':'svc','loginIndex/Presence':'admin','loginIndex/other':'other','loginIndex/ic':'ic','serviceAdminAccess/svc':{enabled:true,loginKey:'testbot'}};
@@ -23,6 +23,8 @@ function harness(){
 async function main(){
   let h=harness(),{ctx,profiles}=h;
   ctx.me=profiles.svc;
+  ctx.ROLE_LABEL={AOP:'AOP',IC:'IC'};
+  assert.equal(ctx.accountRoleLabel(profiles.svc),'');assert.equal(profiles.svc.role,'AOP');assert.equal(ctx.accountRoleLabel(profiles.ic),'IC');
   assert.equal(ctx.isWorkspaceAdmin(profiles.svc),false);
   assert.equal(ctx.isWorkspaceAdmin(profiles.other),false,'AOP role alone is not an administrator');
   assert.equal(h.run('isOwnerAccount(me)'),false,'service identity never becomes the founder');
@@ -61,5 +63,11 @@ async function main(){
   h.ctx.setServiceWorkspaceAdminGrant('svc',{enabled:true,loginKey:'testbot'});h.writes.length=0;await assert.rejects(h.ctx.DB.changePassword(h.profiles.admin,'blocked-proof'),/대표/);assert.equal(h.writes.length,0);
   assert(html.includes("const service=me.serviceAccount===true,min=service?12:4;"));assert(html.includes("service&&pw==='0000'"));
   console.log('PASS self password/session proof synchronization, target reset isolation and founder security protection');
+  h=harness();h.ctx.ROLE_LABEL={AOP:'AOP',IC:'IC'};h.ctx.me=h.profiles.svc;h.ctx.SURVEY_EXEMPT=[];h.ctx.SURVEYS={IC:{},TL:{}};h.ctx.promotionToken=()=>{throw Error('service must not create survey token');};
+  vm.runInContext(line('function isSurveyExempt(')+'\n'+line('const reqSurvey=')+'\n'+line('function buildPromotionInvite(')+'\n'+between('async function ensurePromotionInvite(','function continueLogin('),h.ctx);
+  assert.equal(h.ctx.isSurveyExempt('testbot'),true);assert.equal(h.run("reqSurvey('AOP','testbot')"),null);assert.equal(h.ctx.buildPromotionInvite(h.profiles.svc,'AOP','TL'),null);assert.equal(await h.ctx.ensurePromotionInvite(h.profiles.svc),null);assert.equal(h.writes.length,0);
+  vm.runInContext(line('function needsFirstField('),h.ctx);assert.equal(h.ctx.needsFirstField(h.profiles.svc),false);
+  assert(html.includes("serviceHome?'adminhome'"));assert(html.includes("rolePill.hidden=isServiceAccountProfile(me)"));
+  console.log('PASS service has no displayed rank, no personal surveys/first-field onboarding, and defaults to Admin Home');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

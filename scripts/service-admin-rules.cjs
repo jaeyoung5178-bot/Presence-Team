@@ -37,7 +37,8 @@ function transform(input){
   // At the first write grant, preserve the root owner and the service identity.
   // Descendant .write=false cannot revoke a parent .write=true in RTDB.
   const identityStable="newData.exists() && newData.child('uid').val() == data.child('uid').val() && newData.child('id').val() == data.child('id').val() && newData.child('name').val() == data.child('name').val() && newData.child('serviceAccount').val() == true && newData.child('excludeFromRoster').val() == true";
-  users['.write']=`(${users['.write']}) && ($uid != 'admin' || ${OWNER}) && (${OWNER} || !root.child('serviceAdminAccess').child($uid).exists() || (${identityStable}))`;
+  const markerStable="newData.child('serviceAccount').val() == data.child('serviceAccount').val() && newData.child('excludeFromRoster').val() == data.child('excludeFromRoster').val()";
+  users['.write']=`(${users['.write']}) && ($uid != 'admin' || ${OWNER}) && (${OWNER} || (${markerStable})) && (${OWNER} || !root.child('serviceAdminAccess').child($uid).exists() || (${identityStable}))`;
   byId['.write']=`(${byId['.write']}) && ((data.child('uid').val() != 'admin' && newData.child('uid').val() != 'admin') || ${OWNER})`;
   index['.write']=`(${index['.write']}) && ((data.val() != 'admin' && newData.val() != 'admin') || ${OWNER})`;
   rules.serviceAdminAccess={

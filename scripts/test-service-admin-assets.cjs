@@ -87,5 +87,18 @@ async function main(){
   assert(!core.waterLeaders(people,{}, {[service.uid]:{count:30,lastWateredAt:1}}).some(r=>r.uid===service.uid));
   assert.equal(metrics.createTracker({actor:service,getActor:()=>service,db:{update:async()=>{}},storage:{getItem:()=>null,setItem:()=>{}}}).trackFeature('home'),false);
   console.log('PASS public roster, usage totals/tracker and garden rankings exclude service identities by explicit marker');
+
+  const labels=context({E:v=>String(v),avatar:()=>'',teamName:()=> 'Presence'});
+  const identity=internal('presence-workspace-v2.js','function visibleRole(u){','function field(',labels,'identity');
+  const botIdentity=identity(service);assert(botIdentity.includes('testbot'));assert(!botIdentity.includes('AOP'));assert(!botIdentity.includes('IC'));assert(identity(owner).includes('AOP'));
+  labels.accountRoleLabel=u=>u.role;assert(!identity(service).includes('AOP'),'service marker takes precedence over role labels');
+  const progression=context({me:service,actor:()=>progression.me,activeActor:()=>true,Core:{isEligibleRole:()=>true}});
+  const canCreate=internal('presence-promotion-journey.js','function canCreateJourney(){','function adminEditor(){',progression,'canCreateJourney');
+  assert.equal(canCreate(),false);progression.me=leader;assert.equal(canCreate(),true);
+  const saving=context({me:service,actor:()=>saving.me});
+  const savePersonal=internal('presence-workspace-v2.js','async function promotionSave(','function openPromotionPlanner(',saving,'promotionSave');
+  await assert.rejects(()=>savePersonal('plan',{}),/개인 승진 플랜/);
+  assert.equal(service.role,'AOP','internal authorization role is preserved');
+  console.log('PASS testbot identity hides rank; service accounts skip personal promotion participation without removing administrator access');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
