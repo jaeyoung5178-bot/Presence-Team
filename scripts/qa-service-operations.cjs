@@ -19,15 +19,14 @@ fs.mkdirSync(out,{recursive:true});
    });
    await p.goto(base.href,{waitUntil:'domcontentloaded'});
    await p.waitForFunction(()=>window.PresenceWorkspace&&window.PresenceAdminHome&&window.PresenceAdminAccess&&typeof activateServiceMode==='function');
-   await p.addStyleTag({content:'*{animation:none!important;transition:none!important}#authGate,#presenceGameLoader,#presenceEntryLobby,#presenceChristmasIntro,#ffAskModal{display:none!important}'});
+   await p.addStyleTag({content:'*{animation:none!important;transition:none!important}#presenceGameLoader,#presenceEntryLobby,#presenceChristmasIntro,#ffAskModal{display:none!important}'});
    p.on('pageerror',err=>errors.push(err.message));
-   const access=await p.evaluate(role=>{
+   await p.evaluate(role=>{
      const user=(uid,name,role)=>({uid,name,id:uid,status:'active',role});
      const svc={...user('svc','testbot','AOP'),id:'testbot',loginKey:'testbot',serviceAccount:true,excludeFromRoster:true};
      const roster={svc,ic:user('ic','가상팀원','IC'),admin:user('admin','임재영','AOP'),umqn54ujf:user('umqn54ujf','고윤경','TL'),umqna7jpj:user('umqna7jpj','윤채영','TL')};
      me={service:svc,IC:roster.ic,TL:roster.umqn54ujf,admin:roster.admin}[role];
      window.__adminOff=role!=='admin';window.__previewRole=null;
-     if(role==='service')setServiceWorkspaceAdminGrant('svc',{loginKey:'testbot',enabled:true});
      state.users=roster;state.memberInfo={};state.sales={};state.dossier={가상팀원:{upline:'고윤경'},고윤경:{upline:'임재영'},윤채영:{upline:'임재영'}};
      window.__firebaseReady=true;window.__booting=false;
      window.__presenceWorkspaceBaseReady={users:true,sales:true,dossier:true};
@@ -41,11 +40,28 @@ fs.mkdirSync(out,{recursive:true});
      DB.set=DB.update=DB.remove=DB.push=async()=>{};
      DB.tx=async(path,fn)=>{const v=fn(opsData[path]||null);if(!v)return {committed:false};opsData[path]=v;opsWrites.push({path,v});return {committed:true,snapshot:v};};
      autoSyncCell=sendSaleToSheet=startAutoPull=()=>{};
-     document.body.classList.add('app-on','presence-workspace-v2');document.body.classList.toggle('can-mod',isFounder(me));
-     document.getElementById('app').classList.remove('hidden');document.getElementById('authGate').classList.add('hidden');
-     if(role==='service')continueLogin(me,true);else{buildRail();goTab('home');}
-     return [!!isFounder(me),!!canManageTeamRecords(me),!!isTlHomeUser(me),rosterMembers().some(u=>u.name==='testbot')];
+     if(role==='service'){
+       DB.login=async(id,proof)=>{
+         if(id!=='testbot'||proof!==hash('fixture-only-current'))return null;
+         setServiceWorkspaceAdminGrant(svc.uid,{loginKey:'testbot',enabled:true});
+         return svc;
+       };
+       window.serviceGrantStatus='운영 권한을 사용하려면 다시 로그인해 주세요.';
+       continueLogin(me,true);
+     }else{
+       document.body.classList.add('app-on','presence-workspace-v2');document.body.classList.toggle('can-mod',isFounder(me));
+       document.getElementById('app').classList.remove('hidden');document.getElementById('authGate').classList.add('hidden');
+       buildRail();goTab('home');
+     }
    },role);
+   if(role==='service'){
+     assert.equal(await p.locator('#liId').inputValue(),'testbot');
+     assert.equal(await p.locator('#app').isVisible(),false);
+     await p.locator('#liPw').fill('fixture-only-current');
+     await p.locator('#loginSubmitBtn').click();
+     await p.locator('[data-service-tab=sale]').waitFor();
+   }
+   const access=await p.evaluate(()=>[!!isFounder(me),!!canManageTeamRecords(me),!!isTlHomeUser(me),rosterMembers().some(u=>u.name==='testbot')]);
    const admin=['service','admin'].includes(role);
    assert.deepEqual(access,[admin,admin,role!=='IC',false]);
    async function check(name){

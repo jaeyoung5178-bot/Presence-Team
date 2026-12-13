@@ -5245,7 +5245,20 @@ function renderPromotionSurveyAdmin(){
   const rows=pending.concat(all.filter(r=>r.status==='completed').slice(0,5));
   box.innerHTML=rows.length?rows.map(r=>`<div class="promo-admin-row"><div><div class="promo-admin-name">${r.status==='completed'?'✅':'📨'} ${esc(r.name)} · ${esc(ROLE_LABEL[r.role]||r.role||r.surveyKey)}</div><div class="promo-admin-meta">${r.status==='completed'?`완료 ${promoDate(r.completedAt)}`:`대기 중 · 생성 ${promoDate(r.createdAt)}`}</div></div><div class="promo-admin-actions">${r.status==='pending'?`<button class="btn ghost sm" onclick="copyPromotionSurveyLink('${r.uid}','${r.surveyKey}','${r.token}')">링크 복사</button>`:`<button class="btn ghost sm" onclick="viewSurvey('${r.uid}','${r.surveyKey}')">응답 보기</button>`}</div></div>`).join(''):'<div class="empty-row">진행 중인 승진 설문이 없어요</div>';
 }
+function needsServiceSignIn(u){
+  return !!(isServiceAccountProfile(u)&&!u.mustChangePw&&!isServiceWorkspaceAdmin(u));
+}
+function showServiceSignIn(u){
+  // Never open member tools or carry an old login into an elevated workspace.
+  const message=window.serviceGrantStatus||'운영 권한을 확인할 수 없습니다. 다시 로그인해 주세요.';
+  DB.cancelLogin?.();DB.clearProfitRecapSession?.();
+  clearTimeout(postAuthGuardTimer);me=null;
+  authState.view='login';renderAuth();setLoginBusy(false);
+  document.getElementById('liId').value=u.id;
+  authMsg(message,'info');
+}
 function continueLogin(u,isAutoRestore){
+  if(needsServiceSignIn(u)){showServiceSignIn(u);return;}
   if(!isAutoRestore)try{lsSet('presence_lastauth',Date.now());}catch(e){}   /* 실제 인증(비번/Face ID) 시점 — 60일 재인증 기준 */
   /* 승진 설문은 더 이상 로그인 게이트가 아니다. 초대 생성도 로그인 성공을 기다리게 하지 않는다. */
   u.lastLogin=Date.now();if(LIVE)DB.set('users/'+u.uid+'/lastLogin',u.lastLogin);
@@ -11141,7 +11154,6 @@ async function initFirebase(generation){
     /* 웹훅·운영 설정은 로그인 판정에 필요하지 않다. 이를 먼저 기다리면 느린 연결에서
        정상 계정도 로그인 중처럼 오래 보이므로 프로필과 병렬로 받고 도착 즉시 적용한다. */
     cfgRequest.then(v=>applyPrivateConfig(v||{})).catch(e=>console.warn('[login] private config will retry with the next session',e&&e.code?e.code:'failed'));
-    unlocked=true;while(queued.length){const q=queued.shift();if(!q.cancelled)q.off=rawOn(q.path,q.callback,q.error);}
     clearProfitRecapSession();if(typeof recapStudioClearSession==='function')recapStudioClearSession();
     const profile=await within(profileRequest,8000,'user profile');
     let serviceGrant=null;
@@ -11155,7 +11167,7 @@ async function initFirebase(generation){
           window.serviceGrantStatus=!serviceGrant?'운영 권한이 등록되지 않았습니다.':serviceGrant.enabled!==true?'운영 권한이 중지되었습니다.':'계정과 운영 권한 정보를 확인해 주세요.';
           if(serviceGrant)break;
         }catch(err){
-          window.serviceGrantStatus=/permission|denied/i.test(String(err?.code||err?.message))?'저장된 로그인 정보를 확인할 수 없습니다. 새 비밀번호로 다시 로그인해 주세요.':'권한 서버 연결이 지연되고 있습니다. 다시 확인해 주세요.';
+          window.serviceGrantStatus=/permission|denied/i.test(String(err?.code||err?.message))?'테스트봇 운영 권한을 사용하려면 현재 비밀번호로 다시 로그인해 주세요.':'권한 서버 연결이 지연되고 있습니다. 잠시 후 다시 로그인해 주세요.';
         }
       }
     }
@@ -11163,6 +11175,8 @@ async function initFirebase(generation){
     setServiceWorkspaceAdminGrant(uid,serviceGrant);
     activateServiceMode(profile);
     const owner=isWorkspaceAdmin(profile);
+    if(profile?.serviceAccount===true&&!profile.mustChangePw&&!owner)return profile;
+    unlocked=true;while(queued.length){const q=queued.shift();if(!q.cancelled)q.off=rawOn(q.path,q.callback,q.error);}
     if(profile&&profile.serviceAccount===true){
       profitRecapOff.push(rawOn('serviceAdminAccess/'+uid,grant=>{
         if(authGeneration!==loginGeneration)return;
@@ -13819,7 +13833,7 @@ function ftWkRollup(){
    BOOT
    ============================================================ */
 /* ===== 버전 · 자동 업데이트 (PWA 캐시 우회) ===== */
-const APP_VERSION='2026-12-13.service-calendar-v2';
+const APP_VERSION='2026-12-13.service-login-v3';
 let _updPrompted=false,_updBaseSig=null;
 function _updSig(t){ var h=5381,i=t.length; while(i){h=(h*33)^t.charCodeAt(--i);} return (h>>>0).toString(36)+'.'+t.length; }
 function showUpdateBanner(v){
