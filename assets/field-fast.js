@@ -45,6 +45,9 @@
   appId: "1:1056684483470:web:1f50113d410b53458d3adf"
 });
   const auth=authMod.initializeAuth(instance,{persistence:[authMod.indexedDBLocalPersistence,authMod.browserLocalPersistence,authMod.browserSessionPersistence]});
+  // After an interrupted connection, the SDK may prefer JSONP long polling.
+  // Keep script-src restricted. Use the allowed secure socket on every restore.
+  fb.forceWebSockets();
   const db=fb.getDatabase(instance);
   await auth.authStateReady();
   const ref=p=>fb.ref(db,p);
