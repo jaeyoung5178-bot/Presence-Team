@@ -77,9 +77,23 @@
       resubmits: Number.isFinite(single) && single >= 0 ? number(single) : number(record.resubmitCLCount) + number(record.resubmitSWCount),
     };
   }
+  function payment(record) {
+    if (!record) return 0;
+    return number(record.netPayment ?? (record.payType === 'hourly' ? record.hourlyPay : 0));
+  }
+  function incomeDetail(data) {
+    let hourly = 0, performance = 0, count = 0;
+    (data.rows || []).forEach(row => (row.records || []).forEach(record => {
+      if (!record) return;
+      if (record.payType === 'hourly') { hourly += payment(record); count++; }
+      else performance += payment(record);
+    }));
+    if (!count) return '';
+    return '<div class="ers-chart-exact"><span>세일즈 성과제 <b>' + money(performance) + '</b></span><span>필드 시급제 <b>' + money(hourly) + '</b></span><span>실입금 합계 <b>' + money(hourly + performance) + '</b></span></div>';
+  }
   function rowTotals(rows, pays) {
     const weeklySales = pays.map(function (_, index) { return rows.reduce(function (sum, row) { return sum + number((row.weekly || [])[index]); }, 0); });
-    const weeklyIncome = pays.map(function (_, index) { return rows.reduce(function (sum, row) { return sum + number(((row.records || [])[index] || {}).netPayment); }, 0); });
+    const weeklyIncome = pays.map(function (_, index) { return rows.reduce(function (sum, row) { return sum + payment((row.records || [])[index]); }, 0); });
     const weeklyRejects = pays.map(function (_, index) {
       return rows.reduce(function (sum, row) { const v = recordRejects((row.records || [])[index]); return sum + Math.max(0, v.rejects - v.resubmits); }, 0);
     });
@@ -114,9 +128,9 @@
       const sales = number((row.weekly || [])[index]);
       const days = typeof root.prcWeekSales === 'function' ? number(root.prcWeekSales(row.name, pay).days) : 0;
       return Object.assign({}, row, {
-        fieldDays: days, sales: sales, income: number(record && record.netPayment), rejects: counts.rejects,
+        fieldDays: days, sales: sales, income: payment(record), rejects: counts.rejects,
         resubmits: counts.resubmits, effectiveSales: Math.max(0, sales), rejectRate: sales > 0 ? Math.max(0, counts.rejects - counts.resubmits) / sales * 100 : 0,
-        weekly: [sales], records: [record], savedWeeks: record ? 1 : 0,
+        bond: record && record.payType!=='hourly' ? number(record.bondBalance) : 0, weekly: [sales], records: [record], savedWeeks: record ? 1 : 0,
       });
     }).filter(function (row) { return row.fieldDays || row.sales || row.income || row.rejects || row.resubmits || row.savedWeeks; });
     const summary = rowTotals(rows, [pay]);
@@ -390,7 +404,7 @@
     const line = points.map(function (point) { return point.x.toFixed(2) + ',' + point.y.toFixed(2); }).join(' ');
     const labels = series.labels.map(function (label, index) { return '<text x="' + (left + step * (index + .5)).toFixed(2) + '" y="' + (height - 14) + '" text-anchor="middle">' + esc(label) + '</text>'; }).join('');
     const dots = points.map(function (point, index) { return '<circle cx="' + point.x.toFixed(2) + '" cy="' + point.y.toFixed(2) + '" r="5"><title>' + esc(series.labels[index]) + ' Net ' + point.value + '건</title></circle>'; }).join('');
-    return '<article class="ers-card ers-performance"><div class="ers-card-head"><div><span>WEEKLY PERFORMANCE</span><h3>Net Sales &amp; Actual Income</h3></div><div class="ers-chart-key"><span class="net">Net Sales</span><span class="income">Actual Income</span></div></div><div class="ers-chart-scroll" role="region" tabindex="0" aria-label="주차별 성과 차트, 좌우로 스크롤 가능"><svg class="ers-performance-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="주차별 Net Sales와 Actual Income"><line x1="' + left + '" y1="' + (top + plotH) + '" x2="' + (width - right) + '" y2="' + (top + plotH) + '" class="ers-axis"/>' + bars + '<polyline points="' + line + '" class="ers-net-line"/>' + dots + labels + '</svg></div><div class="ers-chart-exact">' + series.labels.map(function (label, i) { return '<span><b>' + esc(label) + '</b>Net ' + number(series.net[i]).toLocaleString('ko-KR') + '건 · ' + money(series.income[i]) + '</span>'; }).join('') + '</div></article>';
+    return '<article class="ers-card ers-performance"><div class="ers-card-head"><div><span>WEEKLY PERFORMANCE</span><h3>Net Sales &amp; Actual Income</h3></div><div class="ers-chart-key"><span class="net">Net Sales</span><span class="income">Actual Income</span></div></div>' + incomeDetail(data) + '<div class="ers-chart-scroll" role="region" tabindex="0" aria-label="주차별 성과 차트, 좌우로 스크롤 가능"><svg class="ers-performance-svg" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="주차별 Net Sales와 Actual Income"><line x1="' + left + '" y1="' + (top + plotH) + '" x2="' + (width - right) + '" y2="' + (top + plotH) + '" class="ers-axis"/>' + bars + '<polyline points="' + line + '" class="ers-net-line"/>' + dots + labels + '</svg></div><div class="ers-chart-exact">' + series.labels.map(function (label, i) { return '<span><b>' + esc(label) + '</b>Net ' + number(series.net[i]).toLocaleString('ko-KR') + '건 · ' + money(series.income[i]) + '</span>'; }).join('') + '</div></article>';
   }
   function donutLabel(item) {
     if (item.pct < (item.name === 'Net' ? 22 : 18)) return '';

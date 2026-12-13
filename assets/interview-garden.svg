@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 180" fill="none">
+<defs>
+ <linearGradient id="hill"><stop stop-color="#3c806b" stop-opacity="0"/><stop offset="1" stop-color="#408575"/></linearGradient>
+ <linearGradient id="pot" x2=".2" y2="1"><stop stop-color="#d1bdff"/><stop offset="1" stop-color="#7764bf"/></linearGradient>
+ <linearGradient id="leaf" x2="0" y2="1"><stop stop-color="#d0f993"/><stop offset="1" stop-color="#5eb790"/></linearGradient>
+ <path id="star" d="M0-9Q1 0 8 0Q0 1 0 9Q-1 0-8 0Q0-1 0-9" fill="#fff3bd"/>
+</defs>
+<circle cx="297" cy="107" r="93" fill="#a2ffd1" opacity=".065"/>
+<circle cx="297" cy="107" r="81" stroke="#b3ffe0" opacity=".22" stroke-dasharray="2 7"/>
+<path d="M0 148Q83 100 158 126Q239 156 330 100Q396 61 420 83V180H0" fill="url(#hill)"/>
+<path d="M0 172Q173 159 213 135Q274 110 420 149V180H0" fill="url(#hill)"/>
+<ellipse cx="270" cy="161" rx="104" ry="10" fill="#153637" opacity=".54"/>
+<g stroke="#98d895" stroke-width="5" stroke-linecap="round"><path d="M265 103Q265 64 295 45M266 98Q250 74 231 70"/></g>
+<path d="M274 77Q267 28 337 27Q331 85 274 77M256 84Q216 97 198 51Q250 44 256 84" fill="url(#leaf)"/>
+<path d="M281 69L319 39M249 78L213 59" stroke="#488c69" stroke-width="2" stroke-linecap="round"/>
+<path d="M210 101H318L309 146Q307 160 289 161H238Q221 161 219 146Z" fill="url(#pot)"/>
+<rect x="202" y="91" width="124" height="23" rx="11.5" fill="#d4c9ff"/>
+<path d="M213 97H282" stroke="#f2edff" stroke-width="4" stroke-linecap="round"/>
+<g fill="#283043"><ellipse cx="245" cy="132" rx="4" ry="6"/><ellipse cx="282" cy="132" rx="4" ry="6"/></g>
+<path d="M256 136Q264 146 272 136" stroke="#283043" stroke-width="3" stroke-linecap="round"/>
+<path d="M231 139h7m51 0h7" stroke="#ffbac2" stroke-width="5" stroke-linecap="round"/>
+<g transform="translate(166 118) rotate(-12)"><rect x="-29" y="-29" width="58" height="58" rx="17" fill="#b2ed8c"/><path d="M-13 0L-3 10L15-10" stroke="#244e3e" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<use href="#star" x="178" y="43"/><use href="#star" x="357" y="86"/><use href="#star" x="121" y="76"/><use href="#star" x="246" y="27"/>
+<g fill="#ffd181"><circle cx="196" cy="148" r="4"/><circle cx="369" cy="45" r="3"/><circle cx="112" cy="135" r="3"/><circle cx="334" cy="135" r="6"/></g>
+</svg>

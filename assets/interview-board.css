@@ -1,0 +1,249 @@
+.iv{--iv-mint:#a5ec83;--iv-grape:#ab9fff;color:var(--cream,#f2efe8);font-size:14px;line-height:1.5;font-variant-numeric:tabular-nums;margin:16px auto;min-width:0}
+.iv *{box-sizing:border-box}
+.iv-card{padding:21px;border-radius:21px;border:1px solid var(--line,#343d48);background:linear-gradient(145deg,#ffffff05,transparent),var(--card,#232730);margin-bottom:14px;min-width:0}
+.iv-hero{position:relative;isolation:isolate;overflow:hidden;padding:30px;background:radial-gradient(ellipse at top right,#415667,transparent 65%),linear-gradient(118deg,#1b2825,#152330);border-color:#40564e;color:#f2f5ec}
+.iv-hero:before{content:'';position:absolute;inset:0;background:url('interview-garden.svg') right center/auto 100% no-repeat;z-index:-1}
+.iv-hero h2{font:normal clamp(30px,4vw,42px)/1.25 var(--disp,sans-serif);margin:9px 0 14px;letter-spacing:-.045em}
+.iv h3{font-size:17px;letter-spacing:-.025em;margin:0 0 6px;font-weight:750}
+.iv small,.iv p,.iv time{color:var(--muted,#afbbca);font-size:12px}
+.iv .iv-hero small{font:700 10px var(--mono,monospace);letter-spacing:.15em;color:#b6d9c2}
+.iv p{margin:10px 0;line-height:1.7}
+.iv .iv-sync{font-size:12px;color:#c5f6b1}
+.iv-sync:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:8px;box-shadow:0 0 10px currentColor}
+.iv .warn{color:#f6be75}
+.iv-flex,.iv-row,.iv-tools>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.iv button,.iv select,.iv input,.iv a{font:inherit;color:inherit;background:var(--surface,#1b1e25);padding:9px 14px;border:1px solid var(--line,#343d48);border-radius:12px;cursor:pointer;min-width:0;min-height:42px;max-width:100%}
+.iv select,.iv input{font-size:13px;color-scheme:dark}
+.iv button:hover,.iv a:hover{border-color:var(--iv-mint)}
+.iv button:focus-visible,.iv select:focus-visible,.iv input:focus-visible{outline:2px solid #b1dafa;outline-offset:2px}
+.iv button[aria-pressed=true]{background:var(--iv-mint);color:#12250a;font-weight:800}
+.iv-tools{justify-content:flex-start}
+.iv-tools select:last-child{margin-left:auto}
+.iv-grid,.iv-kpis{display:grid;gap:14px;grid-template-columns:1.12fr 1fr;min-width:0}
+.iv-kpis{grid-template-columns:repeat(4,1fr)}
+.iv-kpis strong{display:block;font:700 clamp(20px,3vw,32px) var(--mono,monospace);letter-spacing:-.05em;margin-top:8px}
+.iv-kpis>div:nth-child(1) strong{color:var(--iv-grape)}
+.iv-kpis>div:nth-child(2) strong,.iv em,.iv td:nth-child(3){color:var(--iv-mint);font-style:normal}
+.iv-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:5px;margin:14px 0}
+.iv-days button{border-radius:11px;padding:4px 0;min-height:48px;font-size:12px}
+.iv-days b{display:block;font:600 11px var(--mono,monospace);color:var(--iv-grape);padding-top:2px}
+.iv-days .done{background:#73d88c0e;border-color:#76e0a340}
+.iv-days .now{outline:1px dashed var(--iv-mint)}
+.iv-days [aria-pressed=true] :is(b,em){color:#132b13}
+.iv .iv-pick{font-size:13px;color:inherit;padding-top:8px;border-top:1px solid var(--line)}
+.iv-chart{display:flex;gap:5px;margin:23px 0 16px}
+.iv-chart>div{flex:1;text-align:center;font-size:11px;color:var(--muted,#afbbca);min-width:0}
+.iv-chart>div>div{height:160px;display:flex;align-items:end;justify-content:center;gap:3px;background:repeating-linear-gradient(to top,#98a9b328 0 1px,transparent 1px 25%);margin:7px 0}
+.iv-chart i{width:28%;max-width:23px;background:linear-gradient(#b7acff,#7a70d1);border-radius:7px 7px 2px 2px}
+.iv-chart i+i{background:linear-gradient(#b7f994,#61b956)}
+.iv-scroll{overflow-x:auto}
+.iv table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+.iv td,.iv th{padding:11px 6px;text-align:right;border-bottom:1px solid var(--line,#343d48)}
+.iv th:first-child{text-align:left}
+.iv thead th{color:var(--muted,#afbbca);font-size:12px}
+.iv-rank{display:inline-grid;place-items:center;font:700 11px var(--mono,monospace);height:24px;width:24px;margin-right:8px;color:var(--muted);border-radius:8px}
+.iv-rank.r1,.iv-rank.r2,.iv-rank.r3{color:#14221f;background:#ffd37e;clip-path:polygon(50% 0,98% 24%,92% 75%,50% 100%,8% 75%,2% 24%)}
+.iv-rank.r2{background:#cdddee}.iv-rank.r3{background:#ecad8c}
+.iv .iv-row{padding:11px 0;font-size:13px;border-bottom:1px solid var(--line,#343d48)}
+.iv summary{cursor:pointer}
+@media(max-width:730px){
+.iv-grid{display:block}.iv-kpis{grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:12px}.iv-kpis .iv-card{margin:0}
+.iv-card{padding:15px;border-radius:17px}.iv-hero{padding:22px 16px}.iv-hero:before{background-size:auto 75%;background-position:right -42px top 5px}
+.iv-tools{gap:5px}.iv-tools>div{gap:3px}.iv-tools button,.iv-tools select,.iv-tools input{padding:7px 9px;font-size:12px}
+.iv-days{gap:3px}.iv-days b,.iv-chart small{font-size:10px}.iv-chart>div>div{height:112px}.iv td,.iv th{padding:9px 4px}.iv table{font-size:12px}.iv-rank{margin-right:4px;width:19px;height:20px}
+}
+@media(max-width:420px){.iv-hero:before{background-size:auto 63%;background-position:right -44px top 8px}.iv-hero small{display:block;max-width:130px}.iv-tools select:last-child{margin-left:0}.iv-days b{font-size:9px}.iv .iv-sync{font-size:11px}}
+@media(max-width:480px){
+ .iv-tools{display:grid;grid-template-columns:auto 1fr}
+ .iv-tools select:last-child{width:100%;grid-column:1/-1}
+ .iv-tools input{width:100%}
+ .iv-days b{display:flex;flex-direction:column;font-size:10px}
+ .iv-days button{min-height:55px}
+ .iv-chart small{font-size:9px}
+}
+/* Keep the board in the workbook's dark sales surface. */
+body.presence-renewal #app #m-recruitdaily .sec{padding:clamp(14px,2vw,26px)!important}
+body.presence-renewal #app #interviewBoard{margin:0!important}
+body.presence-renewal #app #m-recruitdaily .perfseg{display:none!important}
+.iv-lab{--card:#20252c;--muted:#b8c5ce;--line:#39414a;--cream:#f6f6ef;color:#f6f6ef;margin:22px 0;min-width:0}
+.iv-lab .iv-card{background:#20252c;color:#f6f6ef}
+@media(min-width:980px){
+ body.presence-renewal #app #rail:has([data-group=recruiting])::before{
+  /* Keep the Home and Recruiting entries under the pointer when the seasonal bow appears. */
+  content:""!important;position:absolute!important;right:22px;top:2px;
+  margin:0!important;width:25px!important;height:clamp(12px,calc(3vh - 7px),19px)!important;
+  min-height:0!important;pointer-events:none;
+  background:transparent url('interview-ribbon.svg') center/contain no-repeat!important;
+ }
+}
+@media(max-width:979px){
+ body.presence-renewal #app #botbar:has([data-group=recruiting]){
+  display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;
+  gap:1px!important;padding:5px 3px max(6px,env(safe-area-inset-bottom))!important
+ }
+ body.presence-renewal #app #botbar:has([data-group=recruiting]) button[data-group]{
+  flex:1 1 0!important;width:auto!important;max-width:none!important;min-width:0!important;
+  font-size:clamp(10px,2.62vw,12px)!important;line-height:1.2!important;letter-spacing:-.35px!important;
+  padding:6px 0!important;gap:4px!important;white-space:nowrap!important
+ }
+ body.presence-renewal #app #botbar button[data-group=recruiting].active,
+ body.presence-renewal #app #botbar button[data-group=recruiting].active .em{
+  background-color:#174b37!important;color:#fffdf4!important
+ }
+}
+@media(max-width:360px){
+ body.presence-renewal #app #botbar:has([data-group=recruiting]) button[data-group=tlmanager]{flex:1.18 1 0!important}
+ .iv-hero:before{background-size:auto 52%;background-position:right -28px top 15px}
+}
+
+/* Recruiting. Reuse the seasonal palette on the workbook's Christmas skin. */
+body:has(#m-recruitdaily.active) #fxCanvas{visibility:hidden!important}
+#interviewBoard .iv-hero{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;min-height:clamp(224px,19vw,300px);background:#103429!important;border:1px solid #244e39!important;padding:clamp(25px,2.8vw,50px);box-shadow:0 8px 20px #2029140d}
+#interviewBoard .iv-hero:before{content:"";inset:0 0 0 auto;z-index:-1;width:76%;background:url('interview-welcome.webp') center 51%/cover no-repeat;mask-image:linear-gradient(to right,transparent 0%,#000 33%)}
+#interviewBoard .iv-hero small{color:#f3d695!important;letter-spacing:.18em;max-width:none}
+#interviewBoard .iv-hero h2{color:#fff9e6!important;font:800 clamp(34px,3.1vw,50px)/1.18 var(--disp,sans-serif);margin:13px 0 0}
+#interviewBoard .iv-hero p{color:#f2eede!important;font-size:15px;margin:7px 0 0}
+#interviewBoard .iv-hero .iv-sync{display:inline-flex;align-items:center;border:1px solid #e9ffdc35;background:#092c24bb;border-radius:20px;padding:6px 12px;margin-top:19px;color:#d2f3bf!important;font-size:11px}
+#interviewBoard .iv-hero .iv-sync.warn{color:#ffcf91!important}
+.iv-kpis{grid-template-columns:repeat(5,minmax(0,1fr))}
+.iv-kpis .iv-card{position:relative;padding:18px 20px}
+.iv-kpis .iv-symbol{position:absolute;top:17px;right:16px;color:var(--iv-mint)}
+.iv-kpis .iv-card:first-child .iv-symbol{color:var(--iv-grape)}
+.iv-kpis .iv-card:nth-child(4) .iv-symbol{color:#bc9f90}
+.iv-kpis .iv-card:last-child :is(.iv-symbol,strong){color:#ffce70}
+.iv-kpis .iv-card small,.iv-period,.iv-row time{font-weight:650}
+.iv-kpis strong{font:800 clamp(23px,2.1vw,36px)/1.18 var(--mono,monospace);white-space:nowrap;letter-spacing:-.045em}
+.iv-tools>div{flex-wrap:nowrap;gap:3px}
+.iv-tools select:last-child{margin:0}
+.iv-tools :is(select,input){flex:1;max-width:240px;min-width:100px}
+.iv-tools select[data-filter=month]{margin-right:auto}
+.iv-split{grid-template-columns:repeat(2,minmax(0,1fr))}
+.iv-split .iv-card{margin-bottom:14px}
+.iv-lab .iv-split{display:block}
+.iv-scroll th:first-child{position:sticky;left:0;z-index:1;background:var(--card,#232730)}
+.iv-scroll .iv-rank{font-style:normal}
+.iv-scroll tfoot{font-weight:bold}
+.iv summary{padding:2px 0}
+.iv summary::marker{color:var(--iv-mint)}
+.iv-legend span{display:inline-flex;align-items:center;margin-right:14px;gap:6px}
+.iv-legend span:before{content:"";width:9px;height:9px;border-radius:3px;background:var(--iv-grape)}
+.iv-legend span+span:before{background:var(--iv-mint)}
+.iv-chart>div>div{height:228px}
+.iv-chart small{white-space:nowrap}
+.iv-chart i{max-width:19px}
+.iv-calendar:has(.iv-days button:nth-child(14):last-child)+section .iv-chart>div>div{height:86px}
+body.presence-christmas #interviewBoard{--iv-grape:#6952a1;--iv-mint:#1b6746;--card:#fffdf8;--line:#e6dece;--muted:#66695c;color:#173c32}
+.presence-christmas #interviewBoard .iv-card:not(.iv-hero){background:#fffdf8!important;color:#193d34!important;border:1px solid #e5decd;box-shadow:0 2px 6px #69431105}
+.presence-christmas #interviewBoard :is(select,input,button,a){color-scheme:light;color:#224936;background:#fffdf8;border-color:#dcd4c2}
+.presence-christmas #interviewBoard :is(select,input,button,a):focus-visible{outline:3px solid #bf8948}
+.presence-christmas #interviewBoard .iv-card:not(.iv-hero) :is(p,small,time),.presence-christmas #interviewBoard .iv-period{color:#586259!important}
+.presence-christmas #interviewBoard .iv-kpis .iv-card:last-child{background:linear-gradient(140deg,#fff9ea,#faf0d5)!important;border-color:#e2c789}
+.presence-christmas #interviewBoard .iv-kpis .iv-card:last-child :is(.iv-symbol,strong){color:#905e19}
+.presence-christmas #interviewBoard .iv-kpis .iv-card:nth-child(4) .iv-symbol{color:#a34752}
+.presence-christmas #interviewBoard .iv-days button{border-color:#e6ddcb}
+.presence-christmas #interviewBoard button.done{background:#eef6e9;border-color:#cbdec6}
+.presence-christmas #interviewBoard button.now{outline:2px solid #af3f46;outline-offset:1px}
+.presence-christmas #interviewBoard .iv-days [aria-pressed=true] :is(b,em){color:#fff1c9}
+.presence-christmas #interviewBoard button[aria-pressed=true]{background:#1d533d!important;color:#fffef0!important;border-color:#1d533d!important}
+.presence-christmas #interviewBoard .iv-calendar{overflow:hidden}
+.presence-christmas #interviewBoard .iv-calendar h3{color:#fff9e7!important;margin:-21px -21px 12px;background:#214e3a url("winter-icons/gold-bell.svg") right 20px center/26px auto no-repeat;border-top:4px solid #9e3442;padding:11px 21px}
+.presence-christmas #interviewBoard .iv-chart i{background:linear-gradient(#a593d3,#745da8)}
+.presence-christmas #interviewBoard .iv-chart i+i{background:linear-gradient(#73b38c,#286b4b)}
+.presence-christmas #interviewBoard .iv-scroll tfoot :is(th,td){background:#f2f5e9}
+.presence-christmas #interviewBoard .iv-scroll tbody tr:hover td{background:#fcf5e5}
+@media(max-width:1250px){
+ .iv-split{display:block}
+ .iv-kpis .iv-card{padding:14px}
+ .iv-kpis .iv-symbol{right:11px;top:14px;width:17px;height:17px}
+}
+@media(max-width:850px){
+ .iv-kpis,.iv-tools{gap:7px}
+ .iv-tools :is(select,input){padding:6px}
+ .iv-kpis .iv-symbol{right:8px;width:15px}
+ .iv-kpis strong{font-size:20px}
+}
+@media(max-width:730px){
+ #interviewBoard .iv-hero{min-height:0;padding:clamp(100px,34vw,234px) 18px 17px}
+ #interviewBoard .iv-hero:before{inset:0 0 auto;width:100%;height:clamp(124px,42vw,282px);mask-image:linear-gradient(#000 65%,transparent)}
+ #interviewBoard .iv-hero h2{font-size:29px;margin:5px 0 0}
+ #interviewBoard .iv-hero small{font-size:9px}
+ #interviewBoard .iv-hero p.iv-welcome{position:absolute;right:17px;bottom:59px;font-size:12px;color:#fff1c8!important}
+ #interviewBoard .iv-hero .iv-sync{margin-top:8px;padding:4px 9px;font-size:10px}
+ .iv-kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .iv-kpis .iv-card{grid-column:span 2;padding:12px}
+ .iv-kpis .iv-card:nth-child(n+4){grid-column:span 3}
+ .iv-kpis strong{font-size:clamp(17px,5vw,23px);margin-top:4px}
+ .iv-kpis .iv-symbol{top:12px;right:10px}
+ .iv-tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ .iv-tools>div,.iv-tools :is(select,input){grid-column:span 2;min-width:0;max-width:100%;width:100%}
+ .iv-tools>div,.iv-tools :is(select[data-filter=month],input){grid-column:span 3}
+ .iv-tools>div>button{flex:1;padding:6px}
+ .iv-tools>div>button,.iv-tools :is(select,input){min-height:40px;font-size:12px}
+ .iv-chart>div>div{height:135px}
+ .presence-christmas #interviewBoard .iv-calendar h3{margin:-15px -15px 12px;padding:9px 15px}
+ .iv .iv-pick{font-size:11px}
+ .iv td,.iv th{padding:10px 4px}
+ .iv thead th{font-size:11px}
+ .iv td,.iv th{font-size:11px}
+ .iv .iv-scroll{scrollbar-width:thin}
+}
+@media(max-width:360px){
+ #interviewBoard .iv-hero p.iv-welcome{display:none}
+ .iv-kpis .iv-symbol{width:13px;height:13px;right:6px}
+ .iv-kpis .iv-card{padding:10px 8px}
+}
+body:has(#m-recruitdaily.active) :is(#fxCanvas,#presenceWinterCanvas){visibility:hidden!important;opacity:0!important}
+@media(max-width:730px){
+ #interviewBoard .iv-tools select[data-filter=channel]{grid-column:span 2;margin-left:0}
+ #interviewBoard .iv-tools :is(select,input){font-size:12px!important;padding-inline:6px!important}
+}
+
+/* Channel badges and direction controls */
+#interviewBoard .iv-source-title{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px;margin:5px 2px 10px}
+#interviewBoard .iv-source-title h3{margin:0}
+#interviewBoard .iv-source-title small{color:var(--muted);font-size:11px}
+#interviewBoard .iv-sources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+#interviewBoard .iv-sources:has(.iv-source-unknown){grid-template-columns:repeat(5,minmax(0,1fr))}
+#interviewBoard .iv-source{border-radius:17px;display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:14px;line-height:1.35;min-width:0;background:var(--card,#232730);color:inherit;border:1px solid var(--line,#343d48);transition:box-shadow .18s,transform .18s}
+#interviewBoard .iv-source:hover{box-shadow:0 3px 10px #153e2914;transform:translateY(-2px)}
+#interviewBoard .iv-source[aria-pressed=true]{background:var(--iv-mint);color:#182312}
+#interviewBoard .iv-source i{flex:none;width:42px;height:42px;background:center/cover no-repeat}
+#interviewBoard .iv-source b{font-weight:800;font-size:15px;display:block;margin-bottom:4px}
+#interviewBoard .iv-source span span{display:block;white-space:nowrap;font-size:12px;opacity:.9}
+#interviewBoard .iv-source span strong{font-size:13px}
+#interviewBoard .iv-drill summary{font-weight:750}
+#interviewBoard .iv-scroll th:first-child{background:var(--card,#232730)}
+#interviewBoard .iv-drill .iv-scroll th:first-child{position:static}
+@media(max-width:1270px){
+ #interviewBoard .iv-source{gap:7px;padding:11px}
+ #interviewBoard .iv-source i{width:34px;height:34px}
+ #interviewBoard .iv-source b{font-size:13px}
+ #interviewBoard .iv-source span span{font-size:11px}
+ #interviewBoard .iv-source span strong{font-size:12px}
+ #interviewBoard .iv-sources{gap:8px}
+ #interviewBoard .iv-sources:has(.iv-source-unknown) .iv-source{flex-direction:column;text-align:center}
+}
+@media(max-width:760px),(min-width:980px) and (max-width:1080px){
+ #interviewBoard .iv-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #interviewBoard .iv-tools>div,#interviewBoard .iv-tools :is(input,select),#interviewBoard .iv-tools select[data-filter=channel]{grid-column:auto;max-width:none;width:100%;min-width:0}
+ #interviewBoard .iv-tools>div>button{flex:1}
+ #interviewBoard .iv-sources,#interviewBoard .iv-sources:has(.iv-source-unknown){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #interviewBoard .iv-sources:has(.iv-source-unknown) .iv-source{flex-direction:row;text-align:left}
+ #interviewBoard .iv-source-unknown{grid-column:1/-1}
+ #interviewBoard .iv-source-unknown>span{display:flex;align-items:baseline;gap:12px}
+ #interviewBoard .iv-source-title small{font-size:10px}
+ #interviewBoard .iv-source-title h3{font-size:15px}
+}
+@media(max-width:420px){
+ #interviewBoard .iv-source{padding:10px 8px;gap:6px}
+ #interviewBoard .iv-source i{width:30px;height:30px}
+ #interviewBoard .iv-source span span{font-size:10px}
+ #interviewBoard .iv-source span strong{font-size:11px}
+ #interviewBoard .iv-source-title small{font-size:9px}
+}
+@media(max-width:355px){#interviewBoard .iv-source i{width:23px;height:23px}#interviewBoard .iv-source{padding-inline:5px;gap:4px}}
+#interviewBoard .iv-source-carrot i{background-image:url('interview-carrot.svg')}
+#interviewBoard .iv-source-alba i{background-image:url('interview-alba.svg')}
+#interviewBoard .iv-source-heaven i{background-image:url('interview-heaven.svg')}
+#interviewBoard .iv-source-local i{background-image:url('interview-local.svg')}
+#interviewBoard .iv-source-unknown i{background-image:url('interview-unknown.svg')}

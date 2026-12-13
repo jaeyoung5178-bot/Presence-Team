@@ -2514,6 +2514,9 @@ body{-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 }catch(e){}})();
 </script>
 <script>if(new URLSearchParams(location.search).get('open')==='recaplab'||location.hash==='#recaplab')document.title='Presence 리캡센터';</script>
+<link rel="stylesheet" href="assets/interview-board.css?v=20261213-channel2">
+<script src="assets/interview-board.js?v=20261213-channel2"></script>
+<script src="assets/org-review.js"></script>
 </head>
 
 <body>
@@ -3043,14 +3046,13 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
     <!-- PROFIT WEEKLY RECAP (LR+) -->
     <div class="mpanel" id="m-profitrecap"><div class="wrap"><div class="perfseg"></div><section class="sec">
       <div class="sec-head"><h2>📒 주간 리캡</h2><span class="ko">금요일 급여 · 실입금 · 리젝 정리</span><span class="meta">LR 이상</span></div>
-      <p><a href="recap-lab.html" class="btn">◈ Presence 리캡센터 열기</a></p><div id="profitRecapBody"></div>
+      <p><a href="recap-lab.html" class="btn">◈ Presence 리캡센터 열기</a></p><div id="profitRecapBody"></div><div id="ivWeek" class="iv"></div>
     </section></div></div>
 
     <!-- DAILY RECRUITING (everyone) -->
     <div class="mpanel" id="m-recruitdaily"><div class="wrap"><div class="perfseg"></div><section class="sec">
-      <div class="sec-head"><h2>👤 리쿠르팅</h2><span class="ko">날짜별 리쿠르팅 · 쇼업 · 스타터 기록</span><span class="meta">실시간</span></div>
-      <div id="pdrBody"></div>
-    </section></div></div>
+      <div id="interviewBoard" class="iv" aria-label="인터뷰로그 리쿠르팅"></div>
+</section></div></div>
 
     <!-- COMPETITION : 동물 키우기 (everyone) -->
     <div class="mpanel" id="m-setupkit"></div>
@@ -3174,7 +3176,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
     <!-- RECAP (TL+) -->
     <div class="mpanel" id="m-recap"><div class="wrap"><section class="sec">
       <div class="sec-head"><h2>📊 리캡 자료</h2><span class="ko">팀 전체 · 개인별 PPT형 미리보기</span><span class="meta">관리자 · 매니저</span></div>
-      <div id="profitRecapAdminView"></div>
+      <div id="ivMonth" class="iv"></div><div id="profitRecapAdminView"></div>
       <details class="pra-legacy"><summary>기존 월 성과 리캡 보관 ▾</summary><div class="pra-legacy-body"><div id="recapEdit"></div><div id="recapList"></div></div></details>
     </section></div></div>
 
@@ -3303,7 +3305,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
           <div class="ft-row" style="margin-top:10px"><button class="ft-btn ghost" onclick="ftWkRollup()">📤 이 달 인컴 = 주간 합계로 반영 (월·시트)</button></div>
         </div>
         <div class="ft-card"><div class="ft-h">먼저 연락할 사람</div><div id="ftRcCheck"></div></div>
-        <div class="ft-card"><div class="ft-h">PR (리쿠르팅) · 허브 자동 연동</div><div id="ftRcPR"></div></div>
+        <div class="ft-card"><div class="ft-h">리쿠르팅 · 인터뷰로그 월간 합계</div><div id="ftRcPR"></div></div>
         <div class="ft-card"><div class="ft-h">팀방 공지 텍스트</div><div class="ft-notice" id="ftRcNotice"></div><div class="ft-row" style="margin-top:10px"><button class="ft-btn" onclick="ftRcCopy()">📋 복사</button></div></div>
       </div>
 
@@ -3991,11 +3993,6 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
   </div>
 </div>
 
-    <!-- 리쿠르팅 (LR+; 콜링 링크는 TL+) -->
-    <div class="mpanel" id="m-calling"><div class="wrap"><section class="sec">
-      <div class="sec-head"><h2>📞 리쿠르팅</h2><span class="ko">한 달 목표 &amp; 달성 체크</span><span class="meta">리더 이상</span></div>
-      <div id="recruitBody"></div>
-    </section></div></div>
 
     <div class="mpanel" id="m-cbjournal"><div class="wrap"><section class="sec">
       <div class="sec-head"><h2>📓 콜백싯 일지</h2><span class="ko">나만 보는 콜백싯 기록 · 솔직한 후기</span><span class="meta">리더 전용</span></div>
@@ -4142,7 +4139,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
         <div class="sc-note">🗂️ <b>프레젠스 웹관리 시트</b> · 가입로그·설문응답 (스코어 시트와 분리)</div>
         <div class="sc-row"><input id="web2UrlInput" placeholder="https://script.google.com/macros/s/.../exec" /><button onclick="saveWebhook2()">저장</button></div>
         <div class="sc-hint" id="web2Status" style="margin-top:8px;font-weight:700"></div>
-        <div class="sc-hint">비우면 가입·설문은 시트에 기록되지 않고 앱에만 저장돼요. 가입로그에 비밀번호가 들어가니, 이 시트는 <b>관리자만 보도록</b> 공유 범위를 제한하세요.</div>
+        <div class="sc-hint">비우면 가입·설문은 시트에 기록되지 않고 앱에만 저장돼요. 가입 로그에 비밀번호를 전송하지 않습니다. 개인정보 보호를 위해 시트는 <b>관리자만</b> 열람하도록 설정하세요.</div>
         <button class="btn ghost block" onclick="backupAllToWeb()" style="margin-top:12px">📤 지금까지 쌓인 가입·설문 전체 백업</button>
         <p style="font-size:11px;color:var(--faint);line-height:1.55;margin-top:8px">자동 백업은 주소를 연결한 <b>이후 제출분</b>부터예요. 연결 전에 쌓인 데이터는 위 버튼으로 한 번 내보내면 시트에 채워져요.</p>
       </div>
@@ -4411,15 +4408,6 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
   <div id="promotionSurveyModalBody"></div>
 </div></div>
 
-<div class="modal" id="recruitModal"><div class="box">
-  <div class="rm-prof"><span class="rm-av" id="rmAv"></span><div><div class="rm-name" id="rmName"></div><div class="rm-month" id="rmMonth"></div></div></div>
-  <div class="rm-fields">
-    <div class="rm-field"><span class="rm-lab">📞 부킹</span><label class="rm-goal">목표<input id="rm-bk-g" inputmode="numeric" placeholder="0"></label><div class="rm-done"><span>달성</span><div class="rm-step"><button type="button" onclick="rmAdj('bk_d',-1)">−</button><b id="rmv-bk">0</b><button type="button" onclick="rmAdj('bk_d',1)">+</button></div></div></div>
-    <div class="rm-field"><span class="rm-lab">🙋 쇼업</span><label class="rm-goal">목표<input id="rm-su-g" inputmode="numeric" placeholder="0"></label><div class="rm-done"><span>달성</span><div class="rm-step"><button type="button" onclick="rmAdj('su_d',-1)">−</button><b id="rmv-su">0</b><button type="button" onclick="rmAdj('su_d',1)">+</button></div></div></div>
-    <div class="rm-field"><span class="rm-lab">🌱 스타터</span><label class="rm-goal">목표<input id="rm-st-g" inputmode="numeric" placeholder="0"></label><div class="rm-done"><span>달성</span><div class="rm-step"><button type="button" onclick="rmAdj('st_d',-1)">−</button><b id="rmv-st">0</b><button type="button" onclick="rmAdj('st_d',1)">+</button></div></div></div>
-  </div>
-  <div class="acts"><button class="btn ghost" onclick="closeModal('recruitModal')">취소</button><button class="btn" onclick="saveRecruitModal()">저장</button></div>
-</div></div>
 
 <div class="modal" id="imgLightbox" onclick="closeModal('imgLightbox')"><div class="box"><img id="imgLightboxImg" alt="" /></div></div>
 
@@ -4472,7 +4460,15 @@ function postWebhook(payload){
 }
 /* 두 번째 웹훅 — '프레젠스 웹관리' 시트용 (가입로그·설문응답). 세일즈/스코어와 분리 */
 function effectiveWeb(){const w=(typeof state!=='undefined'&&state.settings)?state.settings.webhook2:null;return (typeof w==='string'&&/script\.google\.com/.test(w))?w.trim():'';}
-function postWeb(payload){const u=effectiveWeb();if(!u)return;try{fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})}catch(e){}}
+function postWeb(payload){
+  const u=effectiveWeb();if(!u)return;
+  if(payload.type==='signup'){
+    // Rebuild even legacy retry payloads. Never forward nested account data.
+    const {name,id,role,status,submittedAt}=payload;
+    if(![name,id,role,status,submittedAt].every(value=>typeof value==='string'))return;
+    payload={type:'signup',name,id,role,status,submittedAt};
+  }
+  try{fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)})}catch(e){}}
 const FOUNDER = {uid:'admin', name:'', id:''};
 /* ===== 관찰(테스트) 계정 — 모두 비번 0000, DB·집계·시트에 영향 없음 =====
    test1(testbot1): IC 역할 — 설문 화면을 보되 ‘설문 생략’ 가능
@@ -4611,6 +4607,7 @@ function renderServiceNavigation(active){
   bar.querySelectorAll('[data-service-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.serviceTab===active)));
 }
 function clearServiceWorkspaceAdmin(){
+  if(serviceWorkspaceGrant&&typeof clearInterviewView==='function')clearInterviewView();
   serviceWorkspaceGrant=null;
   if(typeof document!=='undefined'){const bar=document.getElementById('serviceWorkspaceNav');if(bar){bar.hidden=true;bar.replaceChildren();}}
   if(priorServiceMode){window.__adminOff=priorServiceMode.off;priorServiceMode=null;}
@@ -5069,8 +5066,8 @@ function renderAuth(){
   }
 }
 function authMsg(t,cls){const m=document.getElementById('authMsg');if(!m)return;m.textContent=t;m.className='auth-msg show '+cls}
-function goLogin(){loginAttemptSeq++;loginInFlight=false;try{DB.cancelLogin&&DB.cancelLogin();}catch(e){}surveySubmitInFlight=false;authState.view='login';renderAuth()}
-function goSignup(){surveySubmitInFlight=false;authState.view='signup';renderAuth()}
+function goLogin(){authState.signupProof=null;loginAttemptSeq++;loginInFlight=false;try{DB.cancelLogin&&DB.cancelLogin();}catch(e){}surveySubmitInFlight=false;authState.view='login';renderAuth()}
+function goSignup(){authState.signupProof=null;surveySubmitInFlight=false;authState.view='signup';renderAuth()}
 
 function findUserById(id){if(!id)return null;const _q=String(id).trim().toLowerCase();return Object.values(state.users).find(u=>u&&u.id&&String(u.id).toLowerCase()===_q)}
 
@@ -5814,7 +5811,7 @@ async function submitSignup(){
   if(pw.length<4){authMsg('비밀번호는 4자 이상으로 해주세요','err');return}
   if(pw!==pw2){authMsg('비밀번호가 일치하지 않아요','err');return}
   authState.draft={uid:'',name,id,role:'IC',status:'pending',surveys:{},createdAt:Date.now(),lastLogin:0,test:isTestName_(name)};
-  authState.draftPw=pw;
+  authState.signupProof=hash(pw);
   authState.view='survey';authState.surveyKey='IC';authState.surveyCtx='signup';authState.sel={};renderAuth();
 }
 
@@ -5852,9 +5849,9 @@ async function submitSurvey(){
   if(submitBtn){submitBtn.disabled=true;submitBtn.setAttribute('aria-busy','true');submitBtn.textContent=authState.surveyCtx==='signup'?'가입 신청을 저장하는 중…':'설문을 안전하게 저장하는 중…';}
   if(authState.surveyCtx==='signup'){
     const u=authState.draft;u.surveys=u.surveys||{};u.surveys[key]=rec;
-    try{u.uid=await DB.signup(u,hash(authState.draftPw));}
+    try{u.uid=await DB.signup(u,authState.signupProof);}
     catch(e){
-      console.error('[signup]',e);
+      console.error('[signup] registration failed');
       const code=(e&&e.code)||'';
       if(code==='signup/duplicate'){authState.view='signup';renderAuth();authMsg('이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요','err');}
       else{if(submitBtn){submitBtn.disabled=false;submitBtn.removeAttribute('aria-busy');submitBtn.textContent='다시 가입 신청하기';}authMsg(code==='auth/operation-not-allowed'?'가입 인증이 잠시 중단됐어요. 관리자에게 알려 주세요':'가입 신청 저장이 잠시 실패했어요. 작성 내용은 그대로예요. 버튼을 다시 눌러 주세요.','err');}
@@ -5866,10 +5863,10 @@ async function submitSurvey(){
       const gotTok=(TODAY>=SIGNUP_TOKEN_FROM);
       if(gotTok){state.tokens=state.tokens||{};state.tokens[u.name]=(state.tokens[u.name]||0)+1;state.tokenLog=state.tokenLog||[];state.tokenLog.push({name:u.name,t:Date.now(),by:'가입기념',amt:1,gift:true});if(LIVE){DB.set('tokens',state.tokens);DB.set('tokenLog',state.tokenLog);}}
       addNotif(u.uid,{type:'welcome',by:(FOUNDER.name||'Presence')+' AOP',t:Date.now(),read:false,msg:WELCOME_MSG,token:gotTok,popup:true,popupSeen:false});
-      sendSignupToSheet(u,authState.draftPw);
+      sendSignupToSheet(u);
       sendSurveyToSheet(u,key,rec);
     }
-    authState.draftPw=null;
+    authState.signupProof=null;
     surveySubmitInFlight=false;
     authState.view='pending';renderAuth();
   }else if(authState.surveyCtx==='promotion'){
@@ -5930,8 +5927,11 @@ function logLogin(){
   }catch(e){}
 }
 /* 가입 → '프레젠스 웹관리' 시트 기록 (스코어 시트 아님) */
-function sendSignupToSheet(user,pw){
-  postWeb({type:'signup',name:user.name,id:user.id,password:pw||'',role:user.role,status:user.status,submittedAt:new Date(user.createdAt).toISOString()});
+function signupLog(user){
+  return {type:'signup',name:user.name,id:user.id,role:user.role,status:user.status,submittedAt:new Date(user.createdAt||Date.now()).toISOString()};
+}
+function sendSignupToSheet(user){
+  postWeb(signupLog(user));
 }
 /* 설문 → '프레젠스 웹관리' 시트 기록 (스코어 시트 아님) */
 function sendSurveyToSheet(user,key,rec){
@@ -5958,6 +5958,7 @@ function enterApp(){
   const teamWeeklyRequested=(location.hash==='#teamweeklyrecap'||new URLSearchParams(location.search).get('open')==='teamweeklyrecap')&&isTlHomeUser(me);
   const profitRecapRequested=(location.hash==='#profitrecap'||new URLSearchParams(location.search).get('open')==='profitrecap')&&canProfitRecap(me);
   const recapLabRequested=(location.hash==='#recaplab'||new URLSearchParams(location.search).get('open')==='recaplab')&&canProfitRecap(me);
+  const wantsInterviews=[location.hash.slice(1),new URLSearchParams(location.search).get('open')].some(x=>['recruiting','recruitdaily','calling'].includes(x))&&canReadInterviews(me);
   const wantsUsage=location.hash==='#adminusage'||new URLSearchParams(location.search).get('open')==='adminusage';
   if(wantsUsage&&isWorkspaceAdmin(me)&&isOwnerAccount(me)&&!window.__previewRole&&window.__adminOff&&window.confirm('이용 통계를 확인할 수 있도록 이 창에서 관리자 모드를 켤까요?'))window.__adminOff=false;
   const adminUsageRequested=wantsUsage&&presenceUsageOwner(me);
@@ -5987,8 +5988,8 @@ function enterApp(){
     if(curTab!=='recap')presenceRecapMaterialsPendingUid=me.uid;
     presenceRecapMaterialsResume();try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
   }
-  if(recapLabRequested||profitRecapRequested||adminUsageRequested){
-    window.__booting=false;buildRail();tlhSubscribe();goTab(adminUsageRequested?'adminusage':recapLabRequested?'recaplab':'profitrecap');try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
+  if(wantsInterviews||recapLabRequested||profitRecapRequested||adminUsageRequested){
+    window.__booting=false;buildRail();tlhSubscribe();goTab(wantsInterviews?'recruitdaily':adminUsageRequested?'adminusage':recapLabRequested?'recaplab':'profitrecap');try{loadBarDone();window.hidePresenceLoader&&window.hidePresenceLoader();}catch(e){}requestAnimationFrame(syncTopOffset);return;
   }
   if(tlFast){
     window.__booting=false;buildRail();tlhSubscribe();goTab(recapLabRequested?'recaplab':teamWeeklyRequested?'teamweeklyrecap':setupManagerRequested?'setupkit':serviceHome?serviceStart:(window.PresenceWorkspace?'home':'tlhome'));renderTLHome();startAutoPull();subCbjournal();
@@ -6028,6 +6029,7 @@ async function reconcileAuthProfiles(){
   else window.__authProfileRetryCount=0;
 }
 async function logout(){
+  globalThis.InterviewBoard?.stop();
   clearServiceWorkspaceAdmin();
   presenceUsageDispose();weeklyCatchupRecruitingStop();state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   document.body.classList.remove('presence-recap-lab-route');
@@ -6085,63 +6087,17 @@ function rcMonthsAll(){var s={};s[recruitMonth()]=1;s[rcSel]=1;Object.keys(state
 function canSeeAllRecruit(u){return isWorkspaceAdmin(u);}   // 개별 데이터 열람: 관리자만 (본인은 항상 자기 것)
 function rcPct(d,g){g=+g||0;d=+d||0;return g<=0?0:Math.min(100,Math.round(d/g*100));}
 function rcOverall(r){const a=[];if(+r.bk_g>0)a.push(rcPct(r.bk_d,r.bk_g));if(+r.su_g>0)a.push(rcPct(r.su_d,r.su_g));if(+r.st_g>0)a.push(rcPct(r.st_d,r.st_g));return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;}
-function myRecruit(){var r=rcRec(me.uid,rcSel);return r?Object.assign({month:rcSel},r):{month:rcSel,bk_g:0,bk_d:0,su_g:0,su_d:0,st_g:0,st_d:0};}
-function rcSave(r){
-  var mk=rcSel,map=rcNorm(me.uid);map[mk]=rcClean(r);
-  state.recruit[me.uid]=map;                          // 로컬: 깔끔한 월별맵으로
-  if(LIVE)DB.set('recruit/'+me.uid,map);              // 저장(구식 flat 흔적까지 정리됨)
-  if(typeof sheetRecWrite==='function')sheetRecWrite(mk);   // ★ 구글시트 자동 미러
-  renderCalling();
-}
-function rcAdj(field,d){const r=myRecruit();r[field]=Math.max(0,(+r[field]||0)+d);rcSave(r);}
-function rcGoals(){const r=myRecruit();r.bk_g=Math.max(0,parseInt(document.getElementById('rcg-bk').value,10)||0);r.su_g=Math.max(0,parseInt(document.getElementById('rcg-su').value,10)||0);r.st_g=Math.max(0,parseInt(document.getElementById('rcg-st').value,10)||0);rcSave(r);toast('목표를 저장했어요 🎯');}
-function rcReset(){
-  if(!me||!isWorkspaceAdmin(me))return;
-  var mk=rcSel,mn=parseInt(mk.slice(5,7),10);
-  if(!confirm(mn+'월 모든 팀원의 리쿠르팅 기록을 초기화할까요?'))return;
-  Object.keys(state.recruit||{}).forEach(function(uid){var map=rcNorm(uid);if(map[mk]){delete map[mk];state.recruit[uid]=map;if(LIVE)DB.set('recruit/'+uid,map);}});
-  renderCalling();toast(mn+'월 리쿠르팅을 초기화했어요');
+
+function memberInterviewLine(r){
+  if(!r)return '연동 자료 없음';
+  const t=r.total;return '부킹 '+t.booked+' · 쇼업 '+t.show+' · 쇼업률 '+globalThis.InterviewBoard?.rate(t)+' · OR '+t.or+' / PR '+t.pr;
 }
 function teamRecruit(mk){
-  mk=mk||rcSel;
-  const t={bk_g:0,bk_d:0,su_g:0,su_d:0,st_g:0,st_d:0,members:[]};
-  Object.values(state.users).forEach(u=>{if(u.status!=='active')return;const r=rcRec(u.uid,mk);if(r&&((+r.bk_g||0)+(+r.su_g||0)+(+r.st_g||0)+(+r.bk_d||0)+(+r.su_d||0)+(+r.st_d||0))>0){t.bk_g+=+r.bk_g||0;t.bk_d+=+r.bk_d||0;t.su_g+=+r.su_g||0;t.su_d+=+r.su_d||0;t.st_g+=+r.st_g||0;t.st_d+=+r.st_d||0;t.members.push({uid:u.uid,name:u.name,role:u.role,r,pct:rcOverall(r)});}});
-  return t;
-}
-/* ★ 리쿠르팅 → 구글시트 '리쿠르팅' 탭 자동 미러 (내 선택 달 1건) */
-function sheetRecWrite(mk){
-  const url=(typeof effectiveWebhook==='function')?effectiveWebhook():'';
-  if(!url||!/script\.google\.com/.test(url))return;
-  const r=rcRec(me.uid,mk)||{bk_g:0,bk_d:0,su_g:0,su_d:0,st_g:0,st_d:0};
-  const cb='__rc_'+Date.now()+'_'+Math.floor(Math.random()*1e5);
-  const q='action=recwrite&callback='+cb+'&month='+encodeURIComponent(mk)
-    +'&name='+encodeURIComponent(me.name)+'&role='+encodeURIComponent(me.role||'')
-    +'&bk_g='+(+r.bk_g||0)+'&bk_d='+(+r.bk_d||0)+'&su_g='+(+r.su_g||0)+'&su_d='+(+r.su_d||0)
-    +'&st_g='+(+r.st_g||0)+'&st_d='+(+r.st_d||0)+'&t='+Date.now();
-  window[cb]=function(){try{delete window[cb];}catch(e){}const s=document.getElementById(cb);if(s)s.remove();};
-  const s=document.createElement('script');s.id=cb;s.src=url+(url.indexOf('?')>=0?'&':'?')+q;
-  s.onerror=window[cb];document.body.appendChild(s);
-  setTimeout(window[cb],20000);
-}
-/* 관리자: 선택 달 팀 전체를 시트로 내보내기 */
-function rcExportSheet(){
-  if(!isWorkspaceAdmin(me))return;
-  const url=(typeof effectiveWebhook==='function')?effectiveWebhook():'';
-  if(!url||!/script\.google\.com/.test(url)){toast('먼저 구글시트 연동 주소(/exec)를 저장하세요');return;}
-  const mk=rcSel,mn=parseInt(mk.slice(5,7),10);
-  const list=teamRecruit(mk).members;
-  if(!list.length){toast(mn+'월 내보낼 기록이 없어요');return;}
-  toast('📤 '+mn+'월 리쿠르팅 '+list.length+'명 시트로 내보내는 중…');
-  list.forEach(function(m,i){setTimeout(function(){
-    const r=m.r,cb='__rcx_'+Date.now()+'_'+i;
-    const q='action=recwrite&callback='+cb+'&month='+encodeURIComponent(mk)
-      +'&name='+encodeURIComponent(m.name)+'&role='+encodeURIComponent(m.role||'')
-      +'&bk_g='+(+r.bk_g||0)+'&bk_d='+(+r.bk_d||0)+'&su_g='+(+r.su_g||0)+'&su_d='+(+r.su_d||0)
-      +'&st_g='+(+r.st_g||0)+'&st_d='+(+r.st_d||0)+'&t='+Date.now();
-    window[cb]=function(){try{delete window[cb];}catch(e){}const s=document.getElementById(cb);if(s)s.remove();};
-    const s=document.createElement('script');s.id=cb;s.src=url+(url.indexOf('?')>=0?'&':'?')+q;s.onerror=window[cb];document.body.appendChild(s);
-    setTimeout(window[cb],20000);
-  },i*400);});
+  if(!canReadInterviews(me))return null;
+  const result=globalThis.InterviewBoard?.summary({from:mk,to:mk});
+  if(!result)return null;
+  const t=result.total;
+  return {bk_d:t.booked,su_d:t.show,or:t.or,pr:t.pr,rate:globalThis.InterviewBoard?.rate(t),members:result.rows.filter(r=>r.booked)};
 }
 function pullFromSheet(){
   if(!isFounder(me))return;
@@ -6221,7 +6177,7 @@ function backupAllToWeb(){
   const jobs=[];let nSignup=0,nSurvey=0;
   Object.values(state.users||{}).forEach(u=>{
     if(!u||u.uid==='admin'||isRosterExcludedAccount(u))return;
-    jobs.push({type:'signup',name:u.name,id:u.id,password:'',role:u.role,status:u.status,submittedAt:new Date(u.createdAt||Date.now()).toISOString()});nSignup++;
+    jobs.push(signupLog(u));nSignup++;
     const sv=u.surveys||{};
     Object.keys(sv).forEach(key=>{
       const rec=sv[key];if(!rec||rec._seed)return;const S=SURVEYS[key];if(!S)return;
@@ -6442,47 +6398,7 @@ function renderMonthStats(mk){
   const mn=parseInt(mk.slice(5,7),10);
   box.innerHTML=rows.length?`<table class="mstat-table"><thead><tr><th>이름</th><th style="text-align:right">세일즈</th><th style="text-align:right">활동일</th><th style="text-align:right">AVG</th><th style="text-align:right">휴무</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)} <span style="color:var(--faint);font-size:10px">${esc(r.role)}</span></td><td class="num tot">${r.sales}</td><td class="num">${r.days}</td><td class="num">${r.days?(r.sales/r.days).toFixed(2):'-'}</td><td class="num">${r.na}</td></tr>`).join('')}</tbody></table><div class="mstat-foot">${mn}월 팀 합계 <b>${tsales}</b> · ${rows.length}명 · 총 활동일 <b>${tdays}</b></div><div class="mstat-avg">📊 ${mn}월 팀 평균(AVG) <b>${tavg}</b> <small>세일즈 ${tsales} ÷ 활동일 ${tdays}</small></div>`:'<div class="empty-row">이 달의 기록이 없어요</div>';
 }
-function rcPickMonth(mk){ if(!/^\d{4}-\d{2}$/.test(mk||''))return; rcSel=mk; renderCalling(); }
-function renderCalling(){
-  const box=document.getElementById('recruitBody');if(!box||!me)return;
-  const cur=recruitMonth();
-  if(!/^\d{4}-\d{2}$/.test(rcSel))rcSel=cur;
-  const mk=rcSel,mn=parseInt(mk.slice(5,7),10),isPast=mk<cur,isFut=mk>cur;
-  const admin=canSeeAllRecruit(me);
-  const t=teamRecruit(mk);
 
-  // ── 달력(월 선택) ──
-  const months=rcMonthsAll();
-  const chips=months.map(m=>{const on=m===mk,tag=m===cur?' · 이번달':'';return `<button class="rc-mchip${on?' on':''}" onclick="rcPickMonth('${m}')">${parseInt(m.slice(5,7),10)}월<small>${m.slice(2,4)}${tag}</small></button>`;}).join('');
-  let html=`<div class="rc-cal"><div class="rc-cal-h">🗓️ 달 선택 <b>${mk.slice(0,4)}년 ${mn}월</b>${isPast?' <span class="rc-past">지난달 열람</span>':''}${isFut?' <span class="rc-past">예정</span>':''}</div><div class="rc-mchips">${chips}</div><label class="rc-mpick">다른 달: <input type="month" value="${mk}" max="${cur}" onchange="rcPickMonth(this.value)"></label></div>`;
-
-  // ── 전체 팀 종합(집계는 전원 공개) ──
-  const ta=[];if(t.bk_g>0)ta.push(rcPct(t.bk_d,t.bk_g));if(t.su_g>0)ta.push(rcPct(t.su_d,t.su_g));if(t.st_g>0)ta.push(rcPct(t.st_d,t.st_g));
-  const tov=ta.length?Math.round(ta.reduce((x,y)=>x+y,0)/ta.length):0;
-  const trow=(label,emj,d,g)=>{const p=rcPct(d,g);return `<div class="rc-row"><div class="rc-row-top"><span class="rc-label">${emj} ${label}</span><span class="rc-val">${d}<span class="rc-goal"> / ${g}</span></span><span class="rc-pct">${p}%</span></div><div class="rc-bar"><i style="width:${p}%"></i></div></div>`;};
-  html+=`<div class="rc-card"><div class="sec-sub">🟣 전체 Presence · ${mn}월</div><div class="rc-overall team"><div class="rc-onum">${tov}<span>%</span></div><div class="rc-olab">전체 종합 달성률 · ${t.members.length}명 참여</div></div>${trow('부킹','📞',t.bk_d,t.bk_g)}${trow('쇼업','🙋',t.su_d,t.su_g)}${trow('스타터','🌱',t.st_d,t.st_g)}</div>`;
-
-  // ── 내 목표 입력/수정 (선택 달) ──
-  html+=`<button class="btn block" onclick="openRecruitModal()">➕ 내 ${mn}월 목표 설정 / 수정</button>`;
-
-  // ── 개별 통계 : 관리자=전원 · 그 외=본인만 ──
-  let mem=t.members.slice().sort((a,b)=>b.pct-a.pct);
-  if(!admin)mem=mem.filter(m=>m.uid===me.uid);
-  const cardHTML=m=>`<div class="ind-card${m.uid===me.uid?' meind':''}"><div class="ind-top"><span class="ind-av" style="background:${avColor(m.name)}">${avInner(m.name)}</span><span class="ind-name">${esc(m.name)}<small> · ${esc(m.role)}</small></span><span class="ind-pct">${m.pct}%</span></div><div class="ind-metrics"><span>📞 부킹 ${(+m.r.bk_d||0)}/${(+m.r.bk_g||0)}</span><span>🙋 쇼업 ${(+m.r.su_d||0)}/${(+m.r.su_g||0)}</span><span>🌱 스타터 ${(+m.r.st_d||0)}/${(+m.r.st_g||0)}</span></div></div>`;
-  const cards=mem.length?mem.map(cardHTML).join(''):`<p style="font-size:12px;color:var(--faint)">${mn}월 기록이 아직 없어요. ➕ 버튼으로 내 목표를 추가해 보세요.</p>`;
-  const lockNote=admin?'':`<p style="font-size:11.5px;color:var(--faint);line-height:1.6;margin:0 0 10px">🔒 개별 리쿠르팅 데이터는 <b>본인과 관리자만</b> 볼 수 있어요. 아래는 내 기록이에요.</p>`;
-  html+=`<div class="rc-card"><div class="sec-sub">👤 개별 통계 · ${mn}월${admin?' <small style="color:var(--faint);font-weight:600">(관리자 전체 열람)</small>':''}</div>${lockNote}${cards}</div>`;
-
-  if(admin){
-    html+=`<button class="btn ghost block" style="margin-top:8px" onclick="rcExportSheet()">📤 ${mn}월 리쿠르팅 시트로 내보내기</button>`;
-    html+=`<button class="reset-btn" onclick="rcReset()">🔄 ${mn}월 리쿠르팅 초기화</button>`;
-  }
-  if(isTLplus(me.role)){html+=`<div class="rc-card" style="margin-top:22px"><div class="sec-sub">📞 콜링 페이지 · TL 이상</div><p style="font-size:12.5px;color:var(--muted);line-height:1.6;margin:0 0 13px">리쿠르팅 콜링 페이지를 새 창에서 열어요.</p><a class="btn block call-open" href="${CALLING_URL}" target="_blank" rel="noopener">📞 콜링 페이지 열기 →</a></div>`;}
-  box.innerHTML=html;
-}
-function openRecruitModal(){const r=myRecruit(),mk=rcSel,mn=parseInt(mk.slice(5,7),10);const av=document.getElementById('rmAv');av.innerHTML=avInner(me.name);av.style.background=avColor(me.name);document.getElementById('rmName').textContent=me.name+' · '+me.role;document.getElementById('rmMonth').textContent=`${mk.slice(0,4)}년 ${mn}월 리쿠르팅 목표`;const set=(id,v)=>document.getElementById(id).value=v||'';set('rm-bk-g',r.bk_g);set('rm-su-g',r.su_g);set('rm-st-g',r.st_g);document.getElementById('rmv-bk').textContent=r.bk_d||0;document.getElementById('rmv-su').textContent=r.su_d||0;document.getElementById('rmv-st').textContent=r.st_d||0;openModal('recruitModal');}
-function rmAdj(f,delta){const r=myRecruit();r.bk_g=Math.max(0,parseInt(document.getElementById('rm-bk-g').value,10)||0);r.su_g=Math.max(0,parseInt(document.getElementById('rm-su-g').value,10)||0);r.st_g=Math.max(0,parseInt(document.getElementById('rm-st-g').value,10)||0);r[f]=Math.max(0,(+r[f]||0)+delta);rcSave(r);document.getElementById('rmv-bk').textContent=r.bk_d||0;document.getElementById('rmv-su').textContent=r.su_d||0;document.getElementById('rmv-st').textContent=r.st_d||0;}
-function saveRecruitModal(){const r=myRecruit();const gv=id=>Math.max(0,parseInt(document.getElementById(id).value,10)||0);r.bk_g=gv('rm-bk-g');r.su_g=gv('rm-su-g');r.st_g=gv('rm-st-g');rcSave(r);closeModal('recruitModal');toast('내 목표를 저장했어요 🎯');}
 function fmtLinks(s){return esc(s||'').replace(/\n/g,'<br>').replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:var(--wepair);word-break:break-all">$1</a>');}
 const PRESENCE_MARK_SVG="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2314161B'/%3E%3Cpath d='M20 74 L37 36 Q39 32 41 36 L44 50 L52 34 Q54 30 56 34 L80 74 Z' fill='%235CBC2E'/%3E%3Cpath d='M52 34 Q54 30 56 34 L80 74 L60 74 Z' fill='%238AE05C'/%3E%3C/svg%3E";window.PRESENCE_MARK_SVG=PRESENCE_MARK_SVG;
 const PRESENCE_ICON='data:image/png;base64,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';  /* 재영님 Presence 앱 아이콘 (앱에 직접 임베드) */
@@ -6616,7 +6532,7 @@ function prcReadRecapMembers(month){if(!prcCanReadRecapMaterials(me))return [];c
 let prcMaterialAssetsPromise=null,prcMaterialPreviewGeneration=0;
 function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.resolve(window.PresenceRecapExportScope);if(!prcMaterialAssetsPromise)prcMaterialAssetsPromise=new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-recap-export-scope.js?v=20261213-service-admin1';script.onload=()=>resolve(window.PresenceRecapExportScope);script.onerror=()=>{prcMaterialAssetsPromise=null;reject(Error('리캡 자료 도구를 불러오지 못했습니다.'));};document.head.appendChild(script);});return prcMaterialAssetsPromise;}
 async function prcCaptureMaterials(from,to,uid,selection){if(!prcCanReadRecapMaterials(me))throw Error('리캡 자료를 열 수 있는 권한이 없습니다.');if(!prcValidMonth(from)||!prcValidMonth(to)||from>to)throw Error('리캡 기간을 확인해 주세요.');const localPeople=prcRangeMonths(from,to).flatMap(prcReadRecapMembers);if(uid&&!localPeople.some(u=>u.uid===uid))throw Error('우리 팀의 승인된 리캡 대상만 선택할 수 있습니다.');const initialSelection=JSON.stringify(selection?selection():[from,to,uid]),actorUid=me.uid,epoch=window.__recapStudioReadGeneration||0,module=await prcMaterialAssets();if(JSON.stringify(selection?selection():[from,to,uid])!==initialSelection||me?.uid!==actorUid||epoch!==(window.__recapStudioReadGeneration||0)||!prcCanReadRecapMaterials(me))throw Error('계정이나 리캡 권한이 변경되었습니다.');const meta=prcReportPeriodMeta(from,to),api={actor:()=>me,get:p=>DB.get(p),generation:()=>window.__recapStudioReadGeneration||0,selection:selection||(()=>[from,to,uid]),localAllowed:prcCanReadRecapMaterials,eligible:prcMemberEligibleForRecap,week:prcWeekInfo,payType:prcPayTypeOf,resubmits:prcResubmitTotal,rejectRate:prcRejectRate,finalize:prcFinalizeSalesTotals,sortPeople:joinSort};return module.create(api).capture({from,to,uid:uid||'',meta});}
-function prcMaterialSlice(data,uid){if(!uid)return data;const rows=data.rows.filter(r=>r.uid===uid),pays=data.pays,records=rows.flatMap(r=>r.records.filter(Boolean)),weeklySales=pays.map((_,i)=>rows.reduce((n,r)=>n+(r.weekly[i]||0),0)),weeklyRejects=pays.map((_,i)=>rows.reduce((n,r)=>{const record=r.records[i];return n+(record?Math.max(0,prcRejectTotal(record)-prcResubmitTotal(record)):0);},0)),weeklyIncome=pays.map((_,i)=>rows.reduce((n,r)=>n+Number((r.records[i]||{}).netPayment||0),0));return {...data,rows,records,totals:prcRowTotals(rows,pays),weeklySales,weeklyRejects,weeklyIncome};}
+function prcMaterialSlice(data,uid){if(!uid)return data;const rows=data.rows.filter(r=>r.uid===uid),pays=data.pays,records=rows.flatMap(r=>r.records.filter(Boolean)),weeklySales=pays.map((_,i)=>rows.reduce((n,r)=>n+(r.weekly[i]||0),0)),weeklyRejects=pays.map((_,i)=>rows.reduce((n,r)=>{const record=r.records[i];return n+(record?Math.max(0,prcRejectTotal(record)-prcResubmitTotal(record)):0);},0)),weeklyIncome=pays.map((_,i)=>rows.reduce((n,r)=>n+Number(r.records[i]?.netPayment??(r.records[i]?.payType==='hourly'?r.records[i].hourlyPay:0)??0),0));return {...data,rows,records,totals:prcRowTotals(rows,pays),weeklySales,weeklyRejects,weeklyIncome};}
 function prcBondDisplay(row){return row.bondKnown===false?'미확인':'₩'+prcFmt(row.bond);}
 async function presenceOpenRecapMaterials(month){if(!prcCanReadRecapMaterials(me))return;prcAdminFrom=prcAdminTo=prcValidMonth(month)||prcLatestPayMonth(TODAY);prcAdminPreset='month';prcAdminScope='team';goTab('recap');}
 function prcEditableUsers(periodKey){const pay=/^\d{4}-\d{2}$/.test(periodKey||'')?periodKey+'-28':prcFriday(periodKey||TODAY),teamKey=recapStudioScopedTeam(me),source=teamKey?recapStudioRosterUsers(teamKey,pay):Object.values(state.users||{});return source.filter(function(u){return u&&u.status==='active'&&(prcTLRecapGrant(me)?(u.uid===me.uid||u.role==='IC'):ri(u.role)>=1)&&!isRosterExcludedAccount(u)&&prcMemberEligibleForRecap(u,periodKey);}).sort(function(a,b){return ri(b.role)-ri(a.role)||String(a.name).localeCompare(String(b.name),'ko');});}
@@ -6745,10 +6661,10 @@ function recapStudioMigrationView(periodCoverage){const raw=state.recapStudioMig
 function recapStudioMirrorAgg(teamKey,from,to,uid){
   const snap=recapStudioTeamSnapshot(teamKey);if(!snap)return undefined;
   const meta=prcReportPeriodMeta(from,to),pays=meta.pays,roster=recapStudioEffectiveRoster(teamKey),weekly=recapStudioEffectiveWeekly(teamKey),bep=snap.bep||{},ids=Object.keys(roster).filter(function(id){return (!uid||uid===id)&&pays.some(function(pay){return recapStudioRosterActive(roster[id],pay)&&prcMemberEligibleForRecap(roster[id],pay);});});
-  let rows=ids.map(function(id){const entry=roster[id]||{},eligiblePays=pays.filter(function(pay){return recapStudioRosterActive(entry,pay)&&prcMemberEligibleForRecap(entry,pay);}),rr=pays.map(function(pay){return eligiblePays.includes(pay)?(((weekly[pay]||{})[id])||null):null;}),saved=rr.filter(Boolean),performance=saved.filter(function(r){return prcPayTypeOf(r)==='performance';}),hourlyWeeks=saved.length-performance.length,weekStats=pays.map(function(pay){return eligiblePays.includes(pay)?prcWeekSales(entry.name,pay):{sales:0,days:0};}),weeklySales=weekStats.map(function(x){return x.sales;}),sales=weeklySales.reduce(function(s,v){return s+v;},0),fieldDays=weekStats.reduce(function(s,x){return s+x.days;},0),rejects=performance.reduce(function(s,r){return s+prcRejectTotal(r);},0),resubmits=performance.reduce(function(s,r){return s+prcResubmitTotal(r);},0),last=performance.slice().sort(function(a,b){return String(b.payDate).localeCompare(String(a.payDate));})[0]||{},lastMonth=eligiblePays.length?eligiblePays[eligiblePays.length-1].slice(0,7):to;return {uid:id,name:entry.name||id,role:entry.role||'',fieldDays:fieldDays,sales:sales,income:saved.reduce(function(s,r){return s+Number(r.netPayment||0);},0),rejects:rejects,resubmits:resubmits,rejectRate:prcRejectRate(rejects,resubmits,sales),bond:Number(last.bondBalance||0),bep:Number(((bep[lastMonth]||{})[id])||last.bep||0),weekly:weeklySales,records:rr,savedWeeks:saved.length,hourlyWeeks:hourlyWeeks,performanceWeeks:performance.length};});
+  let rows=ids.map(function(id){const entry=roster[id]||{},eligiblePays=pays.filter(function(pay){return recapStudioRosterActive(entry,pay)&&prcMemberEligibleForRecap(entry,pay);}),rr=pays.map(function(pay){return eligiblePays.includes(pay)?(((weekly[pay]||{})[id])||null):null;}),saved=rr.filter(Boolean),performance=saved.filter(function(r){return prcPayTypeOf(r)==='performance';}),hourlyWeeks=saved.length-performance.length,weekStats=pays.map(function(pay){return eligiblePays.includes(pay)?prcWeekSales(entry.name,pay):{sales:0,days:0};}),weeklySales=weekStats.map(function(x){return x.sales;}),sales=weeklySales.reduce(function(s,v){return s+v;},0),fieldDays=weekStats.reduce(function(s,x){return s+x.days;},0),rejects=performance.reduce(function(s,r){return s+prcRejectTotal(r);},0),resubmits=performance.reduce(function(s,r){return s+prcResubmitTotal(r);},0),last=performance.slice().sort(function(a,b){return String(b.payDate).localeCompare(String(a.payDate));})[0]||{},lastMonth=eligiblePays.length?eligiblePays[eligiblePays.length-1].slice(0,7):to;return {uid:id,name:entry.name||id,role:entry.role||'',fieldDays:fieldDays,sales:sales,income:saved.reduce(function(s,r){return s+Number(r.netPayment??(r.payType==='hourly'?r.hourlyPay:0)??0);},0),rejects:rejects,resubmits:resubmits,rejectRate:prcRejectRate(rejects,resubmits,sales),bond:Number(last.bondBalance||0),bep:Number(((bep[lastMonth]||{})[id])||last.bep||0),weekly:weeklySales,records:rr,savedWeeks:saved.length,hourlyWeeks:hourlyWeeks,performanceWeeks:performance.length};});
   rows=rows.filter(function(x){return uid||x.fieldDays||x.sales||x.income||x.rejects||x.resubmits||x.savedWeeks;}).sort(joinSort);
   const records=[];pays.forEach(function(pay){Object.keys(weekly[pay]||{}).forEach(function(id){if((!uid||uid===id)&&roster[id]&&recapStudioRosterActive(roster[id],pay)&&prcMemberEligibleForRecap(roster[id],pay))records.push(weekly[pay][id]);});});
-  const weeklySales=pays.map(function(_,i){return rows.reduce(function(s,x){return s+(x.weekly[i]||0);},0);}),weeklyRejects=pays.map(function(pay){return records.filter(function(r){return r&&r.payDate===pay;}).reduce(function(s,r){return s+Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r));},0);}),weeklyIncome=pays.map(function(pay){return records.filter(function(r){return r&&r.payDate===pay;}).reduce(function(s,r){return s+Number(r.netPayment||0);},0);});
+  const weeklySales=pays.map(function(_,i){return rows.reduce(function(s,x){return s+(x.weekly[i]||0);},0);}),weeklyRejects=pays.map(function(pay){return records.filter(function(r){return r&&r.payDate===pay;}).reduce(function(s,r){return s+Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r));},0);}),weeklyIncome=pays.map(function(pay){return records.filter(function(r){return r&&r.payDate===pay;}).reduce(function(s,r){return s+Number(r.netPayment??(r.payType==='hourly'?r.hourlyPay:0)??0);},0);});
   const totals=prcFinalizeSalesTotals({fieldDays:rows.reduce(function(s,x){return s+x.fieldDays;},0),sales:rows.reduce(function(s,x){return s+x.sales;},0),income:rows.reduce(function(s,x){return s+x.income;},0),rejects:rows.reduce(function(s,x){return s+x.rejects;},0),resubmits:rows.reduce(function(s,x){return s+x.resubmits;},0),bond:rows.reduce(function(s,x){return s+x.bond;},0)});
   const migrationState=state.recapStudioMigration||{},expectedRecords=ids.reduce(function(sum,id){return sum+pays.filter(function(pay){return recapStudioRosterActive(roster[id],pay)&&prcMemberEligibleForRecap(roster[id],pay);}).length;},0),migrationConflicts=Number(((migrationState.status||{}).conflictCount)||0)+Number(((migrationState.status||{}).unresolvedCount)||0),coverage={expectedRecords:expectedRecords,actualRecords:records.length,conflicts:migrationConflicts};
   return {meta:meta,records:records,rows:rows,pays:pays,weeklySales:weeklySales,weeklyRejects:weeklyRejects,weeklyIncome:weeklyIncome,period:meta.period,totals:totals,coverage:coverage,migration:recapStudioMigrationView(coverage)};
@@ -6776,9 +6692,9 @@ window.recapStudioSyncPeriodAssignments=async function(review){const actorUid=re
 function prcAdminMembers(uid,pays){const periods=Array.isArray(pays)&&pays.length?pays:[profitRecapPayDate||TODAY],teamKey=recapStudioScopedTeam(me);let all;if(teamKey){const byUid={};periods.forEach(function(pay){recapStudioRosterUsers(teamKey,pay).forEach(function(u){byUid[u.uid]=u;});});all=Object.values(byUid);}else all=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isRosterExcludedAccount(u)&&periods.some(function(pay){return prcMemberEligibleForRecap(u,pay);});});if(uid)return all.filter(function(u){return u.uid===uid;});return all;}
 function prcAdminAgg(from,to,uid){
   const meta=prcReportPeriodMeta(from,to),pays=meta.pays,period=meta.period,records=prcRangeRecords(meta.from||from,meta.to||to,uid),members=prcAdminMembers(uid,pays),recordByUid={};records.forEach(function(r){recordByUid[r.uid]=recordByUid[r.uid]||{};recordByUid[r.uid][r.payDate]=r;});
-  let rows=members.map(function(u){const byPay=recordByUid[u.uid]||{},eligiblePays=pays.filter(function(pay){return prcMemberEligibleForRecap(u,pay);}),rr=pays.map(function(p){return prcMemberEligibleForRecap(u,p)?(byPay[p]||null):null;}),saved=rr.filter(Boolean),performance=saved.filter(function(r){return prcPayTypeOf(r)==='performance';}),hourlyWeeks=saved.length-performance.length,performanceWeeks=performance.length,weekStats=pays.map(function(pay){return prcMemberEligibleForRecap(u,pay)?prcWeekSales(u.name,pay):{sales:0,days:0};}),weekly=weekStats.map(function(x){return x.sales;}),span={sales:weekly.reduce(function(s,v){return s+v;},0),days:weekStats.reduce(function(s,x){return s+x.days;},0)},lastPerformance=performance.slice().sort(function(a,b){return String(b.payDate).localeCompare(String(a.payDate));})[0]||{},lastEligibleMonth=eligiblePays.length?eligiblePays[eligiblePays.length-1].slice(0,7):to,rejects=performance.reduce(function(s,r){return s+prcRejectTotal(r);},0),resubmits=performance.reduce(function(s,r){return s+prcResubmitTotal(r);},0),payLabel=hourlyWeeks&&performanceWeeks?('시'+hourlyWeeks+'·성'+performanceWeeks):(hourlyWeeks?('시급 '+hourlyWeeks):(performanceWeeks?('성과 '+performanceWeeks):'—'));return {uid:u.uid,name:u.name||'—',role:u.role||'',fieldDays:span.days,sales:span.sales,income:saved.reduce(function(s,r){return s+Number(r.netPayment||0);},0),rejects:rejects,resubmits:resubmits,rejectRate:prcRejectRate(rejects,resubmits,span.sales),bond:Number(lastPerformance.bondBalance||0),bep:prcBep(lastEligibleMonth,u.uid)||Number(lastPerformance.bep||0),weekly:weekly,records:rr,savedWeeks:saved.length,hourlyWeeks:hourlyWeeks,performanceWeeks:performanceWeeks,payLabel:payLabel};});
+  let rows=members.map(function(u){const byPay=recordByUid[u.uid]||{},eligiblePays=pays.filter(function(pay){return prcMemberEligibleForRecap(u,pay);}),rr=pays.map(function(p){return prcMemberEligibleForRecap(u,p)?(byPay[p]||null):null;}),saved=rr.filter(Boolean),performance=saved.filter(function(r){return prcPayTypeOf(r)==='performance';}),hourlyWeeks=saved.length-performance.length,performanceWeeks=performance.length,weekStats=pays.map(function(pay){return prcMemberEligibleForRecap(u,pay)?prcWeekSales(u.name,pay):{sales:0,days:0};}),weekly=weekStats.map(function(x){return x.sales;}),span={sales:weekly.reduce(function(s,v){return s+v;},0),days:weekStats.reduce(function(s,x){return s+x.days;},0)},lastPerformance=performance.slice().sort(function(a,b){return String(b.payDate).localeCompare(String(a.payDate));})[0]||{},lastEligibleMonth=eligiblePays.length?eligiblePays[eligiblePays.length-1].slice(0,7):to,rejects=performance.reduce(function(s,r){return s+prcRejectTotal(r);},0),resubmits=performance.reduce(function(s,r){return s+prcResubmitTotal(r);},0),payLabel=hourlyWeeks&&performanceWeeks?('시'+hourlyWeeks+'·성'+performanceWeeks):(hourlyWeeks?('시급 '+hourlyWeeks):(performanceWeeks?('성과 '+performanceWeeks):'—'));return {uid:u.uid,name:u.name||'—',role:u.role||'',fieldDays:span.days,sales:span.sales,income:saved.reduce(function(s,r){return s+Number(r.netPayment??(r.payType==='hourly'?r.hourlyPay:0)??0);},0),rejects:rejects,resubmits:resubmits,rejectRate:prcRejectRate(rejects,resubmits,span.sales),bond:Number(lastPerformance.bondBalance||0),bep:prcBep(lastEligibleMonth,u.uid)||Number(lastPerformance.bep||0),weekly:weekly,records:rr,savedWeeks:saved.length,hourlyWeeks:hourlyWeeks,performanceWeeks:performanceWeeks,payLabel:payLabel};});
   rows=rows.filter(function(x){return uid||x.fieldDays||x.sales||x.income||x.rejects||x.resubmits||x.savedWeeks;}).sort(joinSort);
-  const weeklySales=pays.map(function(_,i){return rows.reduce(function(s,x){return s+(x.weekly[i]||0);},0);}),weeklyRejects=pays.map(function(pay){return records.filter(function(r){return r.payDate===pay;}).reduce(function(s,r){return s+Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r));},0);}),weeklyIncome=pays.map(function(pay){return records.filter(function(r){return r.payDate===pay;}).reduce(function(s,r){return s+Number(r.netPayment||0);},0);});let cumulative=0;
+  const weeklySales=pays.map(function(_,i){return rows.reduce(function(s,x){return s+(x.weekly[i]||0);},0);}),weeklyRejects=pays.map(function(pay){return records.filter(function(r){return r.payDate===pay;}).reduce(function(s,r){return s+Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r));},0);}),weeklyIncome=pays.map(function(pay){return records.filter(function(r){return r.payDate===pay;}).reduce(function(s,r){return s+Number(r.netPayment??(r.payType==='hourly'?r.hourlyPay:0)??0);},0);});let cumulative=0;
   const totals=prcFinalizeSalesTotals({fieldDays:rows.reduce(function(s,x){return s+x.fieldDays;},0),sales:rows.reduce(function(s,x){return s+x.sales;},0),income:rows.reduce(function(s,x){return s+x.income;},0),rejects:rows.reduce(function(s,x){return s+x.rejects;},0),resubmits:rows.reduce(function(s,x){return s+x.resubmits;},0),bond:rows.reduce(function(s,x){return s+x.bond;},0),weekly:weeklySales,hourlyWeeks:rows.reduce(function(s,x){return s+x.hourlyWeeks;},0),performanceWeeks:rows.reduce(function(s,x){return s+x.performanceWeeks;},0)});totals.payLabel=totals.hourlyWeeks&&totals.performanceWeeks?('시'+totals.hourlyWeeks+'·성'+totals.performanceWeeks):(totals.hourlyWeeks?('시급 '+totals.hourlyWeeks):(totals.performanceWeeks?('성과 '+totals.performanceWeeks):'—'));
   return {meta:meta,records:records,rows:rows,pays:pays,weeklySales:weeklySales,weeklyRejects:weeklyRejects,weeklyIncome:weeklyIncome,cumulativeSales:weeklySales.map(function(v){cumulative+=v;return cumulative;}),period:period,totals:totals};
 }
@@ -6830,11 +6746,14 @@ function prcProductivityHTMLBond35Legacy(data){
   return '<article class="pra-slide"><div class="pra-logo">Presence<small>머물고 싶은 팀</small></div><div class="pra-kicker">팀 생산성 구조</div><h3 class="pra-title">리젝·본드 반영 후 생산성은 '+prcPct(p.afterBondPctOfSales)+'입니다</h3><div class="pra-sub">총 '+p.sales+'건 · 세일즈 1건당 ₩110,000 · 본드는 리젝 제외 생산성의 35%로 계산</div><div class="pra-productivity"><div class="pra-story-card"><div class="pra-story-donut"><svg class="pra-ring-chart" viewBox="0 0 500 360" role="img" aria-label="총생산성 '+prcFmt(p.grossValue)+'원, CL 리젝 '+prcPct(p.clPctOfSales)+', SW 리젝 '+prcPct(p.swPctOfSales)+', 예상 본드 '+prcPct(p.bondPctOfSales)+', 본드 차감 후 생산성 '+prcPct(p.afterBondPctOfSales)+'"><circle class="pra-ring-value" cx="205" cy="180" r="108" pathLength="100" stroke="#e43d5b" stroke-width="42" stroke-dasharray="'+cl+' '+(100-cl)+'" transform="rotate(-90 205 180)"/><circle class="pra-ring-value" cx="205" cy="180" r="108" pathLength="100" stroke="#f4a127" stroke-width="42" stroke-dasharray="'+sw+' '+(100-sw)+'" stroke-dashoffset="-'+cl+'" transform="rotate(-90 205 180)"/><circle class="pra-ring-value" cx="205" cy="180" r="108" pathLength="100" stroke="#7c3aed" stroke-width="42" stroke-dasharray="'+bond+' '+(100-bond)+'" stroke-dashoffset="-'+(cl+sw)+'" transform="rotate(-90 205 180)"/><circle class="pra-ring-value" cx="205" cy="180" r="108" pathLength="100" stroke="#0fa885" stroke-width="42" stroke-dasharray="'+afterBond+' '+(100-afterBond)+'" stroke-dashoffset="-'+(cl+sw+bond)+'" transform="rotate(-90 205 180)"/><polyline points="280,93 330,65 354,65" fill="none" stroke="#e43d5b" stroke-width="2"/><text x="363" y="61" font-size="10" font-weight="850" fill="#64748b">CL 리젝</text><text x="363" y="84" font-size="18" font-weight="950" fill="#e43d5b">'+prcPct(p.clPctOfSales)+'</text><text x="363" y="103" font-size="9" font-weight="750" fill="#64748b">'+p.netCL+'건 · −₩'+prcFmt(p.clValue)+'</text><polyline points="143,277 103,304 75,304" fill="none" stroke="#f4a127" stroke-width="2"/><text x="18" y="294" font-size="10" font-weight="850" fill="#64748b">SW 리젝</text><text x="18" y="318" font-size="18" font-weight="950" fill="#d97706">'+prcPct(p.swPctOfSales)+'</text><text x="18" y="337" font-size="9" font-weight="750" fill="#64748b">'+p.netSW+'건 · −₩'+prcFmt(p.swValue)+'</text><polyline points="127,91 84,66 54,66" fill="none" stroke="#7c3aed" stroke-width="2"/><text x="14" y="41" font-size="10" font-weight="850" fill="#64748b">예상 본드 · 35%</text><text x="14" y="64" font-size="18" font-weight="950" fill="#7c3aed">'+prcPct(p.bondPctOfSales)+'</text><text x="14" y="83" font-size="9" font-weight="750" fill="#64748b">−₩'+prcFmt(p.estimatedBondValue)+'</text><polyline points="291,249 330,278 354,278" fill="none" stroke="#0fa885" stroke-width="2"/><text x="363" y="272" font-size="10" font-weight="850" fill="#64748b">본드 차감 후</text><text x="363" y="295" font-size="18" font-weight="950" fill="#087f6b">'+prcPct(p.afterBondPctOfSales)+'</text><text x="363" y="314" font-size="9" font-weight="750" fill="#64748b">₩'+prcFmt(p.afterBondValue)+'</text><text x="205" y="142" font-size="10" font-weight="850" text-anchor="middle" fill="#64748b">리젝·본드 차감 후</text><text x="205" y="179" font-size="28" font-weight="950" text-anchor="middle" fill="#087f6b">'+prcPct(p.afterBondPctOfSales)+'</text><text x="205" y="207" font-size="11" font-weight="850" text-anchor="middle" fill="#475569">₩'+prcFmt(p.afterBondValue)+'</text></svg></div></div><div class="pra-story-panel"><div class="pra-story-eyebrow">급여일 기준 입력 실인컴</div><div class="pra-story-income">₩'+prcFmt(p.actualIncome)+'</div><div class="pra-story-income-sub">주간 리캡에 직접 입력된 합계 · 35% 자동 차감값 아님</div><div class="pra-story-totals first"><div class="pra-story-total"><span>총생산성</span><b>₩'+prcFmt(p.grossValue)+'</b></div><div class="pra-story-total loss"><span>순리젝 손실</span><b>−₩'+prcFmt(p.rejectValue)+'</b></div></div><div class="pra-story-totals last"><div class="pra-story-total"><span>리젝 제외 생산성</span><b>₩'+prcFmt(p.retainedValue)+'</b></div><div class="pra-story-total bond"><span>예상 본드 · 35%</span><b>−₩'+prcFmt(p.estimatedBondValue)+'</b></div></div><div class="pra-story-outcome"><span>예상 본드 차감 후 생산성</span><b>₩'+prcFmt(p.afterBondValue)+' · '+prcPct(p.afterBondPctOfSales)+'</b></div><div class="pra-story-breakdown"><div class="pra-story-break"><span>CLIENT REJECT</span><b>'+p.netCL+'건 · '+prcPct(p.clPctOfSales)+'</b><small>−₩'+prcFmt(p.clValue)+'</small></div><div class="pra-story-break sw"><span>SALESWORKS REJECT</span><b>'+p.netSW+'건 · '+prcPct(p.swPctOfSales)+'</b><small>−₩'+prcFmt(p.swValue)+'</small></div></div><p class="pra-story-note">원형은 총생산성 100%를 CL 리젝·SW 리젝·예상 본드·본드 차감 후 생산성으로 중복 없이 나눕니다. 입력 실인컴은 급여일 기준이므로 원형 계산과 별도입니다.</p>'+warn+'</div></div><div class="pra-page">3</div></article>';
 }
 async function renderProfitRecapAdminView(){
+  globalThis.InterviewBoard?.clearRecap('ivMonth');
   const box=document.getElementById('profitRecapAdminView');if(!box)return;if(!prcCanReadRecapMaterials(me)){box.innerHTML='';return;}
   if(!prcAdminTo)prcAdminTo=prcLatestPayMonth(TODAY);if(!prcAdminFrom)prcAdminFrom=prcAdminTo;
   const ticket=++prcMaterialPreviewGeneration,actorUid=me.uid,from=prcAdminFrom,to=prcAdminTo;let session,sourceData;box.innerHTML='<div class="pra-empty" role="status">승인된 리캡 자료를 확인하고 있어요.</div>';try{session=await prcCaptureMaterials(from,to,'',()=>[prcAdminFrom,prcAdminTo,prcAdminScope,prcAdminScope==='person'?prcAdminUid:'']);sourceData=await session.readData();await session.assertFresh();session.sync();if(ticket!==prcMaterialPreviewGeneration||me?.uid!==actorUid)return;}catch(error){if(ticket===prcMaterialPreviewGeneration)box.innerHTML='<div class="pra-empty" role="status">'+esc(error.message||'리캡 자료 권한을 확인해 주세요.')+'</div>';return;}
   const leaders=session.people.slice().sort(joinSort);if(!leaders.some(function(u){return u.uid===prcAdminUid;}))prcAdminUid=leaders[0]?leaders[0].uid:'';
   const uid=prcAdminScope==='person'?prcAdminUid:'',data=prcMaterialSlice(sourceData,uid),person=leaders.find(function(u){return u.uid===prcAdminUid;}),scopeName=prcAdminScope==='person'?((person||{}).name||'개인')+' '+((person||{}).role||''):session.label,rangeLabel=prcRangeLabel(prcAdminFrom,prcAdminTo);
+  if(globalThis.InterviewBoard)renderRecruitDaily();
+  if(canReadInterviews(me))globalThis.InterviewBoard?.recap('ivMonth',{allowed:session.people.map(u=>u.uid),from:prcAdminFrom,to:prcAdminTo,uid:prcAdminScope==='person'?(uid||'__none'):''});
   const singleMonth=prcAdminFrom===prcAdminTo,chosenMonth=singleMonth?prcAdminFrom:prcAdminTo,selectionLabel=singleMonth?prcMonthLabel(prcAdminFrom):rangeLabel,downloadLabel=prcAdminScope==='person'?'개인자료':'팀 전체자료';
   const monthPicker='<div class="pra-month-picker"><div class="pra-month-copy"><label for="praReportMonth">리캡 월</label><small>선택한 월의 미리보기 · PPT 자료</small></div><div class="pra-month-input"><button type="button" data-pra-prev onclick="prcAdminShiftMonth(-1)" aria-label="이전 리캡 월">←</button><select id="praReportMonth" onchange="prcAdminSetMonth(this.value)" aria-label="리캡 월 선택">'+prcAdminMonthOptions(chosenMonth)+'</select><button type="button" data-pra-next onclick="prcAdminShiftMonth(1)" aria-label="다음 리캡 월"'+(chosenMonth>=TODAY.slice(0,7)?' disabled':'')+'>→</button></div></div>';
   const controls='<p class="pra-scope-note">'+esc(session.label)+' · 팀 배정이 확인된 주간 기록만 포함합니다. 본드는 주간 입력 참고값이며 확인 원장과 구분합니다.</p>'+monthPicker+'<div class="pra-controls"><div class="pra-seg"><button class="'+(prcAdminScope==='team'?'on':'')+'" onclick="prcAdminSetScope(\'team\')">팀 전체</button><button class="'+(prcAdminScope==='person'?'on':'')+'" onclick="prcAdminSetScope(\'person\')">개인별</button></div><select id="praUid" onchange="prcAdminSetUid(this.value)"'+(prcAdminScope==='team'?' disabled':'')+' aria-label="개인 리캡 대상">'+leaders.map(function(u){return '<option value="'+esc(u.uid)+'"'+(u.uid===prcAdminUid?' selected':'')+'>'+esc(u.name)+' · '+esc(u.role)+'</option>';}).join('')+'</select><button class="pra-download" onclick="exportProfitRecapPpt(\''+(prcAdminScope==='person'?'person':'team')+'\',\'admin\')">'+esc(selectionLabel)+' '+downloadLabel+' PPT 다운로드</button></div><details class="pra-advanced"'+(prcAdminPreset!=='month'?' open':'')+'><summary>여러 달·분기·반기·연도 자료 받기</summary><div class="pra-range"><select id="praPreset" onchange="prcAdminSetPreset(this.value)" aria-label="보고서 기간 단위"><option value="month"'+(prcAdminPreset==='month'?' selected':'')+'>월간</option><option value="quarter"'+(prcAdminPreset==='quarter'?' selected':'')+'>분기</option><option value="half"'+(prcAdminPreset==='half'?' selected':'')+'>반기</option><option value="year"'+(prcAdminPreset==='year'?' selected':'')+'>연도</option><option value="custom"'+(prcAdminPreset==='custom'?' selected':'')+'>직접 지정</option></select><input id="praFrom" type="month" value="'+prcAdminFrom+'" onchange="prcAdminSetRange(\'from\',this.value)" aria-label="리포트 시작월"><i>~</i><input id="praTo" type="month" value="'+prcAdminTo+'" onchange="prcAdminSetRange(\'to\',this.value)" aria-label="리포트 종료월"></div></details>';
@@ -6864,6 +6783,7 @@ function prcExportMonthChanged(month){
   prcExportUpdateAvailability();
 }
 function renderProfitRecap(){
+  globalThis.InterviewBoard?.clearRecap('ivWeek');
   const box=document.getElementById('profitRecapBody');if(!box)return;
   if(!canProfitRecap(me)){box.innerHTML='';return;}
   if(state.recapStudioError||(isFounder(me)&&state.recapStudioCanonicalReady===false)){box.innerHTML='<div class="prc-empty" role="status">'+esc(state.recapStudioError||'리캡 기록을 불러오는 중입니다. 잠시만 기다려 주세요.')+'</div>';return;}
@@ -6875,7 +6795,10 @@ function renderProfitRecap(){
     box.innerHTML='<div class="prc-empty" role="status" aria-live="polite">'+esc(message)+'</div>';
     return;
   }
-  const target=prcTargetUser();if(!target){box.innerHTML='<div class="prc-empty">작성할 팀원이 없어요.</div>';return;}
+  if(globalThis.InterviewBoard)renderRecruitDaily();
+  const target=prcTargetUser();
+  if(canReadInterviews(me))globalThis.InterviewBoard?.recap('ivWeek',{from:info.sd,to:info.ed,weekly:true,uid:prcCanManageRecaps(me)?'':me.uid,allowed:prcCanManageRecaps(me)?prcEditableUsers(info.pay).map(u=>u.uid):[me.uid]});
+  if(!target){box.innerHTML='<div class="prc-empty">작성할 팀원이 없어요.</div>';return;}
   const r=prcMyRecord(info.pay,target.uid)||{},month=info.pay.slice(0,7),bep=prcBep(month,target.uid)||prcWon(r.bep),type=prcPayTypeOf(r);profitRecapPayType=type;
   const history=prcRecordsFor(target.uid).slice(0,10).map(function(x){const xt=prcPayTypeOf(x),detail=xt==='hourly'?'시급제 · 급여만 기록':'리젝 '+prcRejectTotal(x)+' · 리섭 '+prcResubmitTotal(x)+' · 본드 ₩'+prcFmt(x.bondBalance);return '<button class="prc-hrow" onclick="prcSetPayDate(\''+esc(x.payDate)+'\')"><div class="prc-hrow-top"><span>'+esc(x.activityFrom||'')+' ~ '+esc(x.weekEnding||'')+'</span><strong>'+(xt==='hourly'?'시급':'성과')+' '+esc((x.incomeDate||x.payDate||'').slice(5).replace('-','.'))+'</strong></div><div class="prc-hrow-val"><b>₩ '+prcFmt(x.netPayment)+'</b><span>'+detail+'</span></div></button>';}).join('');
   box.innerHTML='<div class="prc-shell"><div class="prc-card">'+
@@ -6910,9 +6833,9 @@ async function saveProfitRecap(){
   catch(e){if(old)state.weeklyProfitRecaps[info.pay][target.uid]=old;else delete state.weeklyProfitRecaps[info.pay][target.uid];if(teamSnap){if(oldTeam)teamSnap.weekly[info.pay][target.uid]=oldTeam;else delete teamSnap.weekly[info.pay][target.uid];if(payType==='performance'){if(oldTeamBep==null)delete teamSnap.bep[month][target.uid];else teamSnap.bep[month][target.uid]=oldTeamBep;}}if(payType==='performance'){if(oldBep==null)delete state.profitMonthlyBep[month][target.uid];else state.profitMonthlyBep[month][target.uid]=oldBep;}renderProfitRecap();toast('저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.');}
 }
 let presenceRecapLabMount=null,presenceRecapLabLoading=null,presenceRecapLabActor='';
-function disposePresenceRecapLab(){try{presenceRecapLabMount?.dispose();window.PresenceRecapLabOCR?.cancel?.();}catch(e){}presenceRecapLabMount=null;presenceRecapLabActor='';document.getElementById('presenceRecapLabRoot')?.replaceChildren();}
-function presenceRecapLabAssets(){if(presenceRecapLabLoading)return presenceRecapLabLoading;presenceRecapLabLoading=(async function(){if(!document.getElementById('presenceRecapLabStyle')){const l=document.createElement('link');l.id='presenceRecapLabStyle';l.rel='stylesheet';l.href='assets/presence-recap-lab.css?v=20261130-access-download1';document.head.appendChild(l);}if(!document.getElementById('presenceRecapRenewalStyle')){const l=document.createElement('link');l.id='presenceRecapRenewalStyle';l.rel='stylesheet';l.href='assets/presence-recap-renewal.css?v=20261205-recap-fit1';document.head.appendChild(l);}for(const file of ['model','ocr','bridge','']){const version=!file?'20261205-recap-fit1':file==='bridge'?'20261205-recap-confirm1':'20261122-bond-proof2',name='assets/presence-recap-lab'+(file?'-'+file:'')+'.js?v='+version;await new Promise(function(resolve,reject){const s=document.createElement('script');s.src=name;s.onload=resolve;s.onerror=()=>reject(Error('리캡센터를 불러오지 못했어요. 다시 시도해 주세요.'));document.head.appendChild(s);});}})().catch(function(e){presenceRecapLabLoading=null;throw e;});return presenceRecapLabLoading;}
-async function renderPresenceRecapLab(){const root=document.getElementById('presenceRecapLabRoot');if(!root||!me||!canProfitRecap(me))return;const actorUid=me.uid;if(presenceRecapLabMount&&presenceRecapLabActor!==actorUid)disposePresenceRecapLab();if(presenceRecapLabMount)return;root.textContent='리캡센터를 연결하고 있어요…';try{await presenceRecapLabAssets();if(!me||me.uid!==actorUid||curTab!=='recaplab')return;const requestedMonth=new URLSearchParams(location.search).get('month'),month=/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth||'')?requestedMonth:(profitRecapPayDate||TODAY).slice(0,7);let labSelectionMonth=month,readSession=null,readPeople=null,labReadEpoch=0;const api={actor:()=>me,month,today:()=>TODAY,admin:()=>isFounder(me),prepareRead:async m=>{labSelectionMonth=m;const ticket=++labReadEpoch;if(!prcCanReadRecapMaterials(me)){readSession=null;readPeople=null;return null;}const session=await prcCaptureMaterials(m,m,'',()=>labSelectionMonth),data=await session.readData();session.sync();if(ticket!==labReadEpoch||labSelectionMonth!==m||me?.uid!==actorUid)throw Error('조회 월이나 계정이 변경되었습니다.');readSession=session;readPeople=session.people;return {session,data,month:m};},readWeek:(u,w,context)=>{if(!context||context.month!==labSelectionMonth)throw Error('팀 자료를 다시 불러와 주세요.');context.session.sync();const index=context.data.pays.indexOf(w.payDate),row=context.data.rows.find(r=>r.uid===u.uid);if(index<0||!context.session.people.some(p=>p.uid===u.uid&&p.teamPays[w.payDate]))throw Error('우리 팀의 승인된 주간 자료가 없습니다.');return row?.records[index]||null;},validateRead:async context=>{if(context?.session)await context.session.assertFresh();},canExport:()=>prcCanReadRecapMaterials(me),exportLabel:()=>isWorkspaceAdmin(me)?'Presence 전체':recapStudioScopedTeam(me)==='fuse'?'FUSE 우리 팀':'YOUNG WAVE 우리 팀',viewRecap:m=>presenceOpenRecapMaterials(m),downloadRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth}),prepareRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth,prepareOnly:true}),members:m=>prcCanReadRecapMaterials(me)?(readPeople||prcReadRecapMembers(m||month)):[me],get:p=>DB.get(p),tx:(p,fn)=>DB.tx(p,fn),assignment:(uid,pay,m,req)=>recapStudioResolveAssignment(uid,pay,m,req),canWrite:u=>!!u&&(u.uid===me.uid&&me.status==='active'||isWorkspaceAdmin(me)&&me.status==='active'||prcTLRecapGrant(me)&&u.role==='IC'),eligible:(u,pay)=>prcMemberEligibleForRecap(u,pay)&&(!firstFieldOf(u)||prcWeekInfo(pay).ed>=firstFieldOf(u)),verifyWrite:async(u,pay)=>{if(u.uid!==me.uid&&prcTLRecapGrant(me)){const ok=await window.PresenceTLWorkspaceAccess.canWriteTLRecapTarget(u.uid,pay);if(!ok)throw Error('이 팀원의 저장 권한이 없어요。');}},summary:(u,w,r,context)=>{const sourceRow=context?.data.rows.find(x=>x.uid===u.uid),weekIndex=context?.data.pays.indexOf(w.payDate),stats=sourceRow?{sales:sourceRow.weekly[weekIndex]||0,days:sourceRow.weeklyFieldDays[weekIndex]||0}:context?{sales:0,days:0}:prcWeekSales(u.name,w.payDate),daily=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&x.date>=w.activityFrom&&x.date<=w.activityTo),allNA=!context&&new Set(daily.filter(x=>x.na||x.rally).map(x=>x.date)).size===7,policy=window.PresenceRecapLabModel.weekBondPolicy(w.payDate),rate=policy.rateBps,netReject=r?Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r)):null;return {sales:stats.sales,fieldDays:stats.days,allNA,estimateCents:rate==null||netReject==null?null:Math.round(Math.max(0,stats.sales-netReject)*110000*(1-rate/10000)*100),estimateLabel:'참고 생산성 · 본드 차감 후',estimateNote:rate==null?'기준 변경 주 · 일별 확인 필요':'건당 110,000원 참고 · 실제 입금과 별도'};},back:()=>{const q=new URL(location.href);q.searchParams.delete('open');q.hash='sale';history.replaceState(null,'',q.pathname+q.search+q.hash);goTab('sale');},invalidate:()=>window.PresenceExecutiveRecap?.invalidate?.(),remember:v=>{if(v.month)labSelectionMonth=v.month;if(v.uid)profitRecapTargetUid=v.uid;if(v.month){const dates=prcPayDates(v.month,v.month).filter(p=>p<=TODAY);if(dates.length)profitRecapPayDate=dates[dates.length-1];}const q=new URL(location.href);if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v.month||''))q.searchParams.set('month',v.month);q.searchParams.set('open','recaplab');history.replaceState(null,'',q.pathname+q.search+q.hash);},downloadBondRanking:data=>presenceDownloadBondRanking(data),ranking:month=>presenceRecapBondRanking(month),rankingPeople:()=>isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isRosterExcludedAccount(u)):[me],firstField:u=>firstFieldOf(u),stats:(u,from,to)=>{if(!(window.__presenceWorkspaceBaseReady||{}).sales)return null;return prcSalesBetween(u.name,from,to);}};presenceRecapLabActor=actorUid;const labEnv=typeof window.__presenceRenewalLabFixture==='function'?window.__presenceRenewalLabFixture(api):window.PresenceRecapLabBridge.create(api);if(profitRecapTargetUid&&prcCanManageRecaps(me))labEnv.onTargetChange(profitRecapTargetUid);presenceRecapLabMount=window.PresenceRecapLab.mount(root,labEnv);}catch(e){root.textContent=e.message||'리캡센터를 불러오지 못했습니다.';}}
+function disposePresenceRecapLab(){for(const id of ['ivLabWeek','ivLabMonth'])globalThis.InterviewBoard?.clearRecap(id);try{presenceRecapLabMount?.dispose();window.PresenceRecapLabOCR?.cancel?.();}catch(e){}presenceRecapLabMount=null;presenceRecapLabActor='';document.getElementById('presenceRecapLabRoot')?.replaceChildren();}
+function presenceRecapLabAssets(){if(presenceRecapLabLoading)return presenceRecapLabLoading;presenceRecapLabLoading=(async function(){if(!document.getElementById('presenceRecapLabStyle')){const l=document.createElement('link');l.id='presenceRecapLabStyle';l.rel='stylesheet';l.href='assets/presence-recap-lab.css?v=20261213-pay1';document.head.appendChild(l);}if(!document.getElementById('presenceRecapRenewalStyle')){const l=document.createElement('link');l.id='presenceRecapRenewalStyle';l.rel='stylesheet';l.href='assets/presence-recap-renewal.css?v=20261205-recap-fit1';document.head.appendChild(l);}for(const file of ['model','ocr','bridge','']){const version=!file?'20261213-pay1':file==='bridge'?'20261213-pay1':'20261122-bond-proof2',name='assets/presence-recap-lab'+(file?'-'+file:'')+'.js?v='+version;await new Promise(function(resolve,reject){const s=document.createElement('script');s.src=name;s.onload=resolve;s.onerror=()=>reject(Error('리캡센터를 불러오지 못했어요. 다시 시도해 주세요.'));document.head.appendChild(s);});}})().catch(function(e){presenceRecapLabLoading=null;throw e;});return presenceRecapLabLoading;}
+async function renderPresenceRecapLab(){const root=document.getElementById('presenceRecapLabRoot');if(!root||!me||!canProfitRecap(me))return;const actorUid=me.uid;if(presenceRecapLabMount&&presenceRecapLabActor!==actorUid)disposePresenceRecapLab();if(presenceRecapLabMount)return;root.textContent='리캡센터를 연결하고 있어요…';try{await presenceRecapLabAssets();if(!me||me.uid!==actorUid||curTab!=='recaplab')return;const requestedMonth=new URLSearchParams(location.search).get('month'),month=/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth||'')?requestedMonth:(profitRecapPayDate||TODAY).slice(0,7);let labSelectionMonth=month,readSession=null,readPeople=null,labReadEpoch=0;const api={actor:()=>me,month,today:()=>TODAY,admin:()=>isFounder(me),prepareRead:async m=>{labSelectionMonth=m;const ticket=++labReadEpoch;if(!prcCanReadRecapMaterials(me)){readSession=null;readPeople=null;return null;}const session=await prcCaptureMaterials(m,m,'',()=>labSelectionMonth),data=await session.readData();session.sync();if(ticket!==labReadEpoch||labSelectionMonth!==m||me?.uid!==actorUid)throw Error('조회 월이나 계정이 변경되었습니다.');readSession=session;readPeople=session.people;return {session,data,month:m};},readWeek:(u,w,context)=>{if(!context||context.month!==labSelectionMonth)throw Error('팀 자료를 다시 불러와 주세요.');context.session.sync();const index=context.data.pays.indexOf(w.payDate),row=context.data.rows.find(r=>r.uid===u.uid);if(index<0||!context.session.people.some(p=>p.uid===u.uid&&p.teamPays[w.payDate]))throw Error('우리 팀의 승인된 주간 자료가 없습니다.');return row?.records[index]||null;},validateRead:async context=>{if(context?.session)await context.session.assertFresh();},canExport:()=>prcCanReadRecapMaterials(me),exportLabel:()=>isWorkspaceAdmin(me)?'Presence 전체':recapStudioScopedTeam(me)==='fuse'?'FUSE 우리 팀':'YOUNG WAVE 우리 팀',viewRecap:m=>presenceOpenRecapMaterials(m),downloadRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth}),prepareRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth,prepareOnly:true}),members:m=>prcCanReadRecapMaterials(me)?(readPeople||prcReadRecapMembers(m||month)):[me],get:p=>DB.get(p),tx:(p,fn)=>DB.tx(p,fn),assignment:(uid,pay,m,req)=>recapStudioResolveAssignment(uid,pay,m,req),canWrite:u=>!!u&&(u.uid===me.uid&&me.status==='active'||isWorkspaceAdmin(me)&&me.status==='active'||prcTLRecapGrant(me)&&u.role==='IC'),eligible:(u,pay)=>prcMemberEligibleForRecap(u,pay)&&(!firstFieldOf(u)||prcWeekInfo(pay).ed>=firstFieldOf(u)),verifyWrite:async(u,pay)=>{if(u.uid!==me.uid&&prcTLRecapGrant(me)){const ok=await window.PresenceTLWorkspaceAccess.canWriteTLRecapTarget(u.uid,pay);if(!ok)throw Error('이 팀원의 저장 권한이 없어요。');}},summary:(u,w,r,context)=>{const sourceRow=context?.data.rows.find(x=>x.uid===u.uid),weekIndex=context?.data.pays.indexOf(w.payDate),stats=sourceRow?{sales:sourceRow.weekly[weekIndex]||0,days:sourceRow.weeklyFieldDays[weekIndex]||0}:context?{sales:0,days:0}:prcWeekSales(u.name,w.payDate),daily=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&x.date>=w.activityFrom&&x.date<=w.activityTo),allNA=!context&&new Set(daily.filter(x=>x.na||x.rally).map(x=>x.date)).size===7,policy=window.PresenceRecapLabModel.weekBondPolicy(w.payDate),rate=policy.rateBps,netReject=r?Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r)):null;return {sales:stats.sales,fieldDays:stats.days,allNA,estimateCents:r?.payType==='hourly'||rate==null||netReject==null?null:Math.round(Math.max(0,stats.sales-netReject)*110000*(1-rate/10000)*100),estimateLabel:'참고 생산성 · 본드 차감 후',estimateNote:rate==null?'기준 변경 주 · 일별 확인 필요':'건당 110,000원 참고 · 실제 입금과 별도'};},back:()=>{const q=new URL(location.href);q.searchParams.delete('open');q.hash='sale';history.replaceState(null,'',q.pathname+q.search+q.hash);goTab('sale');},invalidate:()=>window.PresenceExecutiveRecap?.invalidate?.(),remember:v=>{if(v.month)labSelectionMonth=v.month;if(v.uid)profitRecapTargetUid=v.uid;if(v.month){const dates=prcPayDates(v.month,v.month).filter(p=>p<=TODAY);if(dates.length)profitRecapPayDate=dates[dates.length-1];}const q=new URL(location.href);if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v.month||''))q.searchParams.set('month',v.month);q.searchParams.set('open','recaplab');history.replaceState(null,'',q.pathname+q.search+q.hash);},downloadBondRanking:data=>presenceDownloadBondRanking(data),ranking:month=>presenceRecapBondRanking(month),rankingPeople:()=>isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isRosterExcludedAccount(u)):[me],firstField:u=>firstFieldOf(u),stats:(u,from,to)=>{if(!(window.__presenceWorkspaceBaseReady||{}).sales)return null;return prcSalesBetween(u.name,from,to);}};presenceRecapLabActor=actorUid;const labEnv=typeof window.__presenceRenewalLabFixture==='function'?window.__presenceRenewalLabFixture(api):window.PresenceRecapLabBridge.create(api);if(profitRecapTargetUid&&prcCanManageRecaps(me))labEnv.onTargetChange(profitRecapTargetUid);labEnv.renderInterviews=renderLabInterviews;presenceRecapLabMount=window.PresenceRecapLab.mount(root,labEnv);}catch(e){root.textContent=e.message||'리캡센터를 불러오지 못했습니다.';}}
 async function presenceRecapBondRanking(recapMonth,onlyUid){await presenceRecapLabAssets();const M=window.PresenceRecapLabModel,p=recapMonth.split('-').map(Number),targetMonth=new Date(Date.UTC(p[0],p[1]-5,1)).toISOString().slice(0,7),weeks=M.monthWeeks(targetMonth),period={from:weeks[0].activityFrom,to:weeks[weeks.length-1].activityTo};if(!(window.__presenceWorkspaceBaseReady||{}).sales)throw Error('필드 기록을 불러온 뒤 다시 확인해 주세요.');const people=isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isRosterExcludedAccount(u)&&(!onlyUid||u.uid===onlyUid)):[me],items=[];for(const u of people){const first=firstFieldOf(u),actualDates=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&saleEntryCountsAsWork(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')).map(x=>x.date).sort(),earliestConfirmedFieldDate=actualDates[0]||null;const stats=prcSalesBetween(u.name,period.from,period.to);if(stats.days<=0)continue;const bond=await DB.get('recapStudioBonds/'+u.uid+'/'+targetMonth);if(!bond)continue;items.push({uid:u.uid,name:u.name,firstField:first||null,earliestConfirmedFieldDate,activityPeriodEnd:period.to,fieldDays:stats.days,sales:stats.sales,bond});}const selectedEnd=new Date(Date.UTC(+recapMonth.slice(0,4),+recapMonth.slice(5,7),0)).toISOString().slice(0,10),asOf=TODAY<selectedEnd?TODAY:selectedEnd;return Object.assign(M.buildBondRanking({recapMonth,asOf,people:items}),{period,asOf});}
 function presenceRecapBondPpt(pptx,ranking,page){if(!ranking.rows.length)return;for(let start=0;start<ranking.rows.length;start+=8){const slide=pptx.addSlide();slide.background={color:'F5FBF8'};prcPptHeader(slide,pptx,'보증금 현황','잔여 본드 현황 · '+ranking.targetMonth,'확인 '+ranking.asOf+' · 필드 '+ranking.period.from+' ~ '+ranking.period.to+' · 원본 잔액 기준',page++);const rows=ranking.rows.slice(start,start+8);rows.forEach((r,i)=>{const y=2.05+i*.52,color=r.paidDate?'64748B':r.balanceCents>0?'087F5B':'B42338';slide.addShape(pptx.ShapeType.roundRect,{x:.9,y,w:11.4,h:.44,rectRadius:.05,fill:{color:'FFFFFF'},line:{color:'D7E6DE',pt:.6}});prcPptText(slide,pptx,String(start+i+1),1.06,y+.1,.4,.2,11,color,true);prcPptText(slide,pptx,r.name,1.65,y+.1,2,.2,12,'123B36',true);prcPptText(slide,pptx,r.fieldDays+'일 · '+r.sales+'건 · AVG '+(r.sales/r.fieldDays).toFixed(2),3.9,y+.1,3.2,.2,10,'435D57');prcPptText(slide,pptx,window.PresenceRecapLabModel.formatMoneyCents(r.balanceCents),7.1,y+.08,2.9,.25,14,color,true,'right');prcPptText(slide,pptx,r.paidDate?'지급완료':r.balanceCents>0?'잔액 있음':'잔액 부족',10.3,y+.1,1.7,.2,10,color,true,'right');});}}
 
@@ -7220,6 +7143,7 @@ async function exportProfitRecapPpt(scope,source,options){
     if(!window.PresenceRecapPptx)throw Error('PPT compatibility validator unavailable');
     const bytes=await pptx.write({outputType:'arraybuffer'});await guard();
     const blob=await PresenceRecapPptx.prepare(bytes);await guard();
+    if(canReadInterviews(me))globalThis.InterviewBoard?.slides(pptx,{from,to,allowed:session.people.map(u=>u.uid),uid:scope==='person'?(uid||'__none'):''});
     session.sync();const fileName='Presence_'+from+'_'+to+'_'+scopeName.replace(/\s/g,'_')+'_팀리캡.pptx';
     if(options?.prepareOnly)return {blob:blob,fileName:fileName,sync:function(){session.sync();},validate:guard};
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=fileName;document.body.appendChild(link);
@@ -7631,6 +7555,30 @@ async function saveTeamContact(){
   finally{teamContactSaving=false;renderTeamContacts();}
 }
 
+function canReadInterviews(u){
+  if(!u||u.status!=='active'||window.__adminOff||window.__previewRole)return false;
+  return (u.uid==='admin'&&isFounder(u))||(isServiceWorkspaceAdmin(u)&&serviceWorkspaceGrant.loginKey==='testbot');
+}
+function clearInterviewView(){
+  globalThis.InterviewBoard?.stop();
+  for(const id of ['ivWeek','ivMonth','ivLabWeek','ivLabMonth','ftRcPR'])document.getElementById(id)?.replaceChildren();
+}
+function renderLabInterviews(host,month,w){
+  const board=globalThis.InterviewBoard;
+  if(!board)return;
+  for(const id of ['ivLabWeek','ivLabMonth'])board.clearRecap(id);
+  if(!canReadInterviews(me)||!w||!/^\d{4}-\d{2}$/.test(month))return;
+  const from=w.activityFrom||w.fieldStart,to=w.activityTo||w.fieldEnd;
+  if(!from||!to)return;
+  renderRecruitDaily();
+  const group=document.createElement('section');
+  group.className='iv iv-lab';group.setAttribute('aria-label','우리 팀 인터뷰로그 리캡');
+  host.append(group);
+  for(const [id,scope] of [['ivLabWeek',{from,to,weekly:true}],['ivLabMonth',{from:month,to:month}]]){
+    const el=document.createElement('div');el.id=id;group.append(el);
+    board.recap(id,{...scope,teamLabel:true});
+  }
+}
 const NAV=[
   {k:'today',e:'◉',l:'Today',tabs:['today','notice','kakao']},
   {k:'people',e:'◎',l:'People',tabs:['contacts','teamtree','oneonone','calling','meeting','sites','setupkit','net','act','wins','hall','leaderwish']},
@@ -7644,11 +7592,11 @@ const TABMETA={
   tlhome:{e:'▣',l:'TL Home',g:()=>isTlHomeUser(me)},
   teamweeklyrecap:{e:'▤',l:'우리팀 주간리캡',g:()=>isTlHomeUser(me)},
   today:{e:'✓',l:'오늘 실행'},
-  sale:{e:'🔔',l:'세일즈'},profitrecap:{e:'📒',l:'주간 리캡',g:()=>canProfitRecap(me)},recaplab:{e:'◈',l:'리캡센터',g:()=>canProfitRecap(me)},recruitdaily:{e:'👤',l:'리쿠르팅'},comp:{e:'🥇',l:'컴페티션'},perf:{e:'📊',l:'이번달 목표',g:()=>isLeader(me.role)},
+  sale:{e:'🔔',l:'세일즈'},profitrecap:{e:'📒',l:'주간 리캡',g:()=>canProfitRecap(me)},recaplab:{e:'◈',l:'리캡센터',g:()=>canProfitRecap(me)},recruitdaily:{e:'👤',l:'리쿠르팅',g:()=>canReadInterviews(me)},comp:{e:'🥇',l:'컴페티션'},perf:{e:'📊',l:'이번달 목표',g:()=>isLeader(me.role)},
   notice:{e:'📢',l:'공지'},kakao:{e:'💬',l:'카톡'},net:{e:'🤝',l:'네트워킹',c:'net'},act:{e:'🎉',l:'액티비티',c:'act'},wins:{e:'🏆',l:'Wins',c:'wins'},hall:{e:'🏅',l:'명예의 전당'},
   manual:{e:'📖',l:'매뉴얼'},obj:{e:'🛡️',l:'Objection'},training:{e:'🎓',l:'트레이닝 가이드',g:()=>isLeader(me.role)},
   cod:{e:'📕',l:'COD',g:()=>isLeader(me.role)},callback:{e:'📝',l:'콜백싯 작성법'},topics:{e:'🗂️',l:'토픽자료'},petshop:{e:'✦',l:'Avatar'},
-  recap:{e:'📅',l:'리캡',g:()=>typeof prcCanReadRecapMaterials==='function'&&prcCanReadRecapMaterials(me)},calling:{e:'📞',l:'리쿠르팅',g:()=>isLeader(me.role)},leaderhit:{e:'🏅',l:'리더힛 계산기',g:()=>leaderhitVisible()},cbjournal:{e:'📓',l:'콜백싯',g:()=>!!me&&(isWorkspaceAdmin(me)||me.status==='active')},
+  recap:{e:'📅',l:'리캡',g:()=>typeof prcCanReadRecapMaterials==='function'&&prcCanReadRecapMaterials(me)},calling:{e:'📞',l:'리쿠르팅',g:()=>canReadInterviews(me)},leaderhit:{e:'🏅',l:'리더힛 계산기',g:()=>leaderhitVisible()},cbjournal:{e:'📓',l:'콜백싯',g:()=>!!me&&(isWorkspaceAdmin(me)||me.status==='active')},
   meeting:{e:'📹',l:'미팅룸',g:()=>isLeader(me.role)},
   field:{e:'🧭',l:'필드도구',g:()=>isFounder(me)},
   sites:{e:'🗺️',l:'사이트 관리',g:()=>isLeader(me.role)||isSectorLeader(me)||isFounder(me)},
@@ -7690,6 +7638,7 @@ function buildBotbar(){
   bb.querySelectorAll('button[data-group]').forEach(function(b){b.classList.toggle('active',b.dataset.group===curGroup);});
 }
 function buildRail(){
+  if(!canReadInterviews(me))clearInterviewView();
   const groups=NAV.filter(g=>g.k!=='my'&&g.tabs.some(tabVisible));
   if(curGroup!=='home'&&!groups.some(g=>g.k===curGroup))curGroup=groups.length?groups[0].k:'home';
   const rail=document.getElementById('rail'),signature=groups.map(g=>g.k+':'+groupTitle(g,false)+':'+g.e).join('|');
@@ -7750,6 +7699,8 @@ function selectGroup(gk){
 }
 function goTab(name){
   activateServiceMode(me);
+  if(name==='recruiting')name='recruitdaily';
+  if(name==='calling')name='recruitdaily';
   if(name!=='tlhome'&&name!=='recap')presenceRecapMaterialsPendingUid='';
   if(name==='profitrecap'){name='recaplab';const q=new URL(location.href);if(q.hash==='#profitrecap')q.hash='recaplab';if(q.searchParams.get('open')==='profitrecap')q.searchParams.set('open','recaplab');history.replaceState(null,'',q.pathname+q.search+q.hash);}
   const requestedTab=name;
@@ -7809,7 +7760,7 @@ function goTab(name){
   if(name==='obj')renderObj();
   if(name==='recap')renderRecap();
   if(name==='profitrecap')renderProfitRecap();
-  if(name==='calling')renderCalling();
+
   if(name==='field')renderField();
   if(name==='leaderhit')renderLeaderHit();
   if(name==='sites')renderSites();
@@ -8648,21 +8599,28 @@ function pdrCalendarHTML(uid){
   for(let n=1;n<=last.getDate();n++){const ds=pdrMonth+'-'+String(n).padStart(2,'0'),r=pdrRecord(ds,uid),has=r.recruit+r.showup+r.starter>0;days+='<button class="'+(ds===pdrDate?'sel ':'')+(ds===TODAY?'today ':'')+(has?'has':'')+'" onclick="pdrSetDate(\''+ds+'\')" aria-label="'+ds+(has?' 기록 있음':'')+'">'+n+'</button>';}
   return '<div class="pdr-month-head"><button onclick="pdrMonthMove(-1)" aria-label="이전 달">‹</button><b>'+pdrMonth.replace('-','년 ')+'월</b><button onclick="pdrMonthMove(1)" aria-label="다음 달">›</button></div><div class="pdr-week"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div><div class="pdr-days">'+days+'</div>';
 }
-function pdrDeskDateValue(v){const s=String(v||'').trim();if(!s)return null;const d=new Date(s.includes('T')?s:s.replace(' ','T')+(s.length===10?'T00:00:00':''));return Number.isNaN(d.getTime())?null:d;}
-function pdrDeskDateLabel(v){const d=pdrDeskDateValue(v);if(!d)return '시간 미정';const md=(d.getMonth()+1)+'월 '+d.getDate()+'일';const hasTime=/\d{1,2}:\d{2}/.test(String(v||''));if(!hasTime)return md;return md+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
-function pdrDeskPanelHTML(){
-  if(!me||!isFounder(me))return '';const root=((state.recruitingDeskBookings||{}).admin)||{},all=Object.values(root.candidates||{}).filter(function(c){return c&&c.booked&&!c.archived;});
-  const today=TODAY,bookedToday=all.filter(function(c){return String(c.bookedAt||c.updatedAt||'').slice(0,10)===today;}).length,nowDate=new Date(today+'T00:00:00'),upcoming=all.filter(function(c){const d=pdrDeskDateValue(c.interviewAt);return d&&d>=nowDate;}).sort(function(a,b){return pdrDeskDateValue(a.interviewAt)-pdrDeskDateValue(b.interviewAt);}).slice(0,6);
-  const synced=Number(root.syncedAt)||0,live=synced>0,rows=upcoming.map(function(c){return '<div class="pdr-interview-row"><span class="pdr-interview-who"><b>'+esc(c.name||'이름 미정')+'</b><small>'+esc(c.recruiter||'담당자 미정')+(Number(c.showedUp)>0?' · 쇼업 완료':'')+'</small></span><time class="pdr-interview-when">'+esc(pdrDeskDateLabel(c.interviewAt))+'</time></div>';}).join('');
-  return '<section class="pdr-desk-sync" data-pdr-desk-sync><div class="pdr-desk-sync-head"><span><b>Recruiting Desk 연동</b><small>부킹과 면접 일정만 안전하게 가져옵니다.</small></span><span class="pdr-sync-live '+(live?'':'wait')+'">'+(live?'실시간 연동':'연동 대기')+'</span></div><div class="pdr-sync-kpis"><div class="pdr-sync-kpi"><span>오늘 부킹</span><strong>'+bookedToday+'<em>명</em></strong></div><div class="pdr-sync-kpi"><span>진행 중 부킹</span><strong>'+all.length+'<em>명</em></strong></div></div><div class="pdr-interviews"><h4>예정된 면접</h4>'+(rows||'<div class="pdr-interview-empty">등록된 예정 면접이 없어요.</div>')+'</div></section>';
-}
 function renderRecruitDaily(){
-  const box=document.getElementById('pdrBody');if(!box||!me)return;const uid=pdrTargetUid(),users=pdrUsers(),u=users.find(function(x){return x.uid===uid;})||me,r=pdrRecord(pdrDate,uid),labels={recruit:['👤 리쿠르팅','접촉·지원자'],showup:['🙋 쇼업','실제 참여'],starter:['🌱 PR 스타터','컴페티션 +3점']};
-  const picker=isFounder(me)?'<select class="pdr-user" onchange="pdrPickUser(this.value)" aria-label="팀원 선택">'+users.map(function(x){return '<option value="'+x.uid+'" '+(x.uid===uid?'selected':'')+'>'+esc(x.name)+' · '+esc(x.role)+'</option>';}).join('')+'</select>':'<div class="pdr-user" style="display:flex;align-items:center">'+esc(u.name)+' · '+esc(u.role)+'</div>';
-  const desk=isFounder(me)?'<a class="pdr-desk-launch" data-pdr-recruit-desk href="https://recruiting-desk-kr.jaeyoung5178.chatgpt.site/" target="_blank" rel="noopener noreferrer" aria-label="리쿠르팅 시작하기, Recruiting Desk 새 창 열기"><span class="pdr-desk-icon">🚀</span><span class="pdr-desk-copy"><b>리쿠르팅 시작하기</b><small>Recruiting Desk에서 후보자 관리를 시작해요</small></span><span class="pdr-desk-go" aria-hidden="true">↗</span></a>':'';
-  const stats=['recruit','showup','starter'].map(function(k){return '<div class="pdr-stat" data-pdr-field="'+k+'"><span>'+labels[k][0]+'</span><small>'+labels[k][1]+'</small><div class="pdr-step"><button onclick="pdrAdjust(\''+k+'\',-1)" aria-label="'+labels[k][0]+' 빼기">−</button><strong>'+r[k]+'</strong><button class="plus" onclick="pdrAdjust(\''+k+'\',1)" aria-label="'+labels[k][0]+' 추가">+</button></div></div>';}).join('');
-  const hist=Object.keys(state.daisoRecruitDaily||{}).filter(function(d){const x=pdrRecord(d,uid);return x.recruit+x.showup+x.starter>0;}).sort().reverse().slice(0,8).map(function(d){const x=pdrRecord(d,uid);return '<button onclick="pdrSetDate(\''+d+'\')"><b>'+d.slice(5).replace('-','.')+'</b><span>리쿠르팅 '+x.recruit+'</span><span>쇼업 '+x.showup+'</span><span>스타터 '+x.starter+'</span></button>';}).join('');
-  box.innerHTML='<div class="pdr-layout"><div class="pdr-card">'+pdrDateHTML()+picker+desk+pdrDeskPanelHTML()+'<div class="pdr-grid">'+stats+'</div><div style="margin-top:10px;color:var(--faint);font-size:10.5px">저장 즉시 다이소 컴페티션의 PR 스타터 점수에 반영됩니다.</div></div><aside class="pdr-card">'+pdrCalendarHTML(uid)+'<div class="pdr-history"><h4>최근 기록</h4>'+(hist||'<div style="color:var(--faint);font-size:11px;padding:8px 0">아직 기록이 없어요.</div>')+'</div></aside></div>';if(pdrRecruitFx.until>Date.now())requestAnimationFrame(pdrMountRecruitFx);
+  if(!canReadInterviews(me)){clearInterviewView();return;}
+  if(!globalThis.InterviewBoard){
+    const mount=document.getElementById('interviewBoard');
+    if(mount)mount.textContent='리쿠르팅 화면을 불러오지 못했습니다. 새로고침해 주세요.';
+    return;
+  }
+  const readOnly=isServiceWorkspaceAdmin(me);
+  const links=readOnly?'':(isTLplus(me.role)?'<a href="'+CALLING_URL+'" target="_blank" rel="noopener noreferrer">콜링 열기 ↗</a>':'')+
+    (isFounder(me)?' <a href="https://recruiting-desk-kr.jaeyoung5178.chatgpt.site/" target="_blank" rel="noopener noreferrer">Recruiting Desk ↗</a>':'');
+  globalThis.InterviewBoard?.start(DB,me,{admin:true,check:uid=>me?.uid===uid&&canReadInterviews(me),
+    until:readOnly?serviceWorkspaceGrant?.expiresAt:null,
+    onExpired:()=>{clearInterviewView();buildRail();if(curTab==='recruitdaily')goTab('home');},
+    onDenied:()=>{document.getElementById('ftRcPR')?.replaceChildren()},onData:()=>{
+    const box=document.getElementById('ftRcPR');
+    if(box)box.textContent=interviewLine(ftRcPRdata());
+  },archive:()=>{
+    if(!canReadInterviews(me)||readOnly)return '';
+    const past=rcNorm(me.uid);
+    return Object.keys(past).filter(m=>/^\d{4}-\d\d$/.test(m)).sort().reverse().map(m=>
+      '<p>'+m+' · 부킹 '+past[m].bk_d+' · 쇼업 '+past[m].su_d+'</p>').join('');
+  },links:'<div class="iv-flex">'+links+'</div>'});
 }
 function daisoSalesPoint(name,date){let n=0;Object.values(state.sales||{}).forEach(function(e){if(e&&e.name===name&&e.date===date&&saleEntryCountsAsWork(e))n=Math.max(n,+e.count||0);});return n>=3?3:(n>=2?2:(n>=1?1:0));}
 function daisoOwnSaleCount(date){if(!me)return 0;const e=(state.sales||{})[date+'|'+me.name];return saleEntryCountsAsWork(e)?Math.max(0,+e.count||0):0;}
@@ -9925,19 +9883,9 @@ function renderMember(){
   var rec=mbRecent(name,12);
   var spark=rec.length?('<div class="mb-stat" style="grid-column:1/-1"><div class="k">최근 추이 (최신순 →)</div><div class="v" style="font-size:15px;letter-spacing:.5px">'+rec.map(function(e){return (+e.count||0);}).join(' · ')+'</div></div>'):'';
   h+='<div class="mb-sec"><div class="mb-sh">📊 최근 결과 <span class="ed">자동 집계 · 실시간</span></div><div class="mb-stats">'+stat('이번 달 '+ck.slice(5)+'월',cm,'')+stat('지난 달 '+pk.slice(5)+'월',pm,' last')+spark+'</div></div>';
-  /* 이번 달 리쿠르팅 — 콜링 허브 자동 연동 */
-  var _ru=(typeof userByName==='function')?userByName(name):null;
-  var _rc=(_ru&&typeof rcRec==='function')?rcRec(_ru.uid,recruitMonth()):null;
-  var _rcOn=!!_rc;
-  function _rcCell(lbl,d,g){d=+(d||0);g=+(g||0);var pct=g>0?Math.min(100,Math.round(d/g*100)):0;return '<div class="mb-stat"><div class="k">'+lbl+'</div><div class="v">'+d+(g>0?'<small> / '+g+'</small>':'')+'</div><div class="k" style="margin-top:3px">'+(g>0?pct+'%':'목표 미설정')+'</div></div>';}
-  h+='<div class="mb-sec"><div class="mb-sh">🧲 이번 달 리쿠르팅 <span class="ed">'+recruitMonth().slice(5)+'월 · 콜링허브 연동</span></div>';
-  if(_rcOn){
-    h+='<div class="mb-stats">'+_rcCell('📞 부킹',_rc.bk_d,_rc.bk_g)+_rcCell('🙋 쇼업',_rc.su_d,_rc.su_g)+_rcCell('🌱 스타터',_rc.st_d,_rc.st_g)+'</div>';
-    h+='<div class="mb-card" style="margin-top:8px;display:flex;align-items:center;justify-content:space-between"><span style="color:var(--muted);font-size:12.5px">종합 달성률</span><b style="color:var(--green-soft);font-size:16px">'+rcOverall(_rc)+'%</b></div>';
-  } else {
-    h+='<div class="mb-card" style="color:var(--faint);font-size:12.5px;padding:12px;line-height:1.6">이번 달 리쿠르팅 기록이 아직 없어요.<br>콜링 허브에서 부킹·쇼업·스타터를 입력하면 자동으로 여기 표시돼요.</div>';
-  }
-  h+='</div>';
+  const ivMember=userByName(name);
+  const ivMonth=ivMember&&globalThis.InterviewBoard?.summary({from:recruitMonth(),to:recruitMonth(),uid:ivMember.uid});
+  if(canReadInterviews(me))h+='<div class="mb-sec"><div class="mb-sh">이번 달 리쿠르팅 · 인터뷰로그</div><div class="mb-card">'+memberInterviewLine(ivMonth)+'</div></div>';
   /* 소속 · 상위 리더(팀장) — 클릭 시 그 리더 카드로 */
   h+='<div class="mb-sec"><div class="mb-sh">🧭 소속 · 상위 리더(팀장)</div><div class="mb-card mb-kv">';
   h+='<div class="row" style="width:100%"><b>팀</b>'+(team?E(team):'<span style="color:var(--faint)">미지정</span>')+'</div>';
@@ -10058,17 +10006,17 @@ function mbRenderOrgEditor(force){
   var edit=mbOrgEdit,body=document.getElementById('mbBody'),foot=document.getElementById('mbFoot');if(!edit||!body||!foot)return;
   if(!force&&document.getElementById('mbOrgForm'))return;
   var names=mbOrgNames().filter(function(n){return nk(n)!==nk(edit.name);}),up=edit.up,disabled=edit.busy?' disabled':'';
-  var options='<option value="">상위 리더 없음 · 연결 해제</option>';
+  var options='';
   if(up&&!names.some(function(n){return nk(n)===nk(up);}))options+='<option value="'+esc(up)+'" selected>'+esc(up)+' · 현재 명단 확인 필요</option>';
   options+=names.map(function(n){return '<option value="'+esc(n)+'"'+(nk(n)===nk(up)?' selected':'')+'>'+esc(n)+' · '+esc(ROLE_LABEL[roleOf(n)]||roleOf(n))+'</option>';}).join('');
   body.innerHTML='<form class="mb-org-form" id="mbOrgForm" onsubmit="event.preventDefault();mbSaveOrg()" onkeydown="if(event.key===\'Escape\'){event.preventDefault();event.stopPropagation();mbCancelOrg()}">'
     +'<h3>상위 리더 · 팀 편집</h3><p>'+esc(edit.name)+'님의 소속을 설정합니다. 저장 전에는 기존 연결이 바뀌지 않습니다.</p>'
-    +'<label for="mbOrgUpline">상위 리더(팀장)<select id="mbOrgUpline" onchange="mbOrgChange(\'up\',this.value)"'+disabled+'>'+options+'</select></label>'
+    +'<label for="mbOrgUpline">상위 리더(팀장)<input id="mbOrgUpline" list="mbOrgChoices" value="'+esc(up)+'" oninput="mbOrgChange(\'up\',this.value)"'+disabled+'><datalist id="mbOrgChoices">'+options+'</datalist></label>'
     +'<label for="mbOrgTeam">팀 이름<input id="mbOrgTeam" value="'+esc(edit.team)+'" maxlength="80" placeholder="예: FUSE" oninput="mbOrgChange(\'team\',this.value)"'+disabled+'></label>'
-    +'<p>상위 리더를 해제하려면 「상위 리더 없음」을 선택하세요. 팀 이름은 비워서 저장할 수 있습니다.</p>'
+    +'<p>상위 리더 연결을 해제하려면 입력란을 비우세요. 팀 이름은 비워서 저장할 수 있습니다.</p>'
     +'<p id="mbOrgError" class="mb-org-error" role="alert">'+esc(edit.error||'')+'</p></form>';
   foot.classList.add('mb-org-actions');
-  foot.innerHTML='<button type="button" class="sheet" onclick="mbCancelOrg()"'+disabled+'>취소</button><button type="submit" class="pdf" form="mbOrgForm"'+disabled+'>'+(edit.busy?'저장 중…':'변경사항 저장')+'</button>';
+  foot.innerHTML='<button type="button" class="sheet" onclick="mbCancelOrg()"'+disabled+'>취소</button><button type="submit" class="pdf" form="mbOrgForm"'+disabled+'>'+(edit.busy?'저장 중…':'변경안 확인')+'</button>';
   body.scrollTop=0;
 }
 function mbCancelOrg(){if(!mbOrgEdit||mbOrgEdit.busy)return;mbOrgEdit=null;renderMember();var b=document.querySelector('#mbFoot .org');if(b)b.focus();}
@@ -10090,13 +10038,14 @@ async function mbSaveOrg(){
   if(up===edit.originalUp&&team===edit.originalTeam){mbOrgEdit=null;renderMember();toast('변경된 내용이 없어요');return true;}
   edit.busy=true;edit.error='';mbRenderOrgEditor(true);
   try{
-    if(LIVE)await DB.update('dossier/'+nk(edit.name),{upline:up,teamName:team});
+    if(!await orgCommit([{name:edit.name,team,up}])){
+      edit.busy=false;if(mbOrgEdit===edit)mbRenderOrgEditor(true);return false;
+    }
   }catch(e){
-    console.error('[member-org-save]',e);edit.busy=false;
-    if(mbOrgEdit===edit){edit.error='저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요.';mbRenderOrgEditor(true);}
+    edit.busy=false;
+    if(mbOrgEdit===edit){edit.error=/동명이인|계정|다른 변경|순환|저장 권한/.test(e.message)?e.message:'저장하지 못했습니다. 연결을 확인하고 다시 눌러 주세요.';mbRenderOrgEditor(true);}
     return false;
   }
-  var saved=state.dossier||(state.dossier={}),key=nk(edit.name);saved[key]=Object.assign({},saved[key]||{},{upline:up,teamName:team});
   if(mbOrgEdit===edit){mbOrgEdit=null;if(mbName===edit.name)renderMember();}
   orgRefreshTree();toast('팀 구조를 저장했어요');return true;
 }
@@ -10123,14 +10072,8 @@ function memberCardHTML(name){
   var html='<div class="p-card"><div class="p-hd"><h1>'+E(name)+(role?' · '+E(role):'')+'</h1><div class="p-meta">팀: '+E(d.teamName||'-')+(d.upline?' · 상위: '+E(d.upline):'')+((ten&&ten.days!=null)?' · 근무 '+ten.days+'일차 (시작 '+E(ten.join)+')':'')+((ten&&ten.leaderHit)?' · 리더힛 '+E(ten.leaderHit):'')+' · 출력 '+new Date().toLocaleDateString('ko-KR')+'</div></div>';
   html+='<h2>기본 정보</h2><div class="p-grid">'+((function(){var _jn=((typeof miInfo==='function'?miInfo(name):{})||{}).join||a.firstField||'';return _jn?'<div><b>첫필드</b> '+E(_jn)+'</div>':'';})())+(a.leaderHit?'<div><b>리더힛</b> '+E(a.leaderHit)+'</div>':'')+(a.phone?'<div><b>연락처</b> '+E(a.phone)+'</div>':'')+(a.birth6?'<div><b>생일</b> '+E(a.birth6)+'</div>':'')+(a.email?'<div><b>이메일</b> '+E(a.email)+'</div>':'')+'</div>';
   html+='<h2>최근 결과 (자동 집계)</h2>'+sb(ck.slice(5)+'월',cm)+sb(pk.slice(5)+'월',pm);
-  var _prc=(u&&typeof rcRec==='function')?rcRec(u.uid,recruitMonth()):null;
-  if(_prc){
-    html+='<h2>이번 달 리쿠르팅 ('+recruitMonth().slice(5)+'월)</h2>'
-      +'<span class="p-stat">📞 부킹 <b>'+(+_prc.bk_d||0)+'</b>'+(+_prc.bk_g>0?' / '+_prc.bk_g:'')+'</span>'
-      +'<span class="p-stat">🙋 쇼업 <b>'+(+_prc.su_d||0)+'</b>'+(+_prc.su_g>0?' / '+_prc.su_g:'')+'</span>'
-      +'<span class="p-stat">🌱 스타터 <b>'+(+_prc.st_d||0)+'</b>'+(+_prc.st_g>0?' / '+_prc.st_g:'')+'</span>'
-      +'<span class="p-stat">종합 <b>'+rcOverall(_prc)+'%</b></span>';
-  }
+  const interviewResult=u&&globalThis.InterviewBoard?.summary({from:recruitMonth(),to:recruitMonth(),uid:u.uid});
+  if(canReadInterviews(me))html+='<h2>이번 달 리쿠르팅 · 인터뷰로그</h2>'+memberInterviewLine(interviewResult);
   html+='<h2>하위 팀원 ('+sub.length+'명)</h2><div class="p-grid">'+(sub.length?sub.map(function(n){return '<div>· '+E(n)+' ('+E(ROLE_LABEL[roleOf(n)]||roleOf(n))+')</div>';}).join(''):'<div style="color:#999">없음</div>')+'</div>';
   html+='<h2>동료 평가</h2>'+items(d.evals)+'<h2>트레이닝 메모</h2>'+items(d.trains)+'<h2>최근 1:1</h2>'+items(d.ones,true);
   if(d.tags&&d.tags.length)html+='<h2>태그</h2>'+d.tags.map(function(t){return '<span class="p-tag">'+E(t)+'</span>';}).join('');
@@ -10224,21 +10167,7 @@ function renderDepartedAdmin(){
 }
 /* ===== 🧭 조직도 · 팀 구조 (상위팀/하위팀 시각화 + 인라인 편집) ===== */
 var ORG_SEED=[];
-function orgApplySeed(force){
-  var memk={};allMembers().forEach(function(n){memk[nk(n)]=n;});
-  var applied=0,skipped=[];
-  ORG_SEED.forEach(function(r){var nm=memk[nk(r[0])];if(!nm){skipped.push(r[0]);return;}
-    if(!force){var d=dossierOf(nm);if((d.upline||'').trim()||(d.teamName||'').trim())return;}/* 이미 값 있으면 보존 */
-    dossierSet(nm,'teamName',r[1]);dossierSet(nm,'upline',r[2]?(memk[nk(r[2])]||r[2]):'');applied++;});
-  return {applied:applied,skipped:skipped};
-}
-function orgEnsureSeed(){
-  if(!(me&&isFounder(me)))return;
-  if(state.__orgSeeded||lsGet('presence_org_seeded'))return;
-  var any=allMembers().some(function(n){return (dossierOf(n).upline||'').trim()||(dossierOf(n).teamName||'').trim();});
-  if(!any)orgApplySeed(false);                 /* 비어있을 때만 자동 적용 */
-  state.__orgSeeded=true;lsSet('presence_org_seeded','1');
-}
+
 function orgCmp(a,b){return (ri(roleOf(b))-ri(roleOf(a)))||a.localeCompare(b,'ko');}
 function orgBuildTree(){
   var mem=memberRosterNames().filter(function(n){return !isTestName_(n)&&nk(n)!==nk('관리자')&&nk(n)!==nk('테스터');});var byk={};mem.forEach(function(n){byk[nk(n)]=n;});
@@ -10280,44 +10209,61 @@ function orgTreeHTML(){
   return '<div class="org-rolebar">'+rbar+'</div><div class="org-meta">상위 '+t.roots.length+' · 팀(하위 보유) '+teamCnt+' · 전체 '+t.mem.length+'명</div>'+warn+tree;
 }
 function orgRefreshTree(){var box=document.getElementById('orgTreeBox');if(box)box.innerHTML=orgTreeHTML();}
-function orgSetTeam(name,val){if(!(me&&isFounder(me)))return;dossierSet(name,'teamName',(val||'').trim());orgRefreshTree();if(mbName&&nk(mbName)===nk(name)&&document.getElementById('memberModal').classList.contains('on'))renderMember();}
+let orgInFlight=false;
+function orgPeople(){
+  return Object.entries(state.users||{}).filter(([,u])=>u.status==='active'&&!isRosterExcludedAccount(u)&&!isDeparted(u.name)).map(([uid,u])=>({uid,name:u.name}));
+}
+async function orgCommit(items,undo){
+  if(!LIVE||!me||!isFounder(me)||isRosterExcludedAccount(me)||orgInFlight)throw Error('저장 권한과 연결 상태를 확인해 주세요.');
+  if(items.some(x=>x.team.length>80))throw Error('팀 이름은 80자 이내로 입력해 주세요.');
+  const changes=OrgReview.plan(state.dossier||{},items,orgPeople(),nk,undo);
+  if(!changes.length){toast('변경 사항이 없습니다.');return false}
+  const label=(item,uid)=>(item.up||'상위 없음')+(uid?' ('+uid+')':'')+' / '+(item.team||'팀 없음');
+  const text=changes.map(x=>x.name+' · '+x.uid+'\n'+label(x.before,x.from)+' → '+label(x.after,x.to)).join('\n\n');
+  if(!confirm((undo?'되돌리기':'변경안 확인')+' · '+changes.length+'건\n상위 리더 / 팀\n\n'+text+'\n\n확정하면 조직도에 반영됩니다.'))return false;
+  const id=crypto.randomUUID(),actor=me.uid,at=Date.now();
+  orgInFlight=true;
+  try{
+    const result=await DB.tx('dossier',current=>{
+      if(!me||me.uid!==actor||!isFounder(me)||isRosterExcludedAccount(me))return;
+      const revised=OrgReview.plan(current||{},items,orgPeople(),nk,undo);
+      if(JSON.stringify(revised)!==JSON.stringify(changes))return;
+      return OrgReview.apply(current,changes,actor,id,at,undo?.id);
+    },{applyLocally:false});
+    if(!result.committed)throw Error('다른 변경이 있습니다. 새로고침 후 다시 확인해 주세요.');
+    if(!me||me.uid!==actor||!isFounder(me))return false;
+    state.dossier=result.snapshot;
+    return true;
+  }finally{orgInFlight=false}
+}
+async function orgReview(items,undo){
+  try{
+    if(!await orgCommit(items,undo))return;
+    renderOrgEditor();orgRefreshTree();
+    if(mbName&&document.getElementById('memberModal')?.classList.contains('on'))renderMember();
+    toast('변경과 이력을 저장했습니다.');
+  }catch(e){toast(e.code?'저장하지 못했습니다. 연결과 권한을 확인해 주세요.':e.message)}
+}
+function orgHistory(name){
+  if(!me||!isFounder(me)||isRosterExcludedAccount(me))return;
+  const d=dossierOf(name),list=Object.values(d.orgHistory||{}).sort((a,b)=>b.at-a.at);
+  if(!list.length)return toast('변경 이력이 없습니다.');
+  const lines=list.slice(0,10).map(x=>new Date(x.at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'})+' · '+x.actor+'\n'+(x.before.up||'—')+' / '+x.before.team+' → '+(x.after.up||'—')+' / '+x.after.team);
+  const entry=d.orgHistory[d.orgLast];
+  if(entry&&confirm(name+' · 최근 이력\n'+lines.join('\n')+'\n\n최근 1건의 복원안을 확인할까요?'))orgReview([{name,...entry.before}],entry);
+}
 function orgSaveEdits(){
-  if(!(me&&isFounder(me)))return;
-  var rows=document.querySelectorAll('#orgEditorBody .org-erow');
-  if(!rows.length){toast('편집할 팀원이 없어요');return;}
-  var items=[];
-  rows.forEach(function(r){
-    var nm=r.getAttribute('data-name'); if(!nm)return;
-    var te=r.querySelector('.org-eteam'), ue=r.querySelector('.org-eup');
-    items.push({name:nm,team:(te?te.value:'').trim(),up:(ue?ue.value:'').trim()});
-  });
-  var upMap={}; items.forEach(function(it){upMap[nk(it.name)]=it.up;});
-  function inCycle(start){var cur=start,g=0,seen={};while(cur&&g++<90){var k=nk(cur);if(seen[k])return true;seen[k]=1;cur=upMap[k]||'';}return false;}
-  var cyc=[];
-  items.forEach(function(it){if(it.up&&inCycle(it.name))cyc.push(it.name);});
-  items.forEach(function(it){
-    dossierSet(it.name,'teamName',it.team);
-    if(cyc.indexOf(it.name)<0)dossierSet(it.name,'upline',it.up);
-  });
-  orgRefreshTree();
-  if(mbName&&document.getElementById('memberModal').classList.contains('on'))renderMember();
-  toast(cyc.length?('⚠️ 순환은 제외하고 저장했어요 ('+cyc.join(', ')+')'):'🧭 조직도를 저장했어요');
+  const changes=[];
+  for(const row of document.querySelectorAll('#orgEditorBody .org-erow')){
+    const team=row.querySelector('.org-eteam'),up=row.querySelector('.org-eup');
+    if(team.defaultValue===team.value&&up.defaultValue===up.value)continue;
+    const d=dossierOf(row.dataset.name);
+    if(team.defaultValue!==(d.teamName||'')||up.defaultValue!==(d.upline||''))return toast('편집 도중 소속이 바뀌었습니다. 새로고침 후 다시 확인해 주세요.');
+    changes.push({name:row.dataset.name,team:team.value.trim(),up:up.value.trim()});
+  }
+  return orgReview(changes);
 }
-function orgSetUp(name,val){
-  if(!(me&&isFounder(me)))return;val=(val||'').trim();
-  if(val&&orgIsDescendant(val,name)){toast('⚠️ 순환 구조예요 — '+val+'님은 '+name+'님의 하위에 있어요');renderOrgEditor();return;}
-  dossierSet(name,'upline',val);orgRefreshTree();if(mbName&&document.getElementById('memberModal').classList.contains('on'))renderMember();
-}
-function orgSeedExample(){
-  if(!(me&&isFounder(me)))return;
-  if(!confirm('저장된 기본 조직 구조로 한 번에 정리할까요?\n\n현재 명단에 있는 이름만 적용되고 나머지는 그대로 둬요.'))return;
-  var seed=ORG_SEED.slice();
-  var memk={};allMembers().forEach(function(n){memk[nk(n)]=n;});
-  var applied=0,skipped=[];
-  seed.forEach(function(r){var nm=memk[nk(r[0])];if(!nm){skipped.push(r[0]);return;}dossierSet(nm,'teamName',r[1]);dossierSet(nm,'upline',r[2]?(memk[nk(r[2])]||r[2]):'');applied++;});
-  renderOrgEditor();if(mbName&&document.getElementById('memberModal').classList.contains('on'))renderMember();
-  toast('🧭 예시 구조 '+applied+'명 적용'+(skipped.length?' · 명단에 없는 '+skipped.join(',')+' 제외':''));
-}
+
 function renderOrgEditor(){
   var box=document.getElementById('orgEditorBody');if(!box)return;
   var canEdit=me&&isFounder(me);
@@ -10327,23 +10273,19 @@ function renderOrgEditor(){
       +'<div id="orgTreeBox" class="org-treebox">'+orgTreeHTML()+'</div>';
     return;
   }
-  var upOpts=function(self){
-    var cu=nk(dossierOf(self).upline||'');
-    return '<option value="">— 상위 없음(최상단) —</option>'+t.mem.filter(function(n){return nk(n)!==nk(self);}).map(function(n){
-      return '<option value="'+esc(n)+'"'+(cu===nk(n)?' selected':'')+'>'+esc(n)+' ('+esc(ROLE_LABEL[roleOf(n)]||roleOf(n))+')</option>';
-    }).join('');
-  };
+  const options=t.mem.map(n=>'<option value="'+esc(n)+'">'+esc(roleOf(n))+' · '+esc(dossierOf(n).teamName||'팀 없음')+'</option>').join('');
   var rows=t.mem.slice().sort(orgCmp).map(function(n){
     var d=dossierOf(n);
     return '<div class="org-erow" data-name="'+esc(n)+'">'
       +'<span class="org-ename"><span class="org-av sm" style="background:'+avColor(n)+'">'+avInner(n)+'</span>'+esc(n)+' <small>'+esc(ROLE_LABEL[roleOf(n)]||roleOf(n))+'</small></span>'
       +'<input class="org-eteam" value="'+esc(d.teamName||'')+'" placeholder="이끄는 팀 이름 (예: FUSE)">'
-      +'<select class="org-eup">'+upOpts(n)+'</select>'
+      +'<input class="org-eup" list="leaderOptions" value="'+esc(d.upline||'')+'" aria-label="상위 리더"><button type="button" class="org-history">이력</button>'
       +'</div>';
   }).join('');
-  box.innerHTML='<p class="org-help">이름을 누르면 프로필이 열려요. 아래 <b>✏️ 상위·팀 편집</b>에서 각자의 <b>이끄는 팀 이름</b>과 <b>상위 리더</b>를 고치고 <b>💾 저장</b>을 누르면 위 조직도에 반영돼요. 저장한 구조는 계속 유지됩니다. (순환 구조는 자동으로 걸러져요.)</p>'
+  box.innerHTML='<p class="org-help">이름을 누르면 프로필이 열려요. 아래 <b>✏️ 상위·팀 편집</b>에서 각자의 <b>이끄는 팀 이름</b>과 <b>상위 리더</b>를 고치고 <b>변경안 확인</b> 후 확정하면 위 조직도에 반영돼요. 저장한 구조는 계속 유지됩니다. (순환 구조는 자동으로 걸러져요.)</p>'
     +'<div id="orgTreeBox" class="org-treebox">'+orgTreeHTML()+'</div>'
-    +'<details class="org-editwrap"><summary class="org-sec-h org-edit-sum">✏️ 상위·팀 편집 <span class="org-edit-caret">▾</span></summary><div class="org-edit">'+rows+'<button class="org-save" onclick="orgSaveEdits()">💾 저장</button></div></details>';
+    +'<details class="org-editwrap"><summary class="org-sec-h org-edit-sum">✏️ 상위·팀 편집 <span class="org-edit-caret">▾</span></summary><div class="org-edit">'+rows+'<button class="org-save" onclick="orgSaveEdits()">변경안 확인</button></div></details><datalist id="leaderOptions">'+options+'</datalist>';
+  box.querySelectorAll('.org-history').forEach(b=>b.onclick=()=>orgHistory(b.closest('.org-erow').dataset.name));
 }
 /* 구글시트 '팀' 탭 → 가입 명단 자동 반영 (pull과 같은 JSONP) */
 function pullRoster(opts){
@@ -11259,7 +11201,6 @@ async function initFirebase(generation){
   DB.on('daisoCompetition',v=>{state.daisoCompetition=v||{};renderDaisoCompetition();});
   subscribeTeamContacts();
   DB.on('daisoRecruitDaily',v=>{state.daisoRecruitDaily=v||{};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=true;if(me)renderRecruitDaily();renderDaisoCompetition();if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();},function(){state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=true;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
-  if(me&&isFounder(me))DB.on('recruitingDeskBookings/admin',v=>{state.recruitingDeskBookings=state.recruitingDeskBookings||{};state.recruitingDeskBookings.admin=v||{};renderRecruitDaily();});
   DB.on('notices',v=>{state.notices=v?Object.values(v):[];renderNotices()});
   DB.on('gb',v=>{state.gb=v?Object.values(v):[];renderGb()});
   DB.on('net',v=>{state.net=v?Object.values(v):[];renderGallery('net')});
@@ -11304,7 +11245,7 @@ async function initFirebase(generation){
   DB.on('customRooms',v=>{state.customRooms=Array.isArray(v)?v:(v?Object.values(v):[]);if(me)renderKakao();});
   DB.on('settings',v=>{state.settings=v||{};renderSheetConn();renderWeb2Conn();});
   DB.on('popupAnnounce',v=>{state.popupAnnounce=v||null;if(me)showAnnounceIfNew();if(me&&isFounder(me))renderAnnounceAdmin();});
-  DB.on('recruit',v=>{state.recruit=v||{};if(me)renderCalling()});
+  DB.on('recruit',v=>{state.recruit=v||{};globalThis.InterviewBoard?.refresh();});
   if(typeof meetSubscribe==='function')meetSubscribe();
   DB.on('rnPresets',v=>{state.rnPresets=v||null;if(typeof curTab!=='undefined'&&curTab==='rejectnote'&&typeof renderRejectNote==='function')renderRejectNote();});
   DB.on('sales',v=>{
@@ -11541,6 +11482,9 @@ function ftRcReadM(){
     return {n:i[0].value.trim(),res:+i[1].value||0,prev:+i[2].value||0,d:+i[3].value||0,inc:+i[4].value||0,tr:tr};
   }).filter(function(x){return x&&x.n;});
 }
+function interviewLine(t){
+  return t?'부킹 '+t.bk_d+' · 쇼업 '+t.su_d+' · 쇼업률 '+t.rate+' · OR '+t.or+' / PR '+t.pr:'인터뷰로그 동기화 대기';
+}
 function ftRcPRdata(){
   try{ if(typeof teamRecruit==='function'){ return teamRecruit(recruitMonth()); } }catch(e){}
   return null;
@@ -11565,15 +11509,8 @@ function ftRcCalc(){
     return '<div class="checkin"><div class="who">'+x.n+'</div><div class="why">'+rs.join(' · ')+' — 숫자 압박보다 먼저 어떤 한 주였는지 들어보기.</div></div>';
   }).join(''):'<p class="ft-note">이번 주는 크게 어려웠던 팀원이 감지되지 않았어요. 좋은 흐름입니다.</p>';
   // PR 자동 연동
-  var pr=ftRcPRdata(), prHTML='';
-  if(pr){
-    var b=function(lab,g,dn){var pct=g?Math.min(100,Math.round(dn/g*100)):0;return '<div class="prblk"><div class="lab"><span>'+lab+'</span><b>'+dn+' / '+(g||0)+' · '+pct+'%</b></div><div class="prbar"><i style="width:'+pct+'%"></i></div></div>';};
-    prHTML = b('부킹',pr.bk_g,pr.bk_d)+b('쇼업',pr.su_g,pr.su_d)+b('스타트',pr.st_g,pr.st_d)+
-      '<p class="ft-note" style="margin-top:2px">허브 리쿠르팅 데이터에서 이번 달 팀 합계를 자동으로 불러왔습니다 · 참여 '+(pr.members?pr.members.length:0)+'명</p>';
-  } else {
-    prHTML='<p class="ft-note" style="margin:0">리쿠르팅 데이터를 불러올 수 없어 수동 모드입니다. (허브에 로그인된 상태에서 열면 자동 연동됩니다.)</p>';
-  }
-  document.getElementById('ftRcPR').innerHTML=prHTML;
+  var pr=ftRcPRdata();
+  document.getElementById('ftRcPR').textContent=interviewLine(pr);
   ftRcNotice(m,totR,wow,prod,totInc,cands,pr);
   ftRcBind();
 }
@@ -11585,7 +11522,7 @@ function ftRcNotice(m,totR,wow,prod,totInc,cands,pr){
   L.push('━━━━━━━━━━━━━━');
   L.push('총결과 '+totR+'명 (전주대비 '+(wow>=0?'+':'')+wow+'%)');
   L.push('팀 생산성 '+prod.toFixed(1)+'/일 · 총인컴 '+ftWon(totInc)+'원');
-  if(pr)L.push('PR 부킹 '+(pr.bk_d||0)+'/'+(pr.bk_g||0)+' · 스타트 '+(pr.st_d||0)+'/'+(pr.st_g||0));
+  if(pr)L.push(interviewLine(pr));
   if(top)L.push('\n🏆 이주의 베스트 펀드레이저 — '+top.n+' ('+top.res+'명)');
   L.push('\n👥 개인 결과');
   m.slice().sort(function(a,b){return b.res-a.res;}).forEach(function(x){
@@ -12013,7 +11950,7 @@ function aiWeeklyReport(){
   var h='📈 <b>이번 주 팀 브리핑</b><br><span class="ai-dim">'+wrng.sd+' ~ '+wrng.ed+'</span><br><br>';
   h+='• 팀 세일즈 <b>'+tw+'건</b>'+(wr.length?(' · 🌟 MVP <b>'+aiEsc(wr[0].name)+'</b> ('+wr[0].n+'건)'):'')+'<br>';
   h+='• 내 세일즈 <b>'+mw+'건</b><br>';
-  h+='• '+mn+'월 리쿠르팅 — 부킹 '+(tr.bk_g+tr.bk_d)+' · 쇼업 '+(tr.su_g+tr.su_d)+' · 스타터 '+(tr.st_g+tr.st_d)+'<br>';
+  if(canReadInterviews(me))h+='• '+mn+'월 리쿠르팅 — '+interviewLine(tr)+'<br>';
   h+='• 팀 인원 <b>'+rm.length+'명</b><br>';
   h+='• 이번 주 칭찬 <b>'+pc+'개</b>'+(praiseKing?(' · 🙌 칭찬왕 <b>'+aiEsc(praiseKing)+'</b>'):'')+'<br>';
   h+='• 내 오늘 할 일 '+tdDone+'/'+td.length+'<br><br>';
@@ -12090,10 +12027,11 @@ function aiReply(q){
   }
   // 리쿠르팅
   if(/리쿠르팅|리크루팅|모집|부킹|쇼업|쇼엄|스타터|booking/.test(t)){
-    if(/열|보여|가|이동/.test(t)&&typeof tabVisible==='function'&&tabVisible('calling'))
+    if(!canReadInterviews(me))return {html:'관리자만 조회할 수 있습니다.',chips:AI_DEFAULT_CHIPS};
+    if(/열|보여|가|이동/.test(t)&&typeof tabVisible==='function'&&tabVisible('recruitdaily'))
       return {html:'리쿠르팅으로 이동할게요. '+aiActBtn('열기',"goTab('calling');closeModal('aiModal');"),chips:AI_DEFAULT_CHIPS};
     var tr=teamRecruit(aiMonthKey());
-    var h=mn+'월 팀 리쿠르팅 현황<br>· 부킹 '+(tr.bk_g+tr.bk_d)+'건 · 쇼업 '+(tr.su_g+tr.su_d)+'건 · 스타터 '+(tr.st_g+tr.st_d)+'건<br><span class="ai-dim">기록한 팀원 '+tr.members.length+'명</span>';
+    var h=mn+'월 팀 리쿠르팅 현황<br>'+interviewLine(tr);
     return {html:h,chips:['팀 현황','이번 달 순위']};
   }
   // 팀 현황
@@ -18676,7 +18614,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <script src="assets/presence-promotion-core.js?v=20260928-promotion-plan-13"></script>
 <script src="assets/presence-promotion-planner.js?v=20260928-promotion-journey-14"></script>
 <script src="assets/presence-workspace-v2.js?v=20261213-operations1"></script>
-<script src="assets/presence-executive-recap.js?v=20261202-rejection-alignment1"></script>
+<script src="assets/presence-executive-recap.js?v=20261213-pay1"></script>
 <script src="assets/presence-tl-workspace-access.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-tl-workspace.js?v=20261109-winter-polish1"></script>
 <script src="assets/presence-admin-home.js?v=20261213-usage4"></script>
@@ -18692,7 +18630,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <script src="assets/presence-mobile-safety.js?v=20261121-system2"></script>
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
-<script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
-<script src="assets/presence-renewal.js?v=20261213-usage4"></script>
+<script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
+<script src="assets/presence-renewal.js?v=20261213-iv5"></script>
 </body>
 </html>

@@ -416,12 +416,13 @@
   function navigateConfig() {
     const home=NAV.find(g=>g.k==='home'),people=NAV.find(g=>g.k==='people'),progress=NAV.find(g=>g.k==='progress'),profit=NAV.find(g=>g.k==='profit');
     if(!home||!people||!progress||!profit)return;
-    NAV.splice(0,NAV.length,...NAV.filter(g=>g.k!=='today'&&g.k!=='tlmanager'));
+    NAV.splice(0,NAV.length,...NAV.filter(g=>g.k!=='today'&&g.k!=='tlmanager'&&g.k!=='recruiting'));
     home.tabs=[...new Set([...home.tabs,'today','notice','kakao','sites','sitesbasic','setupkit'])];
     people.tabs=['peoplehub','teamtree','contacts','networkalbum','activityalbum','oneonone','corevalues'];
     progress.tabs=[...new Set(['learnhub','codbasic',...progress.tabs])];
-    profit.tabs=[...new Set(['profithub','sale','recaplab',...profit.tabs])];
-    NAV.splice(NAV.indexOf(profit)+1,0,{k:'tlmanager',e:'▤',l:'TL Manager',tabs:['tlmanager']});
+    profit.tabs=[...new Set(['profithub','sale','recaplab',...profit.tabs.filter(t=>t!=='recruitdaily')])];
+    NAV.splice(NAV.indexOf(profit)+1,0,{k:'recruiting',e:'♙',l:'리쿠르팅',tabs:['recruitdaily']},
+      {k:'tlmanager',e:'▤',l:'TL Manager',tabs:['tlmanager']});
     SUBRAIL_PRIMARY.home=['home','sites','notice'];SUBRAIL_PRIMARY.people=['peoplehub','teamtree','networkalbum','activityalbum'];SUBRAIL_PRIMARY.progress=['learnhub','codbasic','topics','journey'];SUBRAIL_PRIMARY.profit=['profithub','sale','recaplab'];SUBRAIL_PRIMARY.tlmanager=['tlmanager'];
     SUBRAIL_SECTIONS.people=[['팀과 관계',['peoplehub','teamtree','contacts','oneonone']],['함께한 순간',['networkalbum','activityalbum']],['우리의 약속',['corevalues']]];
     SUBRAIL_SECTIONS.tlmanager=[['팀 리캡',['tlmanager']]];
@@ -458,6 +459,10 @@
       if(tree&&tree.nextElementSibling!==admin)rail.insertBefore(tree,admin);
     }
     const group=rail.querySelector('[data-group=tlmanager]');if(group&&!managerAllowed())group.remove();
+    for(const b of document.querySelectorAll('#rail [data-group=recruiting],#botbar [data-group=recruiting]')){
+      if(!visible('recruitdaily')){b.remove();continue;}
+      if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+    }
   }
   function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){clearManagerDownload();stopFeedback(true);if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){clearManagerDownload();stopFeedback(true);session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
   function handleClick(e) {
@@ -1050,6 +1055,12 @@
     body.presence-renewal #app .rn-tasks .rn-primary>.rn-arrow{display:grid!important;place-items:center!important;width:24px!important;height:24px!important;flex:0 0 24px!important;background:#fff7eb!important;color:#b82132!important;border-radius:50%!important;font-size:23px!important}
     body.presence-renewal #app #rail:before{display:block!important;flex:0 0 auto!important}
     body.presence-renewal #app #rail .rn-sidebar-tree{order:20!important;flex:1 1 auto!important;display:flex!important;align-items:center!important;justify-content:center!important;width:154px!important;min-height:110px!important;max-height:300px!important;aspect-ratio:auto!important;margin:8px auto!important;overflow:visible!important;background:none!important}
+    @media(min-width:980px){
+      body.presence-renewal #app #rail:has(> [data-group=recruiting]) .rn-sidebar-tree{
+        margin-top:clamp(8px,calc(10vh - 56px),36px)!important;
+        min-height:clamp(56px,calc(100vh - 555px),110px)!important
+      }
+    }
     body.presence-renewal #app #rail .rn-sidebar-tree>img{display:block!important;position:static!important;inset:auto!important;width:100%!important;height:100%!important;max-height:270px!important;object-fit:contain!important;max-width:100%!important;filter:drop-shadow(0 7px 7px #72572d12)}
     body.presence-renewal #app #rail>button[data-group=admin]{order:99!important;margin-top:auto!important;display:flex!important;align-items:center!important;gap:14px!important;min-height:56px!important;flex:0 0 56px!important;padding:12px 16px!important;border-top:1px solid #dfcfbd!important;border-radius:0!important}
     body.presence-renewal #app #rail>button[data-group=admin] .em{display:flex!important;align-items:center!important;justify-content:center!important;margin:0!important}

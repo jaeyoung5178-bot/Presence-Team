@@ -90,3 +90,25 @@ body #app #m-recaplab .presence-recap-lab select{-webkit-appearance:none!importa
 .presence-recap-lab .prl-materials{flex-wrap:wrap}.prl-download-panel{flex-basis:100%;width:100%;border-top:1px solid #527666;padding-top:18px;line-height:1.6}.prl-download-panel>p{font-size:15px;margin:0}.prl-download-panel.is-error>p{color:#ffdbb0}.prl-download-panel .prl-download-file{overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-size:12px;color:#e4d09b}.prl-download-actions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0 12px}.presence-recap-lab .prl-download-actions button,.presence-recap-lab .prl-download-actions a{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:120px;padding:12px 16px;border:1px solid #91ad9c;border-radius:12px;background:#244f43;color:#fff7e8;font-size:15px;line-height:1.5;text-decoration:none;cursor:pointer}.presence-recap-lab .prl-download-actions [data-lab-save-recap]{background:#e1c584;border-color:#e1c584;color:#173b30;font-weight:700}.presence-recap-lab .prl-download-actions button:disabled{opacity:.6;cursor:wait}.prl-download-panel>small{font-size:12px!important;line-height:1.7!important}.prl-materials>div>span{font-size:12px}@media(max-width:600px){.prl-download-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.presence-recap-lab .prl-download-actions button,.presence-recap-lab .prl-download-actions a{min-width:0;width:100%;font-size:14px;padding:12px 9px;word-break:keep-all;text-align:center}.prl-download-actions a{grid-column:1/-1}.prl-download-panel>p{font-size:16px}.prl-download-panel{padding-top:16px}}
 .prl-download-panel .prl-download-context{font-size:16px;margin:12px 0 4px}.presence-recap-lab .prl-material-actions [data-lab-download-recap]{white-space:normal;word-break:keep-all}
 .presence-recap-lab .prl-material-actions [data-lab-download-recap].is-ready{border-color:#83a294;background:#244f43;color:#fff7e8;font-weight:500}
+/* Weekly payment type. The selected Friday comes from the recap period. */
+.presence-recap-lab .prl-pay-switch{display:flex;gap:4px;border:1px solid #d9dfd3;background:#f2f4ec;border-radius:15px;padding:4px;margin:16px 0 20px;max-width:380px}
+.presence-recap-lab .prl-pay-switch button{flex:1;border:0;background:transparent;cursor:pointer;color:#385447;min-height:42px;font-weight:700;border-radius:11px}
+.presence-recap-lab .prl-pay-switch button[aria-pressed=true]{color:#fffcef;background:#204f3b;box-shadow:0 2px 4px #16341b18}
+.presence-recap-lab .prl-pay-form>label{display:block;color:#20392e;font-size:16px;line-height:1.5;font-weight:760;word-break:keep-all}
+.presence-recap-lab .prl-pay-amount{position:relative;margin-top:10px}
+.presence-recap-lab .prl-pay-amount input{width:100%;height:55px;font-weight:700;padding:10px 48px 10px 14px;font-size:19px;border-radius:13px;border:1px solid #a8b8a3;background:#fff;color:#163b2e;box-sizing:border-box}
+.presence-recap-lab .prl-pay-amount span{position:absolute;top:50%;right:18px;transform:translateY(-50%);color:#37604e;font-weight:700}
+.presence-recap-lab .prl-pay-form .prl-help{margin:8px 0 18px;font-size:13px}
+.presence-recap-lab .prl-pay-form .prl-primary{min-height:46px}
+.presence-recap-lab .prl-paid-summary{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;background:#eaf1e6;color:#254f3b;margin:6px 0 14px;padding:13px 16px;font-size:13px;border-radius:14px}
+.presence-recap-lab .prl-paid-summary strong{font-size:18px;font-variant-numeric:tabular-nums}
+.presence-recap-lab .prl-paid-summary small{margin-left:auto;font-size:12px;word-break:keep-all}
+@media(max-width:650px){.presence-recap-lab .prl-paid-summary small{margin-left:0;width:100%}}
+body.rn-recap-active #presenceRecapLabRoot .prl-pay-switch button[aria-pressed=true]{background:#204f3b!important;color:#fffcef!important;border-color:#204f3b!important}
+body.rn-recap-active #presenceRecapLabRoot .prl-hourly{grid-column:1/-1;width:100%}
+@media(min-width:840px){
+ body.rn-recap-active #presenceRecapLabRoot .prl-hourly{display:grid;grid-template-columns:1fr 1fr;gap:4px 36px;align-items:center}
+ body.rn-recap-active #presenceRecapLabRoot .prl-hourly .prl-section-head{grid-column:1;grid-row:1}
+ body.rn-recap-active #presenceRecapLabRoot .prl-hourly .prl-pay-switch{grid-column:1;grid-row:2;align-self:start;max-width:none;margin:0}
+ body.rn-recap-active #presenceRecapLabRoot .prl-hourly .prl-pay-form{grid-column:2;grid-row:1/3}
+}
