@@ -630,7 +630,42 @@
   body.presence-renewal #app #rnManagerReport .ptwr-team{color:#305342!important}
   body.presence-renewal #app #rnManagerReport .ptwr-team select{color:#163f31!important;background:#fffefa!important;border:1px solid #bfcbbd!important;font-size:16px!important;min-height:44px!important}
   body.presence-renewal #app #tlHomeRoot .tlh-performance-metrics strong em{color:inherit!important}
+  #app main #serviceWorkspaceNav[hidden]{display:none!important}
+  #app main #serviceWorkspaceNav:not([hidden]){display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;box-sizing:border-box;margin:0 auto;padding:12px clamp(10px,2.5vw,30px) 4px;background:transparent;color:#144733}
+  #serviceWorkspaceNav div{display:grid;gap:3px;flex:1 1 350px;word-break:keep-all;font-size:14px}
+  #serviceWorkspaceNav button{font:inherit;font-size:15px;font-weight:750;border:1px solid #cbd9cb;background:#fffefb;color:#214533;min-height:46px;min-width:0;padding:0 15px;border-radius:10px;cursor:pointer;white-space:nowrap}
+  #serviceWorkspaceNav button[aria-pressed=true]{background:#104d36;color:white;border-color:#104d36}
+  #app #m-sale.service-sales #serviceMemberList:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:8px}
+  #app #m-sale.service-sales #serviceMemberList button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:48px;padding:8px 10px;border:1px solid #cdd8ca;border-radius:10px;line-height:1.3;cursor:pointer}
+  #serviceMemberList strong{overflow-wrap:anywhere;font-weight:720;font-size:15px}
+  #serviceMemberList span{color:#5e715f;font-size:13px;white-space:nowrap}
+  body.presence-renewal #app #m-sale.service-sales :is(.admin-sale-help,.sh-unit,.sh-count,#saleDailyPanel>.sales-hero~.gauge-card,#saleDailyPanel>.sfeed,.sale-cal-controls,#saleDailyGoal){display:none!important}
+  body.presence-renewal #app #m-sale.service-sales .sales-hero::before,body.presence-renewal #app #m-sale.service-sales:has(#serviceMemberList:not([hidden])) .sale-mini-tabs{display:none!important}
+  body.presence-renewal #app #m-sale.service-sales #saleStatus{font-size:13px!important;word-break:keep-all;line-height:1.5}
   body.presence-renewal #app #m-sale.service-sales .sale-cal-week span{color:#52675a!important;font-size:13px!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-calendar{padding:4px!important;margin:0 auto 12px!important;max-width:630px!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-calendar :is(.sale-cal-head,.sale-cal-context,.sale-cal-legend,.sale-cal-context small,.sale-cal-context span,.sale-cal-head button,.sale-cal-head b){color:#24533e!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-head button{background:#f2f6ee!important;border:1px solid #d2ddd0!important;min-width:44px;min-height:44px}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button:not(.blank){background:#f6f6ef!important;color:#294737!important;min-height:50px;padding:3px 0!important;font-size:15px!important;border-radius:8px;box-shadow:none!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button.has{background:#d8ecdd!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button.zero{background:#ffe8e6!important;color:#a53236!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button.na{background:#ffedc9!important;color:#7a500e!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button.sel{background:#14543c!important;color:white!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button :is(em,span){color:inherit!important;opacity:1!important}
+  body.presence-renewal #app #m-sale.service-sales .sale-cal-days button em{font-size:11px!important;white-space:nowrap!important;letter-spacing:-.5px}
+  body.presence-renewal #app #m-sale.service-sales .sale-stepper{display:grid!important;grid-template-columns:48px minmax(60px,1fr) 48px 58px;gap:8px;max-width:430px;margin:14px auto}
+  body.presence-renewal #app #m-sale.service-sales .sale-stepper :is(button,input){width:100%!important;min-width:0!important;height:48px!important;border-radius:10px!important;border:1px solid #bfcfbf!important;background:#fff!important;box-shadow:none!important;color:#164830!important;text-align:center;font-size:18px;font-weight:700;padding:0!important}
+  body.presence-renewal #app #m-sale.service-sales #serviceResultCount{font-size:21px;font-weight:750}
+  body.presence-renewal #app #m-sale.service-sales #saleNA.on{background:#ffedc9!important;color:#734503!important}
+  body.presence-renewal #app #m-sale.service-sales #saleDone{background:#0e5138!important;color:white!important;scroll-margin-block-end:110px;min-height:48px;max-width:430px;margin-inline:auto!important;word-break:keep-all;box-shadow:none!important}
+  body.presence-renewal #app #m-sale.service-sales #saleClear{color:#9c2633!important;background:#fffaf8!important;min-height:44px;max-width:430px;margin-inline:auto!important}
+  @media(max-width:719px){
+    #app main #serviceWorkspaceNav button{flex:1 1 0;padding:0 3px;font-size:clamp(13px,3.8vw,15px)}
+    body.presence-renewal #app #m-sale.service-sales .sale-cal-days{gap:3px!important}
+    body.presence-renewal #app #m-sale.service-sales .sale-cal-legend{font-size:12px!important;gap:5px 8px!important}
+    body.presence-renewal #app #m-sale.service-sales .sale-cal-context{display:block!important}
+    body.presence-renewal #app #m-sale.service-sales .sale-cal-context small{display:none!important}
+  }
   body.presence-renewal #app #m-sale.service-sales .sales-hero{border:1px solid #e4e1d2!important;padding:6px!important;background:#fffefa!important;color:#203e30!important}
   body.presence-renewal #app #m-sale.service-sales .sales-hero :is(.sh-who,.sh-count,.sh-date,.sh-unit,.sh-month,.sale-status,.sale-clear-help){color:#214533!important}
   body.presence-renewal #app #m-sale.service-sales .sale-calendar{border:none!important;background:#fffefa!important}

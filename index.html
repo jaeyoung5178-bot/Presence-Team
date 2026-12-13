@@ -2716,6 +2716,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
   <nav class="botbar" id="botbar"></nav>
 
   <main>
+    <nav id="serviceWorkspaceNav" class="wrap" aria-label="테스트봇 운영 메뉴" hidden></nav>
     <!-- HOME -->
     <div class="mpanel active" id="m-home"><div class="wrap">
       <div id="adminHomeMount" hidden></div>
@@ -2992,6 +2993,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
             <select id="aseUser" class="admin-sale-input admin-sale-user" onchange="aseSelectUser()" aria-label="수정할 팀원"></select>
             <input type="date" id="aseDate" class="admin-sale-input admin-sale-date" onchange="aseSelectDate()" aria-label="수정할 날짜"/>
           </div>
+          <div id="serviceMemberList" hidden></div>
           <div class="admin-sale-stepper">
             <button class="step-btn" onclick="aseAdj(-1)" aria-label="관리자 세일즈 1건 빼기">−</button>
             <input id="aseCount" class="admin-sale-input admin-sale-count" type="number" min="0" value="0" aria-label="선택한 팀원의 세일즈 건수"/>
@@ -3014,6 +3016,7 @@ window.addEventListener('beforeunload',function(){window.showPresenceLoader('최
         </div>
         <div class="sale-stepper">
           <button class="step-btn" onclick="adjSale(-1)" aria-label="빼기">−</button>
+          <input id="serviceResultCount" type="number" inputmode="numeric" step="1" min="0" max="300" hidden aria-label="선택일 결과 건수" onfocus="this.select()" oninput="editServiceCount(this)">
           <button class="step-btn plus" onclick="adjSale(1)" aria-label="더하기">+</button>
           <button class="sale-na-btn" id="saleNA" onclick="toggleSaleNA()" aria-pressed="false">NA</button>
         </div>
@@ -4586,8 +4589,30 @@ function activateServiceMode(profile){
   if(!priorServiceMode)priorServiceMode={off:window.__adminOff};
   window.__adminOff=false;window.__previewRole=null;
 }
+function renderServiceNavigation(active){
+  const bar=document.getElementById('serviceWorkspaceNav');
+  if(!bar)return;
+  bar.hidden=!isServiceAccountProfile(me);
+  if(bar.hidden){bar.replaceChildren();return;}
+  if(!isServiceWorkspaceAdmin(me)){
+    bar.innerHTML='<div role="status"><b>운영 권한 확인 필요</b><span>'+esc(window.serviceGrantStatus||'로그인 정보를 다시 확인해 주세요.')+'</span></div><button type="button" onclick="location.reload()">다시 확인</button><button type="button" onclick="logout()">다시 로그인</button>';
+    return;
+  }
+  activateServiceMode(me);
+  if(!bar.querySelector('[data-service-tab]')){
+    bar.replaceChildren();
+    for(const [key,label] of [['adminhome','관리자 홈'],['tlhome','TL 전용 홈'],['sale','팀원 달력']]){
+      const button=document.createElement('button');
+      button.type='button';button.textContent=label;button.dataset.serviceTab=key;
+      button.onclick=()=>{if(!isServiceWorkspaceAdmin(me))return;activateServiceMode(me);goTab(key);};
+      bar.append(button);
+    }
+  }
+  bar.querySelectorAll('[data-service-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.serviceTab===active)));
+}
 function clearServiceWorkspaceAdmin(){
   serviceWorkspaceGrant=null;
+  if(typeof document!=='undefined'){const bar=document.getElementById('serviceWorkspaceNav');if(bar){bar.hidden=true;bar.replaceChildren();}}
   if(priorServiceMode){window.__adminOff=priorServiceMode.off;priorServiceMode=null;}
 }
 function setServiceWorkspaceAdminGrant(uid,grant){
@@ -5974,9 +5999,9 @@ function enterApp(){
   if(isFounder(me))finalizeComp();
   showAnnounceIfNew();setTimeout(maybeShowGiftPopup,650);setTimeout(maybeGiftStartPopup,900);setTimeout(maybeShowWelcome,780);schedulePromotionSurveyPopup(1250);
   setTimeout(maybeAskFirstField,1100);setTimeout(maybeDemoFarmGift,1500);
-  if(isFounder(me)){showRewardReminder();pullRoster({});renderManagerAdmin();setTimeout(function(){try{reconcileRetiredStatus();}catch(e){}try{reconcileAuthProfiles();}catch(e){}},1600);}
+  if(isFounder(me)&&!isServiceAccountProfile(me)){showRewardReminder();pullRoster({});renderManagerAdmin();setTimeout(function(){try{reconcileRetiredStatus();}catch(e){}try{reconcileAuthProfiles();}catch(e){}},1600);}
   setTimeout(function(){try{recallOnboardNotifs();}catch(e){}try{onboardNudge();}catch(e){}try{leaderOnboardNudge();}catch(e){}},1400);
-  if(isReadOnlyTestBot(me))setTimeout(()=>toast('👀 관찰(테스트) 모드 · 버튼·이펙트는 모두 체험되지만 기록·집계·로그엔 반영되지 않아요'),700);
+  if(meIsBot())setTimeout(()=>toast('👀 관찰(테스트) 모드 · 버튼·이펙트는 모두 체험되지만 기록·집계·로그엔 반영되지 않아요'),700);
 }
 async function reconcileAuthProfiles(){
   if(!LIVE||!me||!isFounder(me)||window.__authProfilesReconciled)return;
@@ -7709,6 +7734,7 @@ function selectGroup(gk){
   else if(tabs.length)goTab(tabs[0]);
 }
 function goTab(name){
+  activateServiceMode(me);
   if(name!=='tlhome'&&name!=='recap')presenceRecapMaterialsPendingUid='';
   if(name==='profitrecap'){name='recaplab';const q=new URL(location.href);if(q.hash==='#profitrecap')q.hash='recaplab';if(q.searchParams.get('open')==='profitrecap')q.searchParams.set('open','recaplab');history.replaceState(null,'',q.pathname+q.search+q.hash);}
   const requestedTab=name;
@@ -7725,6 +7751,7 @@ function goTab(name){
   window.PresenceWorkspace?.beforeNavigate(name);
   curTab=name;if(name!=='adminusage'){try{const h=document.getElementById('adminUsageRoot');if(h)window.PresenceAdminUsage?.unmount(h);}catch(e){}}presenceUsageTrack(name);window.PresenceUISystem?.refresh();document.body.classList.toggle('presence-recap-lab-route',name==='recaplab');subRailExpanded=false;try{recordRecentTab(name);}catch(e){}const gk=groupFor(name);
   var _adminHomeActive=requestedTab==='adminhome'||requestedTab==='admin-home';
+  renderServiceNavigation(_adminHomeActive?'adminhome':name);
   var _homeEntry=document.getElementById('homeEntryBtn');if(_homeEntry)_homeEntry.classList.toggle('active',name==='home'&&!_adminHomeActive);
   var _tlHomeEntry=document.getElementById('tlHomeEntryBtn');if(_tlHomeEntry){_tlHomeEntry.classList.toggle('show',!!(me&&isTlHomeUser(me)));_tlHomeEntry.classList.toggle('active',name==='tlhome');_tlHomeEntry.setAttribute('aria-pressed',name==='tlhome'?'true':'false');}
   var _adminHomeEntry=document.getElementById('adminHomeEntryBtn');if(_adminHomeEntry){var _adminHomeAllowed=!!(me&&isFounder(me));_adminHomeEntry.classList.toggle('show',_adminHomeAllowed);_adminHomeEntry.classList.toggle('active',_adminHomeActive&&_adminHomeAllowed);_adminHomeEntry.setAttribute('aria-pressed',_adminHomeActive&&_adminHomeAllowed?'true':'false');}
@@ -8933,7 +8960,7 @@ function saleTargetUser(){
 function saleEditorRecord(date){const target=saleTargetUser(),e=target?saleRecordFor(target.name,date):null;return saleEntryIsRecorded(e)?e:null}
 function saleEditorCount(date){const e=saleEditorRecord(date);return (e&&!e.na&&!e.rally)?(+e.count||0):0}
 function saleNAFutureLimit(){const d=new Date(TODAY+'T12:00:00');d.setDate(d.getDate()+7);return d.toISOString().slice(0,10)}
-function saleCanSave(){if(teamWeeklySaleReadOnly())return false;const target=saleTargetUser();return !!(target&&!saleBeforeFirstField(target.name,saleEditDate)&&(saleEditDate<=TODAY||(saleDraftNA&&saleEditDate<=saleNAFutureLimit())))}
+function saleCanSave(){if(teamWeeklySaleReadOnly()||isServiceAccountProfile(me)&&!saleDraftNA&&(!Number.isInteger(saleDraft)||saleDraft<0||saleDraft>300))return false;const target=saleTargetUser();return !!(target&&!saleBeforeFirstField(target.name,saleEditDate)&&(saleEditDate<=TODAY||(saleDraftNA&&saleEditDate<=saleNAFutureLimit())))}
 function saleLoadDraft(){const e=saleEditorRecord(saleEditDate);saleDraft=(e&&!e.na&&!e.rally)?Math.max(0,+e.count||0):0;saleDraftNA=!!(e&&e.na);saleEditing=false;}
 function initSaleEditor(){
   teamWeeklySaleContext=null;const back=document.getElementById('teamWeeklySaleBack');if(back)back.hidden=true;
@@ -8947,12 +8974,29 @@ function initSaleEditor(){
 function salePickDate(ds){window.PresenceSalesHoliday?.cancel();if(!/^\d{4}-\d{2}-\d{2}$/.test(ds||''))return;saleEditDate=ds;saleCalMonth=ds.slice(0,7);const dt=document.getElementById('aseDate');if(me&&canManageTeamRecords(me)&&dt)dt.value=ds;saleLoadDraft();renderSales();if(me&&canManageTeamRecords(me))aseLoad();}
 function saleMoveDate(n){const d=new Date(saleEditDate+'T12:00:00');d.setDate(d.getDate()+n);salePickDate(d.toISOString().slice(0,10));}
 function saleMonthMove(n){window.PresenceSalesHoliday?.cancel();const d=new Date(saleCalMonth+'-01T12:00:00');d.setMonth(d.getMonth()+n);saleCalMonth=d.toISOString().slice(0,7);saleEditing=false;renderSales();}
+function selectServiceMember(button){
+  if(!isServiceWorkspaceAdmin(me)||saleSaveBusy)return;
+  const sel=document.getElementById('aseUser'),name=button.dataset.member;
+  if(!serviceSaleTarget(name))return;
+  sel.value=name;aseSelectUser();
+}
+function serviceCalendarDay(ds){
+  if(!isServiceWorkspaceAdmin(me)||saleSaveBusy||!saleTargetUser())return;
+  salePickDate(ds);
+  document.getElementById('saleDone')?.scrollIntoView({block:'nearest'});
+}
+function editServiceCount(field){
+  if(!isServiceWorkspaceAdmin(me)||saleSaveBusy||!saleTargetUser())return;
+  saleEditing=true;saleDraftNA=false;
+  saleDraft=field.value===''||!field.validity.valid?null:Number(field.value);
+  renderSaleEditor();
+}
 function saleCalendarHTML(){
   const target=saleTargetUser(),targetName=target?target.name:'',targetRole=target?target.role:'',first=new Date(saleCalMonth+'-01T12:00:00'),last=new Date(first.getFullYear(),first.getMonth()+1,0,12),offset=(first.getDay()+6)%7;let days='';
   for(let i=0;i<offset;i++)days+='<button class="blank" tabindex="-1" aria-hidden="true"></button>';
   for(let n=1;n<=last.getDate();n++){
     const ds=saleCalMonth+'-'+String(n).padStart(2,'0'),phase=saleDatePhase(targetName,ds),before=phase==='before',firstField=phase==='first',raw=saleRecordFor(targetName,ds),e=saleEntryIsRecorded(raw)?raw:null,na=!!(e&&e.na),recorded=!!(e&&!na&&!e.rally),count=recorded?Math.max(0,+e.count||0):0,label=na?'NA':(e&&e.rally?'랠리':(recorded?count+'건':(!before&&ds<TODAY?'미입력':''))),aria=before?' 근무 시작 전 · 기록 없음':(firstField?' 첫 필드':(na?' NA':(e&&e.rally?' 랠리':(recorded?' 세일즈 '+count+'건 입력 완료':(ds<TODAY?' 미입력':' 기록 전')))));
-    days+='<button class="'+(ds===saleEditDate?'sel ':'')+(ds===TODAY?'today ':'')+(before?'pre-field ':'')+(firstField?'first-field-day ':'')+(recorded?'has ':'')+(recorded&&count===0?'zero ':'')+(na?'na ':'')+'" '+(before?'disabled':'onclick="salePickDate(\''+ds+'\')"')+' aria-label="'+ds+aria+'"><span>'+n+'</span>'+(firstField?'<em class="first-field-label">첫필드!</em>':'')+(label?'<em>'+label+'</em>':'')+'</button>';
+    days+='<button class="'+(ds===saleEditDate?'sel ':'')+(ds===TODAY?'today ':'')+(before?'pre-field ':'')+(firstField?'first-field-day ':'')+(recorded?'has ':'')+(recorded&&count===0?'zero ':'')+(na?'na ':'')+'" '+(before?'disabled':'onclick="'+(isServiceWorkspaceAdmin(me)?'serviceCalendarDay':'salePickDate')+'(\''+ds+'\')"')+' aria-label="'+ds+aria+'"><span>'+n+'</span>'+(firstField?'<em class="first-field-label">첫필드!</em>':'')+(label?'<em>'+label+'</em>':'')+'</button>';
   }
   const adminEditing=me&&canManageTeamRecords(me)&&target&&target.uid!==me.uid;
   return '<div class="sale-cal-context"><span>'+esc(targetName)+' · '+esc(targetRole)+' 세일즈 달력</span><small>'+(teamWeeklySaleReadOnly()?'읽기 전용':(adminEditing?'매니저 편집 중':'내 기록'))+'</small></div><div class="sale-cal-head"><button onclick="saleMonthMove(-1)" aria-label="이전 달">‹</button><b>'+saleCalMonth.replace('-','년 ')+'월</b><button onclick="saleMonthMove(1)" aria-label="다음 달">›</button><button class="sale-cal-today" onclick="salePickDate(TODAY)">오늘</button></div><div class="sale-cal-week"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span>일</span></div><div class="sale-cal-days">'+days+'</div><div class="sale-cal-controls">'+(window.PresenceSalesHoliday?.buttonHTML()||'')+'</div><div class="sale-cal-legend"><span><b>●</b> 1건 이상</span><span class="zero">● 0건</span><span class="na">● NA</span><span class="first">● 첫필드!</span><span>미입력: 기록 없음 · 근무 여부 미확인</span></div>';
@@ -8961,7 +9005,7 @@ function adjSale(delta){
   if(!me||saleSaveBusy||teamWeeklySaleReadOnly())return;const target=saleTargetUser();if(target&&saleBeforeFirstField(target.name,saleEditDate)){toast('첫 필드 이전 날짜에는 기록할 수 없어요');return;}if(saleEditDate>TODAY){toast('미래 날짜에는 기록할 수 없어요');return;}
   if(saleDraftNA){saleDraftNA=false;saleDraft=0;}
   const prev=saleDraft;
-  saleDraft=Math.max(0,saleDraft+delta);
+  saleDraft=Math.min(isServiceAccountProfile(me)?300:Infinity,Math.max(0,saleDraft+delta));
   saleEditing=true;
   if(delta!==0&&saleDraft!==prev&&target){const meta={actorUid:me.uid,targetUid:target.uid||target.name,date:saleEditDate,from:prev,to:saleDraft};window.PresenceSalesHoliday?.context(meta);window.PresenceSalesHoliday?.adjust(meta);}
   renderSaleEditor();
@@ -8989,7 +9033,7 @@ async function commitSale(){
     const newNoZero=date===TODAY&&prevCount===0&&entry&&!entry.na&&entry.count>0;
     if(newNoZero&&document.getElementById('m-comp')&&document.getElementById('m-comp').classList.contains('active'))feedAnimalAnim();
     const who=target.uid!==me.uid?target.name+'님 · ':'';
-    holidaySuccessMessage=entry.na?`${who}${date}을 NA로 저장했어요 · 일일결과와 시트에 반영됩니다`:entry.count===0?`${who}${date} 세일즈 0건 입력 완료 · 달력과 시트에 반영됩니다`:`${who}${date} 세일즈 ${entry.count}건 저장 · 컴페티션 순위에 즉시 반영됩니다`;
+    holidaySuccessMessage=isServiceWorkspaceAdmin(me)?`${target.name} · ${date.slice(5).replace('-','.')} ${entry.na?'NA':entry.count+'건'} 저장 완료`:entry.na?`${who}${date}을 NA로 저장했어요 · 일일결과와 시트에 반영됩니다`:entry.count===0?`${who}${date} 세일즈 0건 입력 완료 · 달력과 시트에 반영됩니다`:`${who}${date} 세일즈 ${entry.count}건 저장 · 컴페티션 순위에 즉시 반영됩니다`;
   }catch(e){holidaySaved=false;if(state.sales[key]===entry){if(prior)state.sales[key]=prior;else delete state.sales[key];}console.warn('[sale-save]',e);toast('저장하지 못했어요. 최신 기록과 권한을 확인해 주세요');}
   finally{saleSaveBusy=false;saleLoadDraft();renderSales();renderPerfGauge();renderComp();renderScores();renderDaisoCompetition();aseLoad();if(holidaySuccessMessage&&me&&me.uid===holidayActorUid&&saleEditDate===date&&saleTargetUser()?.uid===target.uid&&curTab==='sale'){const status=document.getElementById('saleStatus');if(status){status.textContent=holidaySuccessMessage;status.setAttribute('role','status');}}if(holidaySaved&&me&&me.uid===holidayActorUid&&curTab==='sale')window.PresenceSalesHoliday?.confirmed(holidayToken,{actorUid:holidayActorUid,targetUid:target.uid||target.name,date,source:holidaySource==='admin'?'admin':'primary',count:entry.count,previous:prevCount,na:!!entry.na,cleared:!!entry.cleared,live:true});window.PresenceSalesHoliday?.cancel(true);}
 }
@@ -9030,6 +9074,12 @@ function renderSaleEditor(){
   document.getElementById('saleMonth').textContent=monthBase;
   document.getElementById('saleAvg').textContent=(monthBase/Math.max(activeDays(targetName,monthKey),1)).toFixed(1);
   const na=document.getElementById('saleNA'),status=document.getElementById('saleStatus'),done=document.getElementById('saleDone');
+  const field=document.getElementById('serviceResultCount'),service=isServiceWorkspaceAdmin(me);
+  field.hidden=!service||readOnly;
+  if(service){
+    field.disabled=saleSaveBusy||beforeFirst||saleEditDate>TODAY||saleDraftNA;
+    if(document.activeElement!==field||!saleEditing)field.value=saleDraft??'';
+  }
   if(na){na.classList.toggle('on',saleDraftNA);na.setAttribute('aria-pressed',saleDraftNA?'true':'false');na.disabled=beforeFirst;}
   document.querySelectorAll('#m-sale .sale-stepper .step-btn').forEach(function(btn){btn.disabled=beforeFirst;});
   const saved=saleEditorRecord(saleEditDate),savedCount=(saved&&!saved.na&&!saved.rally)?Math.max(0,+saved.count||0):null;
@@ -9039,6 +9089,11 @@ function renderSaleEditor(){
   if(done){done.disabled=saleSaveBusy||!saleCanSave();done.textContent=saleSaveBusy?'저장·동기화 중…':(beforeFirst?'첫 필드 이전 · 기록 없음':(!saleCanSave()?(saleEditDate>TODAY?'미래 날짜는 NA만 미리 저장할 수 있어요':'저장할 수 없어요'):'✅ '+saleEditDate.slice(5).replace('-','.')+(saleEditDate>TODAY?' NA 미리 저장':' 기록 저장')));}
   const now=new Date(TODAY+'T12:00:00'),dow=(now.getDay()+6)%7,mon=new Date(now);mon.setDate(now.getDate()-dow);const sun=new Date(mon);sun.setDate(mon.getDate()+6),monS=mon.toISOString().slice(0,10),sunS=sun.toISOString().slice(0,10),inWeek=saleEditDate>=monS&&saleEditDate<=sunS;
   const teamWeekLive=sumWeek(null)-(inWeek?committed:0)+(inWeek?draftCount:0);
+  if(service&&!readOnly){
+    if(saleDraft===null){done.disabled=true;status.textContent='0부터 300까지의 정수를 입력해 주세요.';}
+    if(!done.disabled)done.textContent=targetName+' · '+saleEditDate.slice(5).replace('-','.')+' '+(saleDraftNA?'NA':saleDraft+'건')+' 저장';
+    if(!saleEditing&&!saleSaveBusy&&saved?.rally){done.disabled=true;status.textContent='랠리로 등록된 날입니다. 변경하려면 건수나 NA를 선택하세요.';}
+  }
   setGauge('gFill','gPct','gMonth','gTarget',teamWeekLive,teamWeekTarget());
   const personalPlan=saleGoalPlan(target,saleEditDate.slice(0,7)),personalTarget=personalPlan.daily[saleEditDate]||0,personalNow=saleDraftNA?0:draftCount;
   setGauge('saleDailyGoalFill','saleDailyGoalPct','saleDailyGoalNow','saleDailyGoalTarget',personalNow,personalTarget);
@@ -9068,10 +9123,12 @@ function renderSales(){
   document.getElementById('saleSync').textContent=LIVE?'실시간':'데모';
   if(service&&canManageTeamRecords(me))fillAseUsers();
   const unselected=service&&!saleTargetUser();
-  document.querySelectorAll('#m-sale .sales-hero,#adminSaleEdit .admin-sale-stepper,#saleTabWeekly,#saleTabMonthly').forEach(el=>el.hidden=unselected);
+  document.querySelectorAll('#m-sale .sales-hero,#saleTabWeekly,#saleTabMonthly').forEach(el=>el.hidden=unselected);
+  document.querySelector('#adminSaleEdit .admin-sale-stepper').hidden=service;
+  document.getElementById('serviceMemberList').hidden=!unselected;
   if(unselected){
     saleView='daily';saleDraft=0;saleEditing=false;saleDraftNA=false;
-    document.getElementById('aseTitle').textContent='팀원 결과 대리 입력';
+    document.getElementById('aseTitle').textContent='달력을 열 팀원을 선택하세요';
     document.getElementById('saleDailyPanel').hidden=false;
     ['saleWeeklyPanel','saleMonthlyPanel'].forEach(id=>{const el=document.getElementById(id);el.hidden=true;el.replaceChildren();});
     document.getElementById('saleCalendar').replaceChildren();
@@ -9124,6 +9181,14 @@ function fillAseUsers(){
   sel.innerHTML=labels.join('');
   if(cur&&us.some(u=>u.name===cur))sel.value=cur;
   saleAdminTargetName=sel.value||'';
+  const list=document.getElementById('serviceMemberList');
+  if(service&&!sel.value){
+    list.innerHTML=us.map(u=>{
+      const row=saleRecordFor(u.name,saleEditDate);
+      const label=saleBeforeFirstField(u.name,saleEditDate)?'시작 전':!saleEntryIsRecorded(row)?'미입력':row.na?'NA':row.rally?'랠리':Number(row.count||0)+'건';
+      return '<button type="button" data-member="'+tlhEscAttr(u.name)+'" onclick="selectServiceMember(this)"><strong>'+esc(u.name)+'</strong><span>'+label+'</span></button>';
+    }).join('')||'<p>팀원 명단을 확인하고 있습니다.</p>';
+  }else list.replaceChildren();
 }
 function aseLoad(){const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate'),count=document.getElementById('aseCount');if(!u||!dt||!count||!u.value||!dt.value)return;const e=state.sales[`${dt.value}|${u.value}`];count.value=e&&!e.na?e.count:0;const title=document.getElementById('aseTitle'),target=rosterMembers().find(x=>x.name===u.value);if(title)title.textContent=isServiceAccountProfile(me)?u.value+' · '+dt.value.replaceAll('-','.'):'✏️ '+u.value+(target?' · '+target.role:'')+' 세일즈 수정'}
 function aseSelectUser(){if(!me||!canManageTeamRecords(me))return;const u=document.getElementById('aseUser'),dt=document.getElementById('aseDate');if(!u)return;saleAdminTargetName=u.value;if(dt&&dt.value){saleEditDate=dt.value;saleCalMonth=dt.value.slice(0,7);}saleLoadDraft();aseLoad();renderSales()}
@@ -11072,19 +11137,47 @@ async function initFirebase(generation){
   const profitRecapOff=[];
   const clearProfitRecapSession=()=>{while(profitRecapOff.length){try{profitRecapOff.pop()();}catch(e){}}prcPendingRecapReadyUid='';prcPendingExpanded=false;state.weeklyProfitRecaps={};state.profitMonthlyBep={};state.promotionSurveys={};state.promotionSurveyResponses={};};
   const ensureAnon=async(deadline)=>{const left=()=>Math.max(700,(deadline||Date.now()+6500)-Date.now());if(typeof auth.authStateReady==='function')await within(auth.authStateReady(),left(),'auth ready');if(auth.currentUser)return auth.currentUser;return (await within(authMod.signInAnonymously(auth),left(),'anonymous sign-in')).user;};
-  const unlock=async(uid,authGeneration)=>{clearServiceWorkspaceAdmin();const profileRequest=rawGet('users/'+uid),cfgRequest=rawGet('privateConfig'),managerRequest=rawGet('managerAccess/'+uid).catch(()=>false),recapAccessRequest=rawGet('recapStudioAccess/viewers/'+uid).catch(()=>null),serviceGrantRequest=rawGet('serviceAdminAccess/'+uid).catch(()=>null);
+  const unlock=async(uid,authGeneration)=>{clearServiceWorkspaceAdmin();const profileRequest=rawGet('users/'+uid),cfgRequest=rawGet('privateConfig'),managerRequest=rawGet('managerAccess/'+uid).catch(()=>false),recapAccessRequest=rawGet('recapStudioAccess/viewers/'+uid).catch(()=>null);
     /* 웹훅·운영 설정은 로그인 판정에 필요하지 않다. 이를 먼저 기다리면 느린 연결에서
        정상 계정도 로그인 중처럼 오래 보이므로 프로필과 병렬로 받고 도착 즉시 적용한다. */
     cfgRequest.then(v=>applyPrivateConfig(v||{})).catch(e=>console.warn('[login] private config will retry with the next session',e&&e.code?e.code:'failed'));
     unlocked=true;while(queued.length){const q=queued.shift();if(!q.cancelled)q.off=rawOn(q.path,q.callback,q.error);}
     clearProfitRecapSession();if(typeof recapStudioClearSession==='function')recapStudioClearSession();
-    const profile=await within(profileRequest,8000,'user profile'),serviceGrant=await within(serviceGrantRequest,3000,'service admin access').catch(()=>null);
+    const profile=await within(profileRequest,8000,'user profile');
+    let serviceGrant=null;
+    window.serviceGrantStatus='';
+    if(profile?.serviceAccount===true&&!profile.mustChangePw){
+      // Only fetch the protected grant for the authenticated service profile.
+      // A missing response must never be mistaken for a normal member login.
+      for(let attempt=0;attempt<2&&authGeneration===loginGeneration;attempt++){
+        try{
+          serviceGrant=await within(rawGet('serviceAdminAccess/'+uid),2800,'service admin access');
+          window.serviceGrantStatus=!serviceGrant?'운영 권한이 등록되지 않았습니다.':serviceGrant.enabled!==true?'운영 권한이 중지되었습니다.':'계정과 운영 권한 정보를 확인해 주세요.';
+          if(serviceGrant)break;
+        }catch(err){
+          window.serviceGrantStatus=/permission|denied/i.test(String(err?.code||err?.message))?'저장된 로그인 정보를 확인할 수 없습니다. 새 비밀번호로 다시 로그인해 주세요.':'권한 서버 연결이 지연되고 있습니다. 다시 확인해 주세요.';
+        }
+      }
+    }
     if(authGeneration!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}
     setServiceWorkspaceAdminGrant(uid,serviceGrant);
     activateServiceMode(profile);
     const owner=isWorkspaceAdmin(profile);
     if(profile&&profile.serviceAccount===true){
-      profitRecapOff.push(rawOn('serviceAdminAccess/'+uid,grant=>{if(authGeneration!==loginGeneration)return;const had=isServiceWorkspaceAdmin(profile);setServiceWorkspaceAdminGrant(uid,grant);if(had!==isServiceWorkspaceAdmin(profile)&&me&&me.uid===uid){clearServiceWorkspaceAdmin();toast('관리 권한이 변경되었습니다. 다시 로그인해 주세요');logout();}},()=>{if(authGeneration!==loginGeneration)return;const had=isServiceWorkspaceAdmin(profile);clearServiceWorkspaceAdmin();if(had&&me&&me.uid===uid)logout();}));
+      profitRecapOff.push(rawOn('serviceAdminAccess/'+uid,grant=>{
+        if(authGeneration!==loginGeneration)return;
+        const had=isServiceWorkspaceAdmin(profile);
+        setServiceWorkspaceAdminGrant(uid,grant);
+        const has=isServiceWorkspaceAdmin(profile);
+        if(had!==has&&me&&me.uid===uid){clearServiceWorkspaceAdmin();toast('관리 권한이 변경되었습니다. 다시 로그인해 주세요');logout();return;}
+        if(has)activateServiceMode(profile);
+      },()=>{
+        if(authGeneration!==loginGeneration)return;
+        const had=isServiceWorkspaceAdmin(profile);
+        clearServiceWorkspaceAdmin();
+        if(had&&me&&me.uid===uid)logout();
+        else if(me&&me.uid===uid)renderServiceNavigation('');
+      }));
     }
     const values=await Promise.all([within(managerRequest,3000,'manager access').catch(()=>false),within(recapAccessRequest,3000,'recap access').catch(()=>null)]),teamManager=owner||!!values[0],recapAccess=values[1]&&Object.assign({uid:uid},values[1]),canonicalRecapManager=owner||(teamManager&&!(recapAccess&&recapAccess.active!==false&&recapAccess.scope==='team'));
     if(authGeneration!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}
@@ -13726,7 +13819,7 @@ function ftWkRollup(){
    BOOT
    ============================================================ */
 /* ===== 버전 · 자동 업데이트 (PWA 캐시 우회) ===== */
-const APP_VERSION='2026-10-25.setup-territory-2026-v1';
+const APP_VERSION='2026-12-13.service-calendar-v2';
 let _updPrompted=false,_updBaseSig=null;
 function _updSig(t){ var h=5381,i=t.length; while(i){h=(h*33)^t.charCodeAt(--i);} return (h>>>0).toString(36)+'.'+t.length; }
 function showUpdateBanner(v){
@@ -18583,6 +18676,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
-<script src="assets/presence-renewal.js?v=20261213-operations1"></script>
+<script src="assets/presence-renewal.js?v=20261213-service-calendar2"></script>
 </body>
 </html>

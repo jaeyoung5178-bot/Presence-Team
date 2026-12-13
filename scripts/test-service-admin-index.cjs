@@ -53,6 +53,20 @@ async function main(){
   h.ctx.me=h.profiles.svc;h.subscriptions.find(s=>s.p==='serviceAdminAccess/svc').cb({enabled:true,loginKey:'testbot'});assert.equal(h.ctx.loggedOut,1,'a newly enabled grant requires fresh full-scope login');assert.equal(h.ctx.isWorkspaceAdmin(h.profiles.svc),false);
   h=harness();h.ctx.rawGet=async p=>{if(p==='serviceAdminAccess/svc')throw Error('denied');return h.data[p]??null;};await h.ctx.DB.login('testbot','proof');assert.equal(h.ctx.isWorkspaceAdmin(h.profiles.svc),false);
   console.log('PASS authenticated grant loading, full-scope subscriptions, denied reads and live revocation');
+  h=harness();
+  h.data['authSessions/anon']={userUid:'svc',idKey:'testbot'};
+  h.ctx.window.__adminOff=true;
+  let grantReads=0;
+  const restoreGet=h.ctx.rawGet;
+  h.ctx.rawGet=async p=>{
+    if(p==='serviceAdminAccess/svc'&&++grantReads===1)throw Error('temporary failure');
+    return restoreGet(p);
+  };
+  h.ctx.me=await h.ctx.DB.restoreSession('svc');
+  assert.equal(grantReads,2);
+  assert.equal(h.run('isFounder(me)'),true);
+  assert(h.subscriptions.some(s=>s.p==='weeklyProfitRecaps'));
+  console.log('PASS restored service session recovers after one failed grant read, despite saved admin-off preference');
 
   h=harness();let release;const deferred=new Promise(r=>{release=r;});const get=h.ctx.rawGet;h.ctx.rawGet=p=>p==='users/svc'?deferred:get(p);const pending=h.ctx.DB.login('testbot','proof');await new Promise(r=>setImmediate(r));h.ctx.DB.cancelLogin();release(h.profiles.svc);await assert.rejects(pending,/superseded/);assert.equal(h.ctx.isWorkspaceAdmin(h.profiles.svc),false);
   h=harness();await h.ctx.DB.login('testbot','proof');h.ctx.DB.cancelLogin();assert.equal(h.ctx.isWorkspaceAdmin(h.profiles.svc),false);await h.ctx.DB.login('testbot','proof');await h.ctx.DB.logout();assert.equal(h.ctx.isWorkspaceAdmin(h.profiles.svc),false);

@@ -27,7 +27,7 @@ fs.mkdirSync(out,{recursive:true});
      const roster={svc,ic:user('ic','가상팀원','IC'),admin:user('admin','임재영','AOP'),umqn54ujf:user('umqn54ujf','고윤경','TL'),umqna7jpj:user('umqna7jpj','윤채영','TL')};
      me={service:svc,IC:roster.ic,TL:roster.umqn54ujf,admin:roster.admin}[role];
      window.__adminOff=role!=='admin';window.__previewRole=null;
-     if(role==='service'){setServiceWorkspaceAdminGrant('svc',{loginKey:'testbot',enabled:true});activateServiceMode(me);}
+     if(role==='service')setServiceWorkspaceAdminGrant('svc',{loginKey:'testbot',enabled:true});
      state.users=roster;state.memberInfo={};state.sales={};state.dossier={가상팀원:{upline:'고윤경'},고윤경:{upline:'임재영'},윤채영:{upline:'임재영'}};
      window.__firebaseReady=true;window.__booting=false;
      window.__presenceWorkspaceBaseReady={users:true,sales:true,dossier:true};
@@ -43,7 +43,7 @@ fs.mkdirSync(out,{recursive:true});
      autoSyncCell=sendSaleToSheet=startAutoPull=()=>{};
      document.body.classList.add('app-on','presence-workspace-v2');document.body.classList.toggle('can-mod',isFounder(me));
      document.getElementById('app').classList.remove('hidden');document.getElementById('authGate').classList.add('hidden');
-     buildRail();goTab(role==='service'?'adminhome':'home');
+     if(role==='service')continueLogin(me,true);else{buildRail();goTab('home');}
      return [!!isFounder(me),!!canManageTeamRecords(me),!!isTlHomeUser(me),rosterMembers().some(u=>u.name==='testbot')];
    },role);
    const admin=['service','admin'].includes(role);
@@ -57,18 +57,36 @@ fs.mkdirSync(out,{recursive:true});
    }
    await check('home');
    if(role==='service'){
-     await p.locator('[data-pah-action=sale]').first().click();
+     await p.locator('[data-pah-action=sale]').first().waitFor();
+     const nav=key=>p.locator('[data-service-tab='+key+']');
+     await nav('tlhome').click();
+     await p.locator('#tlHomeRoot h1').waitFor();
+     await nav('adminhome').click();
+     await p.locator('[data-pah-action=sale]').first().waitFor();
+     await nav('sale').click();
      assert.equal(await p.locator('#aseUser').inputValue(),'');
      assert(!(await p.locator('#aseUser').textContent()).includes('testbot'));
      assert(!await p.locator('#saleDone').isVisible());
-     await p.locator('#aseUser').selectOption('가상팀원');
+     await check('members');
+     await p.locator('#serviceMemberList [data-member="가상팀원"]').click();
+     const day=await p.evaluate(()=>PresenceWorkspaceCore.add(TODAY,-1));
+     if(day.slice(0,7)!==await p.evaluate(()=>TODAY.slice(0,7)))await p.locator('.sale-cal-head button').first().click();
+     const selected=p.locator('.sale-cal-days button[aria-label^="'+day+'"]');
+     await selected.click();
+     assert.equal(await p.locator('#aseDate').inputValue(),day);
+     await p.locator('#saleCalendar').scrollIntoViewIfNeeded();
      await check('sale');
      for(const count of [0,4]){
-       await p.locator('#aseCount').fill(String(count));
-       await p.locator('#adminSaleEdit button[onclick="aseSave()"]').click();
+       await p.locator('#serviceResultCount').fill(String(count));
+       await p.locator('#saleDone').click();
        const write=await p.evaluate(()=>opsWrites.at(-1));
        assert.equal(write?.v.count,count);assert.equal(write.v.uid,'ic');assert.equal(write.v.updatedBy,'svc');
+       assert.equal(write.path,'sales/'+day+'/가상팀원');
+       assert((await selected.textContent()).includes(count+'건'));
      }
+     await p.locator('#saleNA').click();await p.locator('#saleDone').click();
+     assert.equal(await p.evaluate(()=>opsWrites.at(-1).v.na),true);
+     await check('result');
      await p.evaluate(()=>goTab('profithub'));
      await p.waitForSelector('#pwProfitPerson');
      assert.equal(await p.locator('#pwProfitScope').inputValue(),'team');
@@ -88,6 +106,7 @@ fs.mkdirSync(out,{recursive:true});
      await p.evaluate(()=>{clearServiceWorkspaceAdmin();goTab('adminhome')});
      assert(!await p.locator('[data-pah-action=sale]').first().isVisible());
    }else{
+     assert.equal(await p.locator('[data-service-tab]').count(),0);
      await p.evaluate(()=>goTab('sale'));
      assert.equal(await p.locator('#adminSaleEdit').isVisible(),admin);await check('sale');
      if(!admin){await p.evaluate(()=>goTab('adminhome'));assert(!await p.locator('[data-pah-action=sale]').first().isVisible());}
