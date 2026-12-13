@@ -3,9 +3,9 @@
  const DAY=86400000,KST=32400000,keys=['version','revision','date','targetUid','displayName','enabled','faceDataUrl','crop','updatedAt','updatedBy'];
  function dateKey(stamp=Date.now()){const d=new Date(Number(stamp)+KST);if(!Number.isFinite(+d))throw Error('날짜를 확인해 주세요.');return d.toISOString().slice(0,10);}
  function windowForDate(date){if(typeof date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(date))throw Error('날짜를 확인해 주세요.');const midnight=Date.parse(date+'T00:00:00Z');if(!Number.isFinite(midnight)||new Date(midnight).toISOString().slice(0,10)!==date)throw Error('날짜를 확인해 주세요.');return {startsAt:midnight-KST,endsAt:midnight-KST+DAY};}
- function isAdmin(actor){return !!actor&&actor.uid==='admin'&&actor.status==='active';}
+ function isAdmin(actor){try{return !!actor&&actor.status==='active'&&(typeof global.PresenceAdminAccess?.isAdmin==='function'?global.PresenceAdminAccess.isAdmin(actor)===true:actor.uid==='admin');}catch(e){return false;}}
  function actor(){try{return typeof me!=='undefined'?me:null;}catch{return null;}}
- function admin(){const u=actor();if(!isAdmin(u))throw Error('관리자만 변경할 수 있습니다.');return u;}
+ function admin(){const u=actor();if(!isAdmin(u)||global.__previewRole||global.__adminOff)throw Error('관리자만 변경할 수 있습니다.');return u;}
  function database(){if(typeof LIVE==='undefined'||!LIVE||!global.__firebaseReady||typeof DB==='undefined'||typeof DB.get!=='function'||typeof DB.update!=='function')throw Error('온라인 워크북 연결을 확인해 주세요.');return DB;}
  function eventId(value){if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,100}$/.test(value))throw Error('생일 이벤트 ID를 확인해 주세요.');return value;}
  function record(input,previous){
@@ -26,7 +26,7 @@
  }
  async function save(input,previous){admin();const db=database(),id=eventId(input?.eventId),expected=previous?Number(previous.revision):0;
   if(input.revision!==undefined&&input.revision!==expected)throw Error('작성 중인 생일 설정 버전이 변경되었습니다. 다시 불러와 주세요.');
-  const [profile,target,current]=await Promise.all([db.get('users/admin'),db.get('users/'+String(input.targetUid||'')),db.get('birthdayCelebrations/private/admin/'+id)]);admin();
+  const currentActor=admin(),[profile,target,current]=await Promise.all([db.get('users/'+currentActor.uid),db.get('users/'+String(input.targetUid||'')),db.get('birthdayCelebrations/private/admin/'+id)]);if(admin().uid!==currentActor.uid)throw Error('관리자 계정이 변경되었습니다.');
   if(!profile||profile.status!=='active'||!target||target.status!=='active'||typeof target.name!=='string'||!target.name)throw Error('현재 관리자와 팀원 계정을 확인해 주세요.');
   if(Number(current?.revision||0)!==expected)throw Error('다른 창에서 생일 설정이 변경되었습니다. 다시 불러와 주세요.');
   const config={eventId:id,version:1,revision:expected+1,date:input.date,targetUid:input.targetUid,displayName:target.name,enabled:input.enabled,updatedAt:Date.now(),updatedBy:'admin'};

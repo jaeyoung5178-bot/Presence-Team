@@ -32,7 +32,7 @@
       if (typeof isFounder === 'function') return !!isFounder(actor);
     } catch (error) {}
     if (global.__previewRole || global.__adminOff) return false;
-    return actor.uid === 'admin' || actor.isFounder === true || actor.isAdmin === true || actor.role === 'ADMIN' || actor.role === 'FOUNDER';
+    try { return typeof global.PresenceAdminAccess?.isAdmin === 'function' ? global.PresenceAdminAccess.isAdmin(actor) === true : actor.uid === 'admin'; } catch (error) { return false; }
   }
 
   function esc(value) {
@@ -53,6 +53,7 @@
   }
 
   function isTestUser(user) {
+    if (user && (user.serviceAccount === true || user.excludeFromRoster === true)) return true;
     try { if (typeof isTestBot === 'function') return !!isTestBot(user); } catch (error) {}
     return !!(user && user.test === true);
   }

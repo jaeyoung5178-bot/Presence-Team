@@ -15,6 +15,7 @@
   let managerDownload = null, downloadEpoch = 0;
   const feedback={uid:'',owner:'',epoch:0,watches:new Map(),sources:new Map(),phase:new Map(),people:[],query:'',team:'',kind:'',range:'7',from:'',to:'',limit:30,filtersOpen:false,open:new Set()};
   const actor = () => typeof me === 'undefined' ? null : me;
+  const workspaceAdmin = user => {try{return !!user&&user.status==='active'&&(typeof window.PresenceAdminAccess?.isAdmin==='function'?window.PresenceAdminAccess.isAdmin(user)===true:user.uid==='admin')&&typeof isFounder==='function'&&isFounder(user);}catch(error){return false;}};
   const role = () => window.__previewRole || actor()?.role || 'IC';
   const trainer = () => ['TL','AOP','OP','O'].includes(role());
   const managerAllowed = () => !!actor() && actor().status === 'active' && !window.__previewRole && typeof isTlHomeUser === 'function' && isTlHomeUser(actor());
@@ -127,7 +128,7 @@
       dialog(role()==='LR'?'신입 물품 함께 챙겨주기':'물품 체크리스트','<form data-rn-form="supplies"><p class="rn-hint">'+date.replaceAll('-','.')+' · 오늘 준비한 물품을 확인해 주세요.</p>'+(role()==='LR'?'<label>함께 준비한 신입 이름<input name="member" maxlength="60" value="'+E(old.member||'')+'" required></label>':'')+'<div class="rn-checklist">'+names.map((name,i)=>'<label><input type="checkbox" name="item" value="'+i+'" '+(old.items?.includes(String(i))?'checked':'')+'>'+name+'</label>').join('')+'</div>'+formFooter()+'</form>');
     } else if(key==='journal') dialog(trainer()?'한줄 트레이닝 후기':'한줄 필드후기','<form data-rn-form="journal">'+fieldsHTML([['feeling','오늘 소감'],['learning','새롭게 배운 것'],['action','내일 개선하고 싶은 한 가지 액션']],old)+formFooter()+'</form>');
     else if(key==='plan') {
-      const members=Object.values(state.users||{}).filter(u=>u.status==='active'&&u.uid!==actor().uid&&(isFounder(actor())||W.canCoach(u.uid)));
+      const members=Object.values(state.users||{}).filter(u=>u.status==='active'&&!u.serviceAccount&&!u.excludeFromRoster&&u.uid!==actor().uid&&(isFounder(actor())||W.canCoach(u.uid)));
       dialog('신입 트레이닝 계획하기',members.length?'<form data-rn-form="plan"><label>트레이닝 대상<select name="member" required>'+members.map(u=>'<option value="'+E(u.uid)+'" '+(old.member===u.uid?'selected':'')+'>'+E(u.name)+'</option>').join('')+'</select></label><fieldset><legend>어떤 부분의 보완이 필요한가요?</legend><div class="rn-plan-options">'+['넘버','스킬','태도'].map((s,i)=>'<label><input name="focus" type="radio" value="'+s+'" '+((old.focus||'스킬')===s?'checked':'')+' required>'+s+'</label>').join('')+'</div></fieldset><label>오늘의 트레이닝 목표<textarea name="goal" maxlength="1000" required>'+E(old.goal||'')+'</textarea></label>'+formFooter()+'</form>':message('연결된 트레이닝 대상이 없습니다. 지정된 팀원 연결을 관리자에게 확인해 주세요.'));
     } else if(key==='research') dialog(trainer()?'트레이닝 연구':'COD 연구하기','<form data-rn-form="research">'+fieldsHTML(trainer()?[['topic','팀원들에게 필요한 토픽 주제는?'],['cod','COD 중 연구할 한 분야는?']]:[['cod','오늘 연구할 COD 분야'],['topic','현장에서 적용해 볼 방법']],old)+formFooter()+'</form>');
     else if(key==='sites'&&!visible('sites')) go('sitesbasic');
@@ -151,7 +152,7 @@
     dialog('나의 성과 자세히 보기','<div class="rn-period-tabs" role="group" aria-label="성과 집계 단위">'+tabs+'</div><div class="rn-period-nav">'+button('‹','analytics-shift','-1','rn-icon-button')+'<strong>'+rangeLabel(range)+'</strong>'+button('›','analytics-shift','1','rn-icon-button')+'<label class="rn-date-label">날짜 선택<input type="date" id="rnAnalyticsDate" value="'+(analyticsDate||today())+'" max="'+today()+'"></label></div>'+metricsHTML(s)+'<p class="rn-hint">직전 기간 '+(range.isCurrent?'같은 일수':'전체')+' 대비 결과 '+(s.sales-prev.sales>0?'+':'')+format(s.sales-prev.sales)+'건 · 미입력·NA·랠리는 필드 일수에서 제외합니다.</p>'+(analyticsKind==='week'?chartHTML(range):'')+'<div class="rn-table-scroll"><table><caption>입력된 일별 기록</caption><thead><tr><th>날짜</th><th>결과</th><th>상태</th></tr></thead><tbody>'+rows.map(r=>'<tr><td>'+E(r.date)+'</td><td>'+format(r.count||0)+'건</td><td>'+E(r.na?'NA':r.rally?'랠리':r.cleared?'취소':'기록됨')+'</td></tr>').join('')+'</tbody></table></div>'+(!rows.length?message('선택한 기간의 기록이 없습니다.'):'')+'<div class="rn-actions">'+button('Profit에서 리캡 작성','task','recaplab','rn-primary')+'</div>');
   }
   function peopleHTML() {
-    const people=Object.entries(state.users||{}).filter(([,u])=>u?.status==='active'&&!(typeof isTestBot==='function'&&isTestBot(u))).map(([uid,u])=>({...u,uid})).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    const people=Object.entries(state.users||{}).filter(([,u])=>u?.status==='active'&&!(typeof isRosterExcludedAccount==='function'?isRosterExcludedAccount(u):u.serviceAccount||u.excludeFromRoster||typeof isTestBot==='function'&&isTestBot(u))).map(([uid,u])=>({...u,uid})).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
     const team=u=>W.data.access?.[u.uid]?.teamName||(typeof dossierOf==='function'?dossierOf(u.name)?.teamName:'')||'Presence';
     const face=u=>{const photo=W.data.profiles?.[u.uid]?.photo;return '<span class="rn-face" aria-hidden="true">'+(safeImage(photo)?'<img src="'+E(photo)+'" alt="" loading="lazy">':E((u.name||'P').slice(0,1)))+'</span>';};
     const member=u=>face(u)+'<span><strong>'+E(u.name)+'</strong><small>'+E(team(u))+' · '+E(u.role||'')+'</small></span>';
@@ -228,7 +229,7 @@
   function managerExportContext() {
     const r=managerDates(),u=actor(),cfg=typeof tlHomeConfig==='function'?tlHomeConfig(u):null;
     const weekly=managerKind==='weekly',env=weekly&&typeof teamWeeklyRecapEnv==='function'?teamWeeklyRecapEnv():null;
-    const engine=window.PresenceExecutiveRecap?.state,owner=u?.uid==='admin';
+    const engine=window.PresenceExecutiveRecap?.state,owner=workspaceAdmin(u);
     const selected=weekly?(env?.selectedTeam||''):(owner?(engine?.scope||'presence'):cfg?.teamKey||'');
     const option=env?.teamOptions?.find(t=>t.key===selected);
     const teamKey=weekly?(option?.all?'':option?.rootKey||cfg?.teamKey||''):(selected==='presence'||selected==='person'?'':selected);
@@ -250,7 +251,7 @@
   async function captureManagerMaterials(context) {
     const cfg=tlHomeConfig(actor());
     if(!managerAllowed()||!cfg)throw Error('팀 리캡 권한을 확인해 주세요.');
-    if(actor().uid!=='admin')await window.PresenceTLWorkspaceAccess.authorize({teamKey:cfg.teamKey,capability:'recap'});
+    if(!workspaceAdmin(actor()))await window.PresenceTLWorkspaceAccess.authorize({teamKey:cfg.teamKey,capability:'recap'});
     if(!prcCanReadRecapMaterials(actor()))throw Error('관리자가 허용한 우리 팀 리캡 자료만 내려받을 수 있습니다.');
     const module=await prcMaterialAssets(),weekly=context.kind==='weekly',pay=weekly?C.add(context.r.end,5):'';
     const from=weekly?pay.slice(0,7):context.r.start.slice(0,7),to=weekly?from:context.r.end.slice(0,7),meta=prcReportPeriodMeta(from,to);
@@ -327,7 +328,7 @@
     }catch(error){clearManagerDownload();managerDownload={phase:'error',key:managerExportContext().key,message:error.message,error:true};paintManagerDownload();}
   }
   function feedbackPeople() {
-    return Object.entries(state.users||{}).filter(([,u])=>u&&u.status!=='pending'&&!(typeof isTestBot==='function'&&isTestBot(u))).map(([uid,u])=>({...u,uid}));
+    return Object.entries(state.users||{}).filter(([,u])=>u&&u.status!=='pending'&&!(typeof isRosterExcludedAccount==='function'?isRosterExcludedAccount(u):u.serviceAccount||u.excludeFromRoster||typeof isTestBot==='function'&&isTestBot(u))).map(([uid,u])=>({...u,uid}));
   }
   function feedbackRecord(uid,key,record,person) {
     const match=/^journal-(\d{4}-\d{2}-\d{2})$/.exec(key);if(!match||!C.validDate(match[1])||!record||typeof record.note!=='string')return null;

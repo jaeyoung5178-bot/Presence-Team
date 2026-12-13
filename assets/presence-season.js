@@ -6,7 +6,7 @@
   }
   function admin(){
     var u=actor();
-    return !!(u&&u.uid==='admin'&&u.status==='active'&&typeof isFounder==='function'&&isFounder(u)&&!window.__previewRole&&!window.__adminOff);
+    try{return !!(u&&u.status==='active'&&(typeof window.PresenceAdminAccess?.isAdmin==='function'?window.PresenceAdminAccess.isAdmin(u)===true:u.uid==='admin')&&typeof isFounder==='function'&&isFounder(u)&&!window.__previewRole&&!window.__adminOff);}catch(e){return false;}
   }
   function enabled(){
     return !!(settings&&settings.season==='winter');

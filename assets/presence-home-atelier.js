@@ -37,6 +37,7 @@
   }
 
   function isTestUser(user) {
+    if (user && (user.serviceAccount === true || user.excludeFromRoster === true)) return true;
     try { return !!user && typeof isTestBot === 'function' && isTestBot(user); } catch (error) { return false; }
   }
 

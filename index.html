@@ -4478,12 +4478,14 @@ const FOUNDER = {uid:'admin', name:'', id:''};
 const TEST_BOTS=['testbot1','testbot2','testbot3','test1','test2','test3','테스터','테스트','tester'];
 function isTestName_(s){s=(s||'').toLowerCase().replace(/\s/g,'');return TEST_BOTS.includes(s);}
 function isTestBot(u){return !!(u&&(u.test===true||isTestName_(u.name)||isTestName_(u.id)));}
-function meIsBot(){return isTestBot(me);}
+function isRosterExcludedAccount(u){return !!u&&(u.serviceAccount===true||u.excludeFromRoster===true||isTestBot(u));}
+function isReadOnlyTestBot(u){return !!u&&(isTestBot(u)||u.serviceAccount===true)&&!isServiceWorkspaceAdmin(u);}
+function meIsBot(){return isReadOnlyTestBot(me);}
 function canonBot(id){id=(id||'').toLowerCase().replace(/\s/g,'');if(id==='test1')return 'testbot1';if(id==='test2')return 'testbot2';if(id==='test3')return 'testbot3';return id;}
 function testBotObj(id){var c=canonBot(id);var role=(c==='testbot2')?'LR':'IC';return {uid:c,name:c,id:c,role:role,status:'active',surveys:{},test:true,obs:(c==='testbot3'),createdAt:0,lastLogin:Date.now()};}
 function testbot1Obj(){return testBotObj('testbot1');}
 function botSurveyKey(){if(!me)return 'IC';return (me.role==='LR')?'LR':(me.role==='TL')?'TL':'IC';}
-function skipSurveyTest(){if(!(me&&isTestBot(me)))return;toast('테스트봇 — 설문 생략하고 입장합니다');enterApp();}
+function skipSurveyTest(){if(!(me&&isRosterExcludedAccount(me)))return;toast('테스트봇 — 설문 생략하고 입장합니다');enterApp();}
 function botPromote(){
   if(!meIsBot())return;
   var order=['IC','LR','TL','AOP','O'];var i=order.indexOf(me.role);var nx=order[(i+1)%order.length];
@@ -4505,7 +4507,7 @@ let WELCOME_MSG='Presence 웹앱 가입을 축하합니다 🎉';
 function allMembers(){const ex=(typeof state!=='undefined'&&Array.isArray(state.extraMembers))?state.extraMembers:[];const rm=((typeof state!=='undefined'&&Array.isArray(state.removedMembers))?state.removedMembers:[]).map(n=>(n||'').replace(/\s/g,''));const seen={},out=[];ALLOWED_MEMBERS.concat(ex).forEach(n=>{const k=(n||'').replace(/\s/g,'');if(k&&!seen[k]&&rm.indexOf(k)<0){seen[k]=1;out.push(n);}});return out;}
 function isAllowedName(name){const nm=(name||'').replace(/\s/g,'');return allMembers().some(s=>s.replace(/\s/g,'')===nm)}
 /* Display membership is independent of the signup allow-list. */
-function memberRosterIsTest(value){const u=typeof value==='string'?{name:value}:value;if(!u)return false;return u.test===true||u.isTest===true||u.isTestBot===true||/^(테스트|테스터|testbot|tester)/i.test(String(u.name||'').replace(/\s/g,''))||isTestBot(u)||isTestName_(u.name);}
+function memberRosterIsTest(value){const u=typeof value==='string'?{name:value}:value;if(!u)return false;return u.serviceAccount===true||u.excludeFromRoster===true||u.test===true||u.isTest===true||u.isTestBot===true||/^(테스트|테스터|testbot|tester)/i.test(String(u.name||'').replace(/\s/g,''))||isTestBot(u)||isTestName_(u.name);}
 function memberRosterNames(){const seen=new Set(),out=[],info=state.memberInfo||{},norm=n=>String(n||'').replace(/\s/g,''),users=Object.values(state.users||{}),known=new Set(users.filter(Boolean).map(u=>norm(u.name)));function add(name){const key=norm(name);if(!key||seen.has(key)||isDeparted(name)||memberRosterIsTest(name)||Object.entries(info).some(([n,m])=>norm(n)===key&&m&&m.left))return;seen.add(key);out.push(String(name).trim());}users.forEach(u=>{if(u&&u.status==='active'&&!memberRosterIsTest(u))add(u.name);});allMembers().forEach(name=>{if(!known.has(norm(name)))add(name);});return out;}
 function memberRosterUser(name){const key=String(name||'').replace(/\s/g,'');return Object.values(state.users||{}).find(u=>u&&u.status==='active'&&!memberRosterIsTest(u)&&String(u.name||'').replace(/\s/g,'')===key)||null;}
 function nk(name){return String(name||'').trim().replace(/[.#$\/\[\]]/g,'_');}
@@ -4518,7 +4520,7 @@ function joinKey(name){
   return d||'9999-12-31';   // 첫 필드 미기록 → 맨 아래
 }
 function joinSort(a,b){var ja=joinKey(a.name),jb=joinKey(b.name);return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));}
-function rosterMembers(){const seen={},out=[];Object.values(state.users).forEach(u=>{if(u.status==='active'&&!isTestBot(u)&&!seen[u.name]&&!isDeparted(u.name)){seen[u.name]=1;out.push({name:u.name,role:u.role,registered:true});}});allMembers().forEach(n=>{if(!seen[n]&&!isDeparted(n)&&!isAdminName(n)&&!isTestName_(n)){seen[n]=1;out.push({name:n,role:'IC',registered:false});}});var _jk={};out.forEach(function(u){_jk[u.name]=joinKey(u.name);});return out.sort(function(a,b){var ja=_jk[a.name]||'9999-12-31',jb=_jk[b.name]||'9999-12-31';return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));});}
+function rosterMembers(){const seen={},out=[];Object.values(state.users).forEach(u=>{if(u.status==='active'&&!isRosterExcludedAccount(u)&&!seen[u.name]&&!isDeparted(u.name)){seen[u.name]=1;out.push({name:u.name,role:u.role,registered:true});}});allMembers().forEach(n=>{if(!seen[n]&&!isDeparted(n)&&!isAdminName(n)&&!isTestName_(n)){seen[n]=1;out.push({name:n,role:'IC',registered:false});}});var _jk={};out.forEach(function(u){_jk[u.name]=joinKey(u.name);});return out.sort(function(a,b){var ja=_jk[a.name]||'9999-12-31',jb=_jk[b.name]||'9999-12-31';return ja<jb?-1:(ja>jb?1:a.name.localeCompare(b.name,'ko'));});}
 /* 허브 상단 영문 명단용 경량 미러 — active 가입자만 저장하며 퇴사·대기·테스트 계정은 넣지 않는다. */
 let HUB_FIRST_NAMES=[];
 let HUB_ENGLISH_NAMES={};
@@ -4531,7 +4533,7 @@ function hubEnglishName(u){return String((u&&(u.englishName||u.enName))||HUB_ENG
 function syncHubDirectory(){
   if(!LIVE||!state||!state.users)return;
   const out={};Object.values(state.users).forEach(function(u){
-    if(!u||u.status!=='active'||isTestBot(u)||isDeparted(u.name)||!u.uid)return;
+    if(!u||u.status!=='active'||isRosterExcludedAccount(u)||isDeparted(u.name)||!u.uid)return;
     var leader=/^(LR|TL)$/.test(u.role||'');
     out[u.uid]={name:u.name||'',englishName:hubEnglishName(u),role:u.role||'IC',status:'active',hubTier:/^(AOP|OP|O)$/.test(u.role||'')?'AOP':(HUB_FIRST_NAMES.indexOf(u.name)>=0?'FIRST':(leader?'SECOND':'IC')),hubOrder:HUB_NAME_ORDER.indexOf(u.name)>=0?HUB_NAME_ORDER.indexOf(u.name)+1:9999,createdAt:u.createdAt||0};
   });
@@ -4568,15 +4570,32 @@ const ROLE_LABEL={IC:'IC',LR:'리더(LR)',TL:'팀리더(TL)',AOP:'AOP',OP:'OP',O
 const ri=r=>Math.max(0,ROLES.indexOf(r));
 const isLeader=r=>((window.__previewRole&&me&&r===me.role)?ri(window.__previewRole):ri(r))>=1;       // LR+ → Performance (👀 미리보기: 내 역할 판정만 미리보기 직급으로)
 const isAdmin=r=>ri(r)>=3;        // AOP+ (역할)
-const isFounder=u=>!!u && (u.uid===FOUNDER.uid || u.id===FOUNDER.id || u.name===FOUNDER.name) && !(window.__adminOff && me && (u.uid===me.uid || u.name===me.name)) && !(window.__previewRole && me && (u.uid===me.uid || u.name===me.name));  // 관리자(소유자) 계정만 편집·관리 (관리자 모드 OFF·👀 역할 미리보기 시 본인은 해당 직급처럼 보임)
+const isFounder=u=>isWorkspaceAdmin(u) && !(window.__adminOff && me && (u.uid===me.uid || u.name===me.name)) && !(window.__previewRole && me && (u.uid===me.uid || u.name===me.name));
 /* 소유자 계정 여부 — '관리자 모드 OFF'(미리보기 토글)와 무관하게 항상 true.
    콜백싯 전체 열람처럼 '진짜 소유자만' 접근하는 데이터에는 이 판정을 쓴다. */
 const isOwnerAccount=u=>!!u && (u.uid===FOUNDER.uid || u.id===FOUNDER.id || u.name===FOUNDER.name);
+/* A service grant is accepted only after the current login has read the protected
+   server record. Public role/profile fields never create administrator access. */
+let serviceWorkspaceGrant=null;
+function clearServiceWorkspaceAdmin(){serviceWorkspaceGrant=null;}
+function setServiceWorkspaceAdminGrant(uid,grant){
+  serviceWorkspaceGrant=grant&&grant.enabled===true?Object.assign({},grant,{uid:String(uid||'')}):null;
+}
+function isServiceWorkspaceAdmin(u){
+  const g=serviceWorkspaceGrant;
+  return !!(u&&u.status==='active'&&u.serviceAccount===true&&u.mustChangePw!==true&&g&&g.uid===u.uid&&g.enabled===true&&g.loginKey===String(u.loginKey||u.id||'').trim().toLowerCase()&&(!Object.prototype.hasOwnProperty.call(g,'expiresAt')||typeof g.expiresAt==='number'&&Number.isFinite(g.expiresAt)&&g.expiresAt>Date.now())&&!Object.prototype.hasOwnProperty.call(g,'revokedAt'));
+}
+function isWorkspaceAdmin(u){return !!(u&&u.status==='active'&&(isOwnerAccount(u)||isServiceWorkspaceAdmin(u)));}
+window.PresenceAdminAccess=Object.freeze({isOwner:isOwnerAccount,isAdmin:isWorkspaceAdmin,isService:isServiceWorkspaceAdmin});
+function serviceAdminCanManageAccount(target){
+  if(isServiceWorkspaceAdmin(me)&&isOwnerAccount(target)){toast('대표 계정의 보안 설정은 대표만 변경할 수 있어요');return false;}
+  return true;
+}
 function canProfitRecap(u){return !!u&&u.status==='active';}
 
-function isManager(u){if(!u)return false;if(window.__previewRole&&me&&(u.uid===me.uid||u.name===me.name))return window.__previewRole==='MANAGER';if(u.uid===FOUNDER.uid||u.id===FOUNDER.id||u.name===FOUNDER.name)return true;if(window.__managerAccessUid&&u.uid===window.__managerAccessUid)return true;const mg=(typeof state!=='undefined'&&Array.isArray(state.managers))?state.managers:[];const nm=(u.name||'').replace(/\s/g,'');return mg.some(n=>String(n||'').replace(/\s/g,'')===nm);}
-function canManageTeamRecords(u){return !!u&&(isFounder(u)||(!isOwnerAccount(u)&&isManager(u)));}
-function isSectorLeader(u){if(!u)return false;if(window.__previewRole&&me&&(u.uid===me.uid||u.name===me.name))return window.__previewRole==='SECTOR';if(u.uid===FOUNDER.uid||u.id===FOUNDER.id||u.name===FOUNDER.name)return true;var sl=(typeof state!=='undefined'&&Array.isArray(state.sectorLeaders))?state.sectorLeaders:[];var nm=(u.name||'').replace(/\s/g,'');return sl.some(function(n){return String(n||'').replace(/\s/g,'')===nm;});}
+function isManager(u){if(!u)return false;if(window.__previewRole&&me&&(u.uid===me.uid||u.name===me.name))return window.__previewRole==='MANAGER';if(isWorkspaceAdmin(u))return true;if(window.__managerAccessUid&&u.uid===window.__managerAccessUid)return true;const mg=(typeof state!=='undefined'&&Array.isArray(state.managers))?state.managers:[];const nm=(u.name||'').replace(/\s/g,'');return mg.some(n=>String(n||'').replace(/\s/g,'')===nm);}
+function canManageTeamRecords(u){return !!u&&(isFounder(u)||(!isWorkspaceAdmin(u)&&isManager(u)));}
+function isSectorLeader(u){if(!u)return false;if(window.__previewRole&&me&&(u.uid===me.uid||u.name===me.name))return window.__previewRole==='SECTOR';if(isWorkspaceAdmin(u))return true;var sl=(typeof state!=='undefined'&&Array.isArray(state.sectorLeaders))?state.sectorLeaders:[];var nm=(u.name||'').replace(/\s/g,'');return sl.some(function(n){return String(n||'').replace(/\s/g,'')===nm;});}
 function canDaily(u){return isFounder(u)||isManager(u);}   // 일일 결과 입력·수정 권한 (관리자 + 매니저)
 const TL_HOME_CONFIGS={
   admin:{teamKey:'presence',teamName:'Presence',leaderName:'임재영',kind:'aop'},
@@ -4983,21 +5002,21 @@ function renderAuth(){
     v.innerHTML=`
       <div class="auth-h">${esc(S.title)}</div>
       <div class="auth-p">${esc(S.intro)}</div>
-      ${(authState.surveyCtx==='gate'&&me&&!isTestBot(me))?`<div style="margin:10px 0;padding:12px 14px;background:rgba(92,188,46,.12);border:1px solid rgba(92,188,46,.38);border-radius:11px;font-size:13px;color:var(--green-soft);line-height:1.65">📝 <b>${esc(me.name)}</b>님, ${ROLE_LABEL[me.role]||me.role} 승급을 축하해요!<br>이 설문을 <b style="color:var(--cream)">완료하면 바로 로그인</b>돼요 — 마지막 한 단계만 남았어요. 모든 항목을 채운 뒤 아래 <b>제출하고 로그인</b>을 눌러주세요.</div>`:''}
+      ${(authState.surveyCtx==='gate'&&me&&!isRosterExcludedAccount(me))?`<div style="margin:10px 0;padding:12px 14px;background:rgba(92,188,46,.12);border:1px solid rgba(92,188,46,.38);border-radius:11px;font-size:13px;color:var(--green-soft);line-height:1.65">📝 <b>${esc(me.name)}</b>님, ${ROLE_LABEL[me.role]||me.role} 승급을 축하해요!<br>이 설문을 <b style="color:var(--cream)">완료하면 바로 로그인</b>돼요 — 마지막 한 단계만 남았어요. 모든 항목을 채운 뒤 아래 <b>제출하고 로그인</b>을 눌러주세요.</div>`:''}
       ${isPromotion&&me?`<div style="margin:10px 0;padding:12px 14px;background:rgba(92,188,46,.12);border:1px solid rgba(92,188,46,.38);border-radius:11px;font-size:13px;color:var(--green-soft);line-height:1.65">🎉 <b>${esc(me.name)}</b>님, ${ROLE_LABEL[me.role]||me.role} 승진을 축하해요!<br>설문은 편할 때 작성하면 되고, <b style="color:var(--cream)">로그인과 워크북 이용은 전혀 제한되지 않아요.</b></div>`:''}
       <div class="auth-msg" id="authMsg"></div>
       <div id="svForm">${surveyFormHTML(authState.surveyKey)}</div>
       <button class="btn block" id="surveySubmitBtn" style="margin-top:8px" onclick="submitSurvey()">${isPromotion?'설문 제출하기':(authState.surveyCtx==='gate'?'제출하고 로그인':'가입 신청하기')}</button>
       ${isPromotion?'<button class="btn ghost block" style="margin-top:8px" onclick="closePromotionSurveyForm()">나중에 작성</button>':''}
-      ${(authState.surveyCtx==='gate'&&me&&isTestBot(me)&&!me.obs)?'<button class="btn ghost block" style="margin-top:8px" onclick="skipSurveyTest()">⏭ 설문 생략하고 입장 (테스트봇)</button>':''}
-      ${(authState.surveyCtx==='gate'&&me&&isTestBot(me)&&me.obs)?'<div class="auth-p" style="margin-top:8px;font-size:12px">관찰 모드 — 생략 없이 전 과정을 체험합니다.</div>':''}
+      ${(authState.surveyCtx==='gate'&&me&&isRosterExcludedAccount(me)&&!me.obs)?'<button class="btn ghost block" style="margin-top:8px" onclick="skipSurveyTest()">⏭ 설문 생략하고 입장 (테스트봇)</button>':''}
+      ${(authState.surveyCtx==='gate'&&me&&isRosterExcludedAccount(me)&&me.obs)?'<div class="auth-p" style="margin-top:8px;font-size:12px">관찰 모드 — 생략 없이 전 과정을 체험합니다.</div>':''}
       ${authState.surveyCtx==='gate'?'<div class="auth-foot"><b style="cursor:pointer" onclick="logout()">로그아웃</b></div>':''}`;
   }else if(authState.view==='newpw'){
     v.innerHTML=`
       <div class="auth-h">새 비밀번호 설정</div>
-      <div class="auth-p">임시 비밀번호로 로그인했어요. 안전을 위해 <b>본인이 사용할 새 비밀번호</b>를 설정해 주세요. 설정하면 바로 로그인돼요.</div>
+      <div class="auth-p">임시 비밀번호로 로그인했어요. 안전을 위해 <b>본인이 사용할 새 비밀번호</b>를 설정해 주세요.${me&&me.serviceAccount===true?' 관리용 계정은 12자 이상이며 임시 비밀번호를 다시 사용할 수 없습니다.':' 설정하면 바로 로그인돼요.'}</div>
       <div class="auth-msg" id="authMsg"></div>
-      <div class="field"><label>새 비밀번호</label><input id="npPw" type="password" placeholder="새 비밀번호 (4자 이상)" autocomplete="new-password" /></div>
+      <div class="field"><label>새 비밀번호</label><input id="npPw" type="password" placeholder="새 비밀번호 (${me&&me.serviceAccount===true?'12':'4'}자 이상)" autocomplete="new-password" /></div>
       <div class="field"><label>새 비밀번호 확인</label><input id="npPw2" type="password" placeholder="새 비밀번호 확인" autocomplete="new-password" onkeydown="if(event.key==='Enter')submitNewPw()" /></div>
       <button class="btn block" style="margin-top:8px" onclick="submitNewPw()">변경하고 로그인</button>
       <div class="auth-foot"><b style="cursor:pointer" onclick="logout()">로그아웃</b></div>`;
@@ -5047,10 +5066,12 @@ function setLoginBusy(on){const b=document.getElementById('loginSubmitBtn');if(b
 async function submitNewPw(){
   if(!me)return;
   const pw=document.getElementById('npPw').value, pw2=document.getElementById('npPw2').value;
-  if(!pw||pw.length<4){authMsg('비밀번호는 4자 이상으로 해주세요','err');return;}
+  const service=me.serviceAccount===true,min=service?12:4;
+  if(!pw||pw.length<min||service&&pw==='0000'){authMsg('비밀번호는 '+min+'자 이상으로 새로 설정해 주세요','err');return;}
   if(pw!==pw2){authMsg('비밀번호가 일치하지 않아요','err');return;}
-  if(LIVE){await DB.changePassword(me,hash(pw));DB.set('users/'+me.uid+'/mustChangePw',false);} me.mustChangePw=false;
+  try{if(LIVE){await DB.changePassword(me,hash(pw));await DB.set('users/'+me.uid+'/mustChangePw',false);}}catch(e){authMsg('비밀번호 저장에 실패했어요. 연결을 확인하고 다시 시도해 주세요','err');return;}me.mustChangePw=false;
   toast('새 비밀번호로 변경했어요 🔒');
+  if(service){clearServiceWorkspaceAdmin();await logout();authMsg('새 비밀번호로 다시 로그인해 주세요. 관리 권한을 새로 확인합니다.','info');return;}
   continueLogin(me); // 임시비번 교체 직후 → 곧장 설문 게이트로 (첫필드는 입장 후 maybeAskFirstField가 안내)
 }
 /* 설문 '실제 완료' 판정 — 답이 1개 이상 들어있어야 완료로 인정(빈 껍데기·강제삽입은 미완료 처리) */
@@ -5246,7 +5267,7 @@ function presenceRecapMaterialsResume(){
   if(!presenceRecapMaterialsPendingUid)return false;
   const requested=location.hash==='#recap'||new URLSearchParams(location.search).get('open')==='recap';
   if(!me||me.uid!==presenceRecapMaterialsPendingUid||!requested){presenceRecapMaterialsPendingUid='';return false;}
-  if(!prcCanReadRecapMaterials(me)||me.uid!=='admin'&&!state.recapStudioTeam)return false;
+  if(!prcCanReadRecapMaterials(me)||!isWorkspaceAdmin(me)&&!state.recapStudioTeam)return false;
   presenceRecapMaterialsPendingUid='';goTab('recap');return true;
 }
 function recapStudioRefresh(){
@@ -5480,12 +5501,12 @@ function tlhScheduleHTML(cfg,sd,draft){
 function tlhLiveRows(stats){const rows=Object.entries(stats.by||{}).sort((a,b)=>b[1].sales-a[1].sales);return rows.length?rows.slice(0,8).map(([name,v])=>`<div class="tlh-live-row"><b>${esc(name)}</b><span>${v.sales}건 · ${v.days}일</span><span class="avg">AVG ${v.avg.toFixed(2)}</span></div>`).join(''):'<div class="tlh-empty" style="padding:18px 4px">이번 주 입력된 세일즈가 아직 없어요.</div>';}
 let presenceTLMemberSyncTimer=0,presenceTLMemberSyncKey='';
 function presenceScheduleTLMemberProjection(){
-  if(!LIVE||!me||me.uid!=='admin'||me.status!=='active'||window.__previewRole||window.__adminOff===true)return;
+  if(!LIVE||!me||!isWorkspaceAdmin(me)||me.status!=='active'||window.__previewRole||window.__adminOff===true)return;
   const ready=window.__presenceWorkspaceBaseReady||{},access=window.PresenceTLWorkspaceAccess;
   if(!ready.users||!ready.dossier||!access?.ensureMemberProjection)return;
   let fingerprint;try{const source={users:state.users,dossier:state.dossier,memberInfo:state.memberInfo,removedMembers:state.removedMembers,departedMembers:DEPARTED_MEMBERS};fingerprint=JSON.stringify(['fuse','youngwave'].map(key=>access.buildMemberProjection(source,key)));}catch(error){console.warn('[TL member projection]',error.message);return;}
   if(fingerprint===presenceTLMemberSyncKey)return;clearTimeout(presenceTLMemberSyncTimer);
-  presenceTLMemberSyncTimer=setTimeout(async function(){if(!me||me.uid!=='admin'||window.__previewRole||window.__adminOff===true)return;try{await access.ensureMemberProjection();presenceTLMemberSyncKey=fingerprint;}catch(error){console.warn('[TL member projection]',error.message);}},800);
+  presenceTLMemberSyncTimer=setTimeout(async function(){if(!me||!isWorkspaceAdmin(me)||window.__previewRole||window.__adminOff===true)return;try{await access.ensureMemberProjection();presenceTLMemberSyncKey=fingerprint;}catch(error){console.warn('[TL member projection]',error.message);}},800);
 }
 function presenceTLWorkspaceLeaders(){return Object.entries(TL_HOME_CONFIGS).filter(function(pair){return pair[1].kind==='team';}).map(function(pair){const uid=pair[0],cfg=pair[1],account=(state.users||{})[uid]||{};return {uid:uid,name:account.name||cfg.leaderName,teamKey:cfg.teamKey,teamName:cfg.teamName,status:account.status||'',role:account.role||''};});}
 let presenceTLPreviewTeam='fuse';
@@ -5511,7 +5532,7 @@ function ensureWeeklyCatchupAssets(){
 }
 function weeklyCatchupSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.teamWeeklySalesError)return 'error';return LIVE&&window.__firebaseReady&&ready.sales&&ready.users&&ready.dossier?'ready':'loading';}
 function weeklyCatchupRecruitingSourceStatus(){const ready=window.__presenceWorkspaceBaseReady||{};if(state.weeklyCatchupRecruitingError)return 'error';return LIVE&&window.__firebaseReady&&ready.recruiting?'ready':'loading';}
-function weeklyCatchupRecruitingAllowed(cfg){const scope=cfg&&weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return !!(me&&me.uid==='admin'&&me.status==='active'&&weeklyCatchupIsOwner(me)&&scope&&scope.ownerUid==='admin'&&cfg.teamKey==='presence'&&weeklyCatchupAdminTeam==='presence'&&curTab==='tlhome'&&tlHomeView==='catchup');}
+function weeklyCatchupRecruitingAllowed(cfg){const scope=cfg&&weeklyCatchupScopes().find(function(item){return item.teamKey===cfg.teamKey;});return !!(me&&isWorkspaceAdmin(me)&&me.status==='active'&&weeklyCatchupIsOwner(me)&&scope&&scope.ownerUid==='admin'&&cfg.teamKey==='presence'&&weeklyCatchupAdminTeam==='presence'&&curTab==='tlhome'&&tlHomeView==='catchup');}
 function weeklyCatchupRecruitingStop(){weeklyCatchupCampGeneration++;const active=weeklyCatchupCampSubscription;weeklyCatchupCampSubscription=null;if(active&&typeof active.off==='function'){try{active.off();}catch(error){}}state.weeklyCatchupCampCandidates={};state.weeklyCatchupCampStatus='loading';}
 function weeklyCatchupRecruitingSubscribe(cfg){
   if(!weeklyCatchupRecruitingAllowed(cfg)||!LIVE||!window.__firebaseReady){if(weeklyCatchupCampSubscription)weeklyCatchupRecruitingStop();return;}
@@ -5525,10 +5546,10 @@ function weeklyCatchupRecruiting(cfg,period){const scope=weeklyCatchupScopes().f
 window.addEventListener('presence:firebase-ready',function(){if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
 function weeklyCatchupRoster(cfg,period){
   const C=window.PresenceWorkspaceCore,previous=PresenceTeamWeeklyRecap.previousWeek(),current=C.monday(C.dateKey()),users=state.users||{},byUid=new Map(),currentNames=new Set(tlhMembers(cfg).map(function(x){return nk(x.name);}));let unknown=0,employmentUnknown=0;
-  const add=function(uid,raw,intervals){const u=users[uid]||{},name=raw.name||u.name;if(!name||isTestName_(name)||isTestBot(u))return;const info=miInfo(name),member=byUid.get(uid)||{uid:uid,name:name,role:raw.role||u.role||'IC',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};member.intervals.push.apply(member.intervals,intervals||[]);byUid.set(uid,member);};
+  const add=function(uid,raw,intervals){const u=users[uid]||{},name=raw.name||u.name;if(!name||isTestName_(name)||isRosterExcludedAccount(u))return;const info=miInfo(name),member=byUid.get(uid)||{uid:uid,name:name,role:raw.role||u.role||'IC',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};member.intervals.push.apply(member.intervals,intervals||[]);byUid.set(uid,member);};
   if(cfg.teamKey==='presence'){
     Object.entries(users).forEach(function(pair){
-      const uid=pair[0],u=pair[1]||{};if(!u.name||isTestBot(u)||isTestName_(u.name))return;
+      const uid=pair[0],u=pair[1]||{};if(!u.name||isRosterExcludedAccount(u)||isTestName_(u.name))return;
       const info=miInfo(u.name),first=firstFieldOf(u)||info.join||'',left=info.left||'',active=u.status==='active'&&!isDeparted(u.name);
       if(first&&first>period.end||left&&left<=period.start)return;
       if(!active&&(!left||!first)){
@@ -5618,11 +5639,11 @@ function teamWeeklyRecapEnv(previewSelection){
   });
   const wantedSelection=previewSelection||teamWeeklySelectedByUid[me.uid],selectedTeam=teamOptions.some(function(t){return t.key===wantedSelection;})?wantedSelection:teamOptions[0].key,selection=teamOptions.find(function(t){return t.key===selectedTeam;});
   const selectedRoot=selection.rootKey||cfg.teamKey,teams=selection.all?(state.recapStudioTeams||{}):{[selectedRoot]:isFounder(me)?((state.recapStudioTeams||{})[selectedRoot]||{}):(state.recapStudioTeam||{})},byUid=new Map(),nameOwners=new Map();
-  Object.keys(teams).forEach(function(teamKey){Object.entries((teams[teamKey]||{}).roster||{}).forEach(function(pair){const uid=pair[0],r=pair[1]||{},intervals=recapStudioRosterIntervals(r),u=(state.users||{})[uid]||{},name=r.name||u.name||(intervals[0]||{}).name;if(!name||isTestName_(name)||isTestBot(u))return;let entry=byUid.get(uid);if(!entry){const info=(state.memberInfo||{})[name]||{};entry={uid:uid,name:name,role:r.role||u.role||(intervals[0]||{}).role||'',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};byUid.set(uid,entry);}entry.intervals.push.apply(entry.intervals,intervals);});});
+  Object.keys(teams).forEach(function(teamKey){Object.entries((teams[teamKey]||{}).roster||{}).forEach(function(pair){const uid=pair[0],r=pair[1]||{},intervals=recapStudioRosterIntervals(r),u=(state.users||{})[uid]||{},name=r.name||u.name||(intervals[0]||{}).name;if(!name||isTestName_(name)||isRosterExcludedAccount(u))return;let entry=byUid.get(uid);if(!entry){const info=(state.memberInfo||{})[name]||{};entry={uid:uid,name:name,role:r.role||u.role||(intervals[0]||{}).role||'',firstField:firstFieldOf(u)||info.join||'',left:info.left||'',intervals:[]};byUid.set(uid,entry);}entry.intervals.push.apply(entry.intervals,intervals);});});
   /* A new member's explicit first week may precede the historical mirror; never backfill older weeks from today's tree. */
   const period=window.PresenceTeamWeeklyRecap?PresenceTeamWeeklyRecap.previousWeek():null,rootLeader=selection.anchor||(selection.all?leaders.presence:leaders[selectedRoot]||'');
   Object.values(state.users||{}).forEach(function(u){
-    if(!u||!u.uid||u.status!=='active'||isTestBot(u)||isTestName_(u.name)||!rootLeader||!orgIsDescendant(u.name,rootLeader)||byUid.has(u.uid))return;
+    if(!u||!u.uid||u.status!=='active'||isRosterExcludedAccount(u)||isTestName_(u.name)||!rootLeader||!orgIsDescendant(u.name,rootLeader)||byUid.has(u.uid))return;
     if(!selection.all&&Object.keys(leaders).some(function(key){return key!==selectedRoot&&orgIsDescendant(u.name,leaders[key])&&orgIsDescendant(leaders[key],leaders[selectedRoot]||'');}))return;
     const info=(state.memberInfo||{})[u.name]||{},first=firstFieldOf(u)||info.join||'',conflict=Object.entries(state.recapStudioTeams||{}).some(function(pair){return !selection.all&&pair[0]!==selectedRoot&&recapStudioRosterIntervals(((pair[1]||{}).roster||{})[u.uid]).some(function(a){return period&&(a.activeFrom||a.from||'0000')<=period.end&&(a.activeTo||a.to||'9999')>=period.start;});});
     const approvedFirstWeek=!!(period&&/^\d{4}-\d{2}-\d{2}$/.test(first)&&first>=period.start&&first<=period.end&&!conflict);
@@ -5699,7 +5720,7 @@ function renderTLHome(){
   presenceTLWorkspaceUpdateRecap();
   window.PresencePromotionCampaignController?.sync();
 }
-function needsFirstField(u){if(!u)return false;if(typeof isAdminName==='function'&&isAdminName(u.name))return false;if(typeof isTestBot==='function'&&isTestBot(u))return false;if(u.status&&u.status!=='active')return false;return !firstFieldOf(u);}
+function needsFirstField(u){if(!u)return false;if(typeof isAdminName==='function'&&isAdminName(u.name))return false;if(typeof isTestBot==='function'&&isRosterExcludedAccount(u))return false;if(u.status&&u.status!=='active')return false;return !firstFieldOf(u);}
 var _ffCont=null;
 function askFirstField(cb){_ffCont=cb||null;showFirstFieldModal();}
 function maybeAskFirstField(){if(needsFirstField(me)){_ffCont=null;showFirstFieldModal();}}
@@ -5775,7 +5796,7 @@ async function submitSurvey(){
       return;
     }
     state.users[u.uid]=u;
-    if(!isTestBot(u)){
+    if(!isRosterExcludedAccount(u)){
       const gotTok=(TODAY>=SIGNUP_TOKEN_FROM);
       if(gotTok){state.tokens=state.tokens||{};state.tokens[u.name]=(state.tokens[u.name]||0)+1;state.tokenLog=state.tokenLog||[];state.tokenLog.push({name:u.name,t:Date.now(),by:'가입기념',amt:1,gift:true});if(LIVE){DB.set('tokens',state.tokens);DB.set('tokenLog',state.tokenLog);}}
       addNotif(u.uid,{type:'welcome',by:(FOUNDER.name||'Presence')+' AOP',t:Date.now(),read:false,msg:WELCOME_MSG,token:gotTok,popup:true,popupSeen:false});
@@ -5795,7 +5816,7 @@ async function submitSurvey(){
       const marker={t:savedAt,private:true};
       if(LIVE)await DB.update('',{['users/'+me.uid+'/surveys/'+key]:marker,['users/'+me.uid+'/lastLogin']:savedAt,['promotionSurveyResponses/'+me.uid+'/'+key]:rec,['promotionSurveyHistory/'+me.uid+'/'+key+'/'+token]:{...rec,token:token,submittedAt:savedAt},['promotionSurveys/'+me.uid+'/'+key]:doneInvite});
       me.surveys=me.surveys||{};me.surveys[key]=rec;me.lastLogin=savedAt;state.promotionSurveys[me.uid]=state.promotionSurveys[me.uid]||{};state.promotionSurveys[me.uid][key]=doneInvite;state.promotionSurveyResponses[me.uid]=state.promotionSurveyResponses[me.uid]||{};state.promotionSurveyResponses[me.uid][key]=rec;
-      if(ans.firstField&&me.name&&!isTestBot(me)){const _mi=miGet(me.name);_mi.join=ans.firstField;_mi.left=null;if(LIVE)await DB.set('memberInfo/'+nk(me.name),_mi);}
+      if(ans.firstField&&me.name&&!isRosterExcludedAccount(me)){const _mi=miGet(me.name);_mi.join=ans.firstField;_mi.left=null;if(LIVE)await DB.set('memberInfo/'+nk(me.name),_mi);}
     }catch(e){
       console.error('[promotion survey save]',e);surveySubmitInFlight=false;
       if(submitBtn){submitBtn.disabled=false;submitBtn.removeAttribute('aria-busy');submitBtn.textContent='다시 제출하기'}
@@ -5808,14 +5829,14 @@ async function submitSurvey(){
     if(LIVE&&FOUNDER.uid!==me.uid)addNotif(FOUNDER.uid,{type:'promotionSurveyDone',name:me.name,role:me.role,surveyKey:key,t:Date.now(),read:false});
     showPromotionInfo(doneInvite,'completed');toast('승진 설문이 안전하게 저장됐어요 ✅');
   }else{ // 레거시 게이트 호환: 기존 화면이 남아 있어도 저장 후 입장
-    if(isTestBot(me)){me.surveys=me.surveys||{};me.surveys[key]=rec;me.lastLogin=Date.now();surveySubmitInFlight=false;enterApp();toast('테스트봇 — 설문 체험 완료, 입장합니다');return;}
+    if(isRosterExcludedAccount(me)){me.surveys=me.surveys||{};me.surveys[key]=rec;me.lastLogin=Date.now();surveySubmitInFlight=false;enterApp();toast('테스트봇 — 설문 체험 완료, 입장합니다');return;}
     const oldSurvey=me.surveys&&me.surveys[key],savedAt=Date.now();
     try{
       /* 승격 설문과 로그인 시각을 서버에 원자적으로 확정한 뒤에만 앱으로 입장한다.
          저장 전에 화면을 넘기면 느린 네트워크/새로고침에서 설문이 사라져 로그인 루프가 된다. */
       if(LIVE)await DB.update('users/'+me.uid,{['surveys/'+key]:rec,lastLogin:savedAt});
       me.surveys=me.surveys||{};me.surveys[key]=rec;me.lastLogin=savedAt;
-      if(ans.firstField&&me.name&&!isTestBot(me)){const _mi=miGet(me.name);_mi.join=ans.firstField;_mi.left=null;if(LIVE)await DB.set('memberInfo/'+nk(me.name),_mi);}
+      if(ans.firstField&&me.name&&!isRosterExcludedAccount(me)){const _mi=miGet(me.name);_mi.join=ans.firstField;_mi.left=null;if(LIVE)await DB.set('memberInfo/'+nk(me.name),_mi);}
     }catch(e){
       console.error('[promotion survey save]',e);
       if(oldSurvey){me.surveys=me.surveys||{};me.surveys[key]=oldSurvey;}else if(me.surveys)delete me.surveys[key];
@@ -5833,7 +5854,7 @@ async function submitSurvey(){
 function logLogin(){
   // 앱 진입(자동로그인 포함)할 때마다 호출 · 하루 1회만 시트에 방문 기록
   try{
-    if(!me||(typeof isTestBot==='function'&&isTestBot(me)))return;
+    if(!me||(typeof isTestBot==='function'&&isRosterExcludedAccount(me)))return;
     var d=new Date();
     var ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
     var key='visit_'+me.uid+'_'+ds;            // v2 — 프리픽스 변경으로 기존 제한 전부 리셋
@@ -5854,9 +5875,9 @@ function sendSurveyToSheet(user,key,rec){
 
 /* enter / leave */
 var presenceUsageAssetPromise=null,presenceUsageActor='',presenceUsageEpoch=0;
-function presenceUsageTrackable(u){return !!u&&u.status==='active'&&(!(window.__presenceWorkspaceBaseReady||{}).users||!!(state.users||{})[u.uid]&&(state.users[u.uid].status==='active'))&&!isTestBot(u)&&!window.__previewRole&&!(u.uid===FOUNDER.uid&&window.__adminOff);}
-function presenceUsageOwner(u){return !!u&&u.uid===FOUNDER.uid&&u.status==='active'&&isFounder(u);}
-function presenceUsageAssets(){if(window.PresenceAdminUsage)return Promise.resolve();if(presenceUsageAssetPromise)return presenceUsageAssetPromise;presenceUsageAssetPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='assets/presence-admin-usage.js?v=20261122-usage-visits3';el.onload=resolve;el.onerror=()=>{presenceUsageAssetPromise=null;el.remove();reject(Error('usage module unavailable'));};document.head.appendChild(el);});return presenceUsageAssetPromise;}
+function presenceUsageTrackable(u){return !!u&&u.status==='active'&&(!(window.__presenceWorkspaceBaseReady||{}).users||!!(state.users||{})[u.uid]&&(state.users[u.uid].status==='active'))&&!isRosterExcludedAccount(u)&&!window.__previewRole&&!(u.uid===FOUNDER.uid&&window.__adminOff);}
+function presenceUsageOwner(u){return !!u&&isWorkspaceAdmin(u)&&u.status==='active'&&isFounder(u);}
+function presenceUsageAssets(){if(window.PresenceAdminUsage)return Promise.resolve();if(presenceUsageAssetPromise)return presenceUsageAssetPromise;presenceUsageAssetPromise=new Promise((resolve,reject)=>{const el=document.createElement('script');el.src='assets/presence-admin-usage.js?v=20261213-service-admin1';el.onload=resolve;el.onerror=()=>{presenceUsageAssetPromise=null;el.remove();reject(Error('usage module unavailable'));};document.head.appendChild(el);});return presenceUsageAssetPromise;}
 function presenceUsageDispose(){presenceUsageEpoch++;presenceUsageActor='';try{window.PresenceAdminUsage?.stop();const h=document.getElementById('adminUsageRoot');if(h)window.PresenceAdminUsage?.unmount(h);}catch(e){}}
 function presenceUsageTrack(tab){const uid=me&&me.uid,epoch=presenceUsageEpoch;if(!uid||!presenceUsageTrackable(me))return;presenceUsageAssets().then(()=>{if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageTrackable(me))return;if(presenceUsageActor!==uid){window.PresenceAdminUsage.start({actor:me,getActor:()=>me,db:DB,canTrack:presenceUsageTrackable});presenceUsageActor=uid;}window.PresenceAdminUsage.trackFeature(tab);}).catch(()=>{});}
 async function renderPresenceAdminUsage(){const h=document.getElementById('adminUsageRoot'),uid=me&&me.uid,epoch=presenceUsageEpoch;if(!h||!presenceUsageOwner(me)){if(h)h.replaceChildren();return;}h.textContent='이용 현황을 불러오고 있어요…';try{await presenceUsageAssets();if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageOwner(me)||curTab!=='adminusage')return;await new Promise((resolve,reject)=>{let l=document.getElementById('presenceUsageCSS');if(l&&l.sheet){resolve();return;}if(!l){l=document.createElement('link');l.id='presenceUsageCSS';l.rel='stylesheet';l.href='assets/presence-admin-usage.css?v=20261122-usage-visits3';l.onload=resolve;l.onerror=()=>{l.remove();reject(Error('usage styles unavailable'));};document.head.appendChild(l);}else{l.addEventListener('load',resolve,{once:true});l.addEventListener('error',reject,{once:true});}});if(epoch!==presenceUsageEpoch||!me||me.uid!==uid||!presenceUsageOwner(me)||curTab!=='adminusage')return;window.PresenceAdminUsage.mount(h,{actor:me,getActor:()=>me,isAdmin:presenceUsageOwner,db:DB,users:state.users||{},getUsers:()=>state.users||{}});}catch(e){if(me&&me.uid===uid&&presenceUsageOwner(me))h.textContent='이용 현황 연결을 확인해주세요. 다른 기능은 계속 이용할 수 있습니다.';}}
@@ -5868,7 +5889,7 @@ function enterApp(){
   const profitRecapRequested=(location.hash==='#profitrecap'||new URLSearchParams(location.search).get('open')==='profitrecap')&&canProfitRecap(me);
   const recapLabRequested=(location.hash==='#recaplab'||new URLSearchParams(location.search).get('open')==='recaplab')&&canProfitRecap(me);
   const adminUsageRequested=(location.hash==='#adminusage'||new URLSearchParams(location.search).get('open')==='adminusage')&&presenceUsageOwner(me);
-  const recapMaterialsRequested=(location.hash==='#recap'||new URLSearchParams(location.search).get('open')==='recap')&&!!me&&me.status==='active'&&!window.__previewRole&&(me.uid==='admin'&&!window.__adminOff||['umqn54ujf','umqna7jpj'].includes(me.uid)&&isTlHomeUser(me));
+  const recapMaterialsRequested=(location.hash==='#recap'||new URLSearchParams(location.search).get('open')==='recap')&&!!me&&me.status==='active'&&!window.__previewRole&&(isWorkspaceAdmin(me)&&!window.__adminOff||['umqn54ujf','umqna7jpj'].includes(me.uid)&&isTlHomeUser(me));
   presenceRecapMaterialsPendingUid='';
   const setupManagerRequested=new URLSearchParams(location.search).get('open')==='setup-manager'&&typeof canSetupKit==='function'&&canSetupKit(me);
   if(me&&!window.__presenceEntryPass&&!tlFast&&!recapLabRequested&&!profitRecapRequested&&!adminUsageRequested&&!recapMaterialsRequested){let launched=false;try{launched=window.showPresenceEntryLobby&&window.showPresenceEntryLobby()!==false;}catch(e){console.warn('[entry lobby]',e);}if(launched)return;window.__presenceEntryPass=true;}
@@ -5923,7 +5944,7 @@ function enterApp(){
   setTimeout(maybeAskFirstField,1100);setTimeout(maybeDemoFarmGift,1500);
   if(isFounder(me)){showRewardReminder();pullRoster({});renderManagerAdmin();setTimeout(function(){try{reconcileRetiredStatus();}catch(e){}try{reconcileAuthProfiles();}catch(e){}},1600);}
   setTimeout(function(){try{recallOnboardNotifs();}catch(e){}try{onboardNudge();}catch(e){}try{leaderOnboardNudge();}catch(e){}},1400);
-  if(isTestBot(me))setTimeout(()=>toast('👀 관찰(테스트) 모드 · 버튼·이펙트는 모두 체험되지만 기록·집계·로그엔 반영되지 않아요'),700);
+  if(isReadOnlyTestBot(me))setTimeout(()=>toast('👀 관찰(테스트) 모드 · 버튼·이펙트는 모두 체험되지만 기록·집계·로그엔 반영되지 않아요'),700);
 }
 async function reconcileAuthProfiles(){
   if(!LIVE||!me||!isFounder(me)||window.__authProfilesReconciled)return;
@@ -5935,6 +5956,7 @@ async function reconcileAuthProfiles(){
   else window.__authProfileRetryCount=0;
 }
 async function logout(){
+  clearServiceWorkspaceAdmin();
   presenceUsageDispose();weeklyCatchupRecruitingStop();state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   document.body.classList.remove('presence-recap-lab-route');
   window.PresenceTeamWeeklyNotice?.dispose?.();
@@ -5988,7 +6010,7 @@ function rcNorm(uid){
 }
 function rcRec(uid,mk){var m=rcNorm(uid);return m[mk]||null;}
 function rcMonthsAll(){var s={};s[recruitMonth()]=1;s[rcSel]=1;Object.keys(state.recruit||{}).forEach(function(uid){Object.keys(rcNorm(uid)).forEach(function(mk){s[mk]=1;});});return Object.keys(s).sort();}
-function canSeeAllRecruit(u){return isOwnerAccount(u);}   // 개별 데이터 열람: 관리자만 (본인은 항상 자기 것)
+function canSeeAllRecruit(u){return isWorkspaceAdmin(u);}   // 개별 데이터 열람: 관리자만 (본인은 항상 자기 것)
 function rcPct(d,g){g=+g||0;d=+d||0;return g<=0?0:Math.min(100,Math.round(d/g*100));}
 function rcOverall(r){const a=[];if(+r.bk_g>0)a.push(rcPct(r.bk_d,r.bk_g));if(+r.su_g>0)a.push(rcPct(r.su_d,r.su_g));if(+r.st_g>0)a.push(rcPct(r.st_d,r.st_g));return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;}
 function myRecruit(){var r=rcRec(me.uid,rcSel);return r?Object.assign({month:rcSel},r):{month:rcSel,bk_g:0,bk_d:0,su_g:0,su_d:0,st_g:0,st_d:0};}
@@ -6002,7 +6024,7 @@ function rcSave(r){
 function rcAdj(field,d){const r=myRecruit();r[field]=Math.max(0,(+r[field]||0)+d);rcSave(r);}
 function rcGoals(){const r=myRecruit();r.bk_g=Math.max(0,parseInt(document.getElementById('rcg-bk').value,10)||0);r.su_g=Math.max(0,parseInt(document.getElementById('rcg-su').value,10)||0);r.st_g=Math.max(0,parseInt(document.getElementById('rcg-st').value,10)||0);rcSave(r);toast('목표를 저장했어요 🎯');}
 function rcReset(){
-  if(!me||!isOwnerAccount(me))return;
+  if(!me||!isWorkspaceAdmin(me))return;
   var mk=rcSel,mn=parseInt(mk.slice(5,7),10);
   if(!confirm(mn+'월 모든 팀원의 리쿠르팅 기록을 초기화할까요?'))return;
   Object.keys(state.recruit||{}).forEach(function(uid){var map=rcNorm(uid);if(map[mk]){delete map[mk];state.recruit[uid]=map;if(LIVE)DB.set('recruit/'+uid,map);}});
@@ -6031,7 +6053,7 @@ function sheetRecWrite(mk){
 }
 /* 관리자: 선택 달 팀 전체를 시트로 내보내기 */
 function rcExportSheet(){
-  if(!isOwnerAccount(me))return;
+  if(!isWorkspaceAdmin(me))return;
   const url=(typeof effectiveWebhook==='function')?effectiveWebhook():'';
   if(!url||!/script\.google\.com/.test(url)){toast('먼저 구글시트 연동 주소(/exec)를 저장하세요');return;}
   const mk=rcSel,mn=parseInt(mk.slice(5,7),10);
@@ -6126,7 +6148,7 @@ function backupAllToWeb(){
   if(!effectiveWeb()){toast('먼저 웹관리 시트 주소(/exec)를 저장해 주세요');return;}
   const jobs=[];let nSignup=0,nSurvey=0;
   Object.values(state.users||{}).forEach(u=>{
-    if(!u||u.uid==='admin'||isTestBot(u))return;
+    if(!u||u.uid==='admin'||isRosterExcludedAccount(u))return;
     jobs.push({type:'signup',name:u.name,id:u.id,password:'',role:u.role,status:u.status,submittedAt:new Date(u.createdAt||Date.now()).toISOString()});nSignup++;
     const sv=u.surveys||{};
     Object.keys(sv).forEach(key=>{
@@ -6462,7 +6484,7 @@ function saveLinks(){if(!me||!isFounder(me))return;const nl={...(state.links||{}
 function renderRecap(){
   const box=document.getElementById('recapList');if(!box||!me)return;
   if(!prcCanReadRecapMaterials(me)){box.replaceChildren();document.getElementById('profitRecapAdminView')?.replaceChildren();document.getElementById('recapEdit')?.replaceChildren();return;}
-  if(me.uid!=='admin'){box.replaceChildren();document.getElementById('recapEdit')?.replaceChildren();renderProfitRecapAdminView();return;}
+  if(!isWorkspaceAdmin(me)){box.replaceChildren();document.getElementById('recapEdit')?.replaceChildren();renderProfitRecapAdminView();return;}
   const merged={};
   Object.keys(RECAP_SEED).forEach(mk=>{merged[mk]={...RECAP_SEED[mk]};});
   Object.keys(state.recaps||{}).forEach(mk=>{merged[mk]={...(merged[mk]||{}),...state.recaps[mk]};});
@@ -6513,16 +6535,16 @@ function prcMemberEligibleForRecap(person,periodKey){
 function prcRecordsFor(uid){const out=[],teamKey=recapStudioScopedTeam(me),source=prcReadableWeekly(),roster=teamKey?recapStudioEffectiveRoster(teamKey):{};Object.keys(source).forEach(function(pay){const r=(source[pay]||{})[uid],person=teamKey?(roster[uid]||r):(r&&((state.users||{})[r.uid]||r));if(r&&(!teamKey||recapStudioRosterActive(person,pay))&&prcMemberEligibleForRecap(person,pay))out.push(r);});return out.sort(function(a,b){return String(b.payDate||'').localeCompare(String(a.payDate||''));});}
 function prcTLRecapGrant(u){const cfg=tlHomeConfig(u),access=window.PresenceTLWorkspaceAccess,grant=cfg&&access&&access.get(u,cfg);return !!cfg&&cfg.kind==='team'&&!!grant&&grant.teamKey===cfg.teamKey&&grant.capabilities&&grant.capabilities.recap===true&&recapStudioScopedTeam(u)===cfg.teamKey;}
 function prcCanManageRecaps(u){return canManageTeamRecords(u)||prcTLRecapGrant(u);}
-function prcCanReadRecapMaterials(u){return !!u&&u.status==='active'&&!window.__previewRole&&(u.uid==='admin'&&window.__adminOff!==true||['umqn54ujf','umqna7jpj'].includes(u.uid)&&prcTLRecapGrant(u));}
+function prcCanReadRecapMaterials(u){return !!u&&u.status==='active'&&!window.__previewRole&&(isWorkspaceAdmin(u)&&window.__adminOff!==true||['umqn54ujf','umqna7jpj'].includes(u.uid)&&prcTLRecapGrant(u));}
 function presenceRecapMaterialAccessChanged(){if(presenceRecapMaterialsResume())return;if(me&&typeof buildRail==='function')buildRail();presenceTLWorkspaceUpdateRecap();if(curTab==='tlhome')renderTLHome();if(curTab==='recap')renderRecap();if(curTab==='recaplab'){disposePresenceRecapLab();renderPresenceRecapLab();}}
-function prcReadRecapMembers(month){if(!prcCanReadRecapMaterials(me))return [];const pays=prcPayDates(month,month),keys=me.uid==='admin'?['presence','fuse','youngwave']:[recapStudioScopedTeam(me)],byUid={};keys.forEach(function(key){Object.entries((recapStudioTeamSnapshot(key)||{}).roster||{}).forEach(function([uid,entry]){if(pays.some(pay=>recapStudioRosterActive(entry,pay)&&prcMemberEligibleForRecap(entry,pay)))byUid[uid]={...entry,uid,status:'active'};});});return Object.values(byUid).sort(joinSort);}
+function prcReadRecapMembers(month){if(!prcCanReadRecapMaterials(me))return [];const pays=prcPayDates(month,month),keys=isWorkspaceAdmin(me)?['presence','fuse','youngwave']:[recapStudioScopedTeam(me)],byUid={};keys.forEach(function(key){Object.entries((recapStudioTeamSnapshot(key)||{}).roster||{}).forEach(function([uid,entry]){if(pays.some(pay=>recapStudioRosterActive(entry,pay)&&prcMemberEligibleForRecap(entry,pay)))byUid[uid]={...entry,uid,status:'active'};});});return Object.values(byUid).sort(joinSort);}
 let prcMaterialAssetsPromise=null,prcMaterialPreviewGeneration=0;
-function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.resolve(window.PresenceRecapExportScope);if(!prcMaterialAssetsPromise)prcMaterialAssetsPromise=new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-recap-export-scope.js?v=20261123-scope1';script.onload=()=>resolve(window.PresenceRecapExportScope);script.onerror=()=>{prcMaterialAssetsPromise=null;reject(Error('리캡 자료 도구를 불러오지 못했습니다.'));};document.head.appendChild(script);});return prcMaterialAssetsPromise;}
+function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.resolve(window.PresenceRecapExportScope);if(!prcMaterialAssetsPromise)prcMaterialAssetsPromise=new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-recap-export-scope.js?v=20261213-service-admin1';script.onload=()=>resolve(window.PresenceRecapExportScope);script.onerror=()=>{prcMaterialAssetsPromise=null;reject(Error('리캡 자료 도구를 불러오지 못했습니다.'));};document.head.appendChild(script);});return prcMaterialAssetsPromise;}
 async function prcCaptureMaterials(from,to,uid,selection){if(!prcCanReadRecapMaterials(me))throw Error('리캡 자료를 열 수 있는 권한이 없습니다.');if(!prcValidMonth(from)||!prcValidMonth(to)||from>to)throw Error('리캡 기간을 확인해 주세요.');const localPeople=prcRangeMonths(from,to).flatMap(prcReadRecapMembers);if(uid&&!localPeople.some(u=>u.uid===uid))throw Error('우리 팀의 승인된 리캡 대상만 선택할 수 있습니다.');const initialSelection=JSON.stringify(selection?selection():[from,to,uid]),actorUid=me.uid,epoch=window.__recapStudioReadGeneration||0,module=await prcMaterialAssets();if(JSON.stringify(selection?selection():[from,to,uid])!==initialSelection||me?.uid!==actorUid||epoch!==(window.__recapStudioReadGeneration||0)||!prcCanReadRecapMaterials(me))throw Error('계정이나 리캡 권한이 변경되었습니다.');const meta=prcReportPeriodMeta(from,to),api={actor:()=>me,get:p=>DB.get(p),generation:()=>window.__recapStudioReadGeneration||0,selection:selection||(()=>[from,to,uid]),localAllowed:prcCanReadRecapMaterials,eligible:prcMemberEligibleForRecap,week:prcWeekInfo,payType:prcPayTypeOf,resubmits:prcResubmitTotal,rejectRate:prcRejectRate,finalize:prcFinalizeSalesTotals,sortPeople:joinSort};return module.create(api).capture({from,to,uid:uid||'',meta});}
 function prcMaterialSlice(data,uid){if(!uid)return data;const rows=data.rows.filter(r=>r.uid===uid),pays=data.pays,records=rows.flatMap(r=>r.records.filter(Boolean)),weeklySales=pays.map((_,i)=>rows.reduce((n,r)=>n+(r.weekly[i]||0),0)),weeklyRejects=pays.map((_,i)=>rows.reduce((n,r)=>{const record=r.records[i];return n+(record?Math.max(0,prcRejectTotal(record)-prcResubmitTotal(record)):0);},0)),weeklyIncome=pays.map((_,i)=>rows.reduce((n,r)=>n+Number((r.records[i]||{}).netPayment||0),0));return {...data,rows,records,totals:prcRowTotals(rows,pays),weeklySales,weeklyRejects,weeklyIncome};}
 function prcBondDisplay(row){return row.bondKnown===false?'미확인':'₩'+prcFmt(row.bond);}
 async function presenceOpenRecapMaterials(month){if(!prcCanReadRecapMaterials(me))return;prcAdminFrom=prcAdminTo=prcValidMonth(month)||prcLatestPayMonth(TODAY);prcAdminPreset='month';prcAdminScope='team';goTab('recap');}
-function prcEditableUsers(periodKey){const pay=/^\d{4}-\d{2}$/.test(periodKey||'')?periodKey+'-28':prcFriday(periodKey||TODAY),teamKey=recapStudioScopedTeam(me),source=teamKey?recapStudioRosterUsers(teamKey,pay):Object.values(state.users||{});return source.filter(function(u){return u&&u.status==='active'&&(prcTLRecapGrant(me)?(u.uid===me.uid||u.role==='IC'):ri(u.role)>=1)&&!isTestBot(u)&&prcMemberEligibleForRecap(u,periodKey);}).sort(function(a,b){return ri(b.role)-ri(a.role)||String(a.name).localeCompare(String(b.name),'ko');});}
+function prcEditableUsers(periodKey){const pay=/^\d{4}-\d{2}$/.test(periodKey||'')?periodKey+'-28':prcFriday(periodKey||TODAY),teamKey=recapStudioScopedTeam(me),source=teamKey?recapStudioRosterUsers(teamKey,pay):Object.values(state.users||{});return source.filter(function(u){return u&&u.status==='active'&&(prcTLRecapGrant(me)?(u.uid===me.uid||u.role==='IC'):ri(u.role)>=1)&&!isRosterExcludedAccount(u)&&prcMemberEligibleForRecap(u,periodKey);}).sort(function(a,b){return ri(b.role)-ri(a.role)||String(a.name).localeCompare(String(b.name),'ko');});}
 function prcTargetUser(){if(!me)return null;const periodKey=profitRecapPayDate||TODAY;if(!prcCanManageRecaps(me))return prcMemberEligibleForRecap(me,periodKey)?me:null;const users=prcEditableUsers(periodKey),wanted=users.find(function(u){return u.uid===profitRecapTargetUid;}),own=users.find(function(u){return u.uid===me.uid;}),target=wanted||own||users[0]||null;if(target)profitRecapTargetUid=target.uid;return target;}
 function prcSetTargetUid(uid){if(!prcCanManageRecaps(me))return;const target=prcEditableUsers(profitRecapPayDate||TODAY).find(function(u){return u.uid===uid;});if(!target)return;profitRecapTargetUid=target.uid;renderProfitRecap();}
 function prcTargetPickerHTML(target){if(!prcCanManageRecaps(me))return '';const users=prcEditableUsers(profitRecapPayDate||TODAY);return '<div class="prc-target"><div><b>👥 작성·수정할 팀원</b><small>승인된 작성 권한 · 선택한 팀원의 주간 저장값만 변경됩니다</small></div><select id="prcTargetUid" onchange="prcSetTargetUid(this.value)" aria-label="주간 리캡 팀원 선택">'+users.map(function(u){return '<option value="'+esc(u.uid)+'"'+(target&&u.uid===target.uid?' selected':'')+'>'+esc(u.name)+' · '+esc(u.role)+'</option>';}).join('')+'</select></div>';}
@@ -6559,7 +6581,7 @@ function prcPendingRecapMembers(month){
     if(e&&e.date<=through&&saleEntryCountsAsWork(e))worked.add(String(e.name||'').replace(/\s/g,''));
   });
   const eligible=(teamKey?Object.values(byUid):Object.values(state.users||{})).filter(function(u){
-    if(!u||!u.uid||!u.name||(u.status&&u.status!=='active')||isTestBot(u)||isDeparted(u.name)||!prcMemberEligibleForRecap(u,month))return false;
+    if(!u||!u.uid||!u.name||(u.status&&u.status!=='active')||isRosterExcludedAccount(u)||isDeparted(u.name)||!prcMemberEligibleForRecap(u,month))return false;
     const name=String(u.name).replace(/\s/g,'');
     const first=salesFirstFieldDate(u.name);
     return (!first||first<=through)&&worked.has(name);
@@ -6658,7 +6680,7 @@ function recapStudioMirrorAgg(teamKey,from,to,uid){
 }
 function recapStudioPresenceAgg(from,to,uid){const teamKeys=['presence','youngwave','fuse'],parts=teamKeys.map(function(teamKey){return recapStudioMirrorAgg(teamKey,from,to,uid);}).filter(Boolean);if(!parts.length)return undefined;const meta=parts[0].meta,pays=parts[0].pays,byUid={},conflicts=[];parts.forEach(function(part){(part.rows||[]).forEach(function(row){const out=byUid[row.uid]||(byUid[row.uid]={uid:row.uid,name:row.name,role:row.role,fieldDays:0,sales:0,income:0,rejects:0,resubmits:0,rejectRate:0,bond:0,bep:0,weekly:pays.map(function(){return 0;}),records:pays.map(function(){return null;}),savedWeeks:0,hourlyWeeks:0,performanceWeeks:0});out.fieldDays+=Number(row.fieldDays)||0;out.sales+=Number(row.sales)||0;out.income+=Number(row.income)||0;out.rejects+=Number(row.rejects)||0;out.resubmits+=Number(row.resubmits)||0;out.bond=Number(row.bond)||out.bond;out.bep=Number(row.bep)||out.bep;out.hourlyWeeks+=Number(row.hourlyWeeks)||0;out.performanceWeeks+=Number(row.performanceWeeks)||0;(row.weekly||[]).forEach(function(value,i){out.weekly[i]+=Number(value)||0;});(row.records||[]).forEach(function(record,i){if(!record)return;if(out.records[i]&&!recapStudioSameValue(out.records[i],record))conflicts.push({type:'historical-union-duplicate',uid:row.uid,payDate:pays[i]});else out.records[i]=record;});});});let rows=Object.values(byUid).map(function(row){row.savedWeeks=row.records.filter(Boolean).length;row.rejectRate=prcRejectRate(row.rejects,row.resubmits,row.sales);return row;}).sort(joinSort);const records=[];rows.forEach(function(row){row.records.forEach(function(record){if(record)records.push(record);});});const weeklySales=pays.map(function(_,i){return rows.reduce(function(sum,row){return sum+(Number(row.weekly[i])||0);},0);}),weeklyRejects=pays.map(function(_,i){return rows.reduce(function(sum,row){const record=row.records[i];return sum+(record?Math.max(0,prcRejectTotal(record)-prcResubmitTotal(record)):0);},0);}),weeklyIncome=pays.map(function(_,i){return rows.reduce(function(sum,row){return sum+Number((row.records[i]||{}).netPayment||0);},0);}),totals=prcFinalizeSalesTotals({fieldDays:rows.reduce(function(s,r){return s+r.fieldDays;},0),sales:rows.reduce(function(s,r){return s+r.sales;},0),income:rows.reduce(function(s,r){return s+r.income;},0),rejects:rows.reduce(function(s,r){return s+r.rejects;},0),resubmits:rows.reduce(function(s,r){return s+r.resubmits;},0),bond:rows.reduce(function(s,r){return s+r.bond;},0)});const expectedRecords=parts.reduce(function(sum,part){return sum+Number(((part.coverage||{}).expectedRecords)||0);},0),migrationState=state.recapStudioMigration||{},migrationConflicts=Number(((migrationState.status||{}).conflictCount)||0)+Number(((migrationState.status||{}).unresolvedCount)||0),coverage={expectedRecords:expectedRecords,actualRecords:records.length,conflicts:conflicts.length+migrationConflicts};return {meta:meta,records:records,rows:rows,pays:pays,weeklySales:weeklySales,weeklyRejects:weeklyRejects,weeklyIncome:weeklyIncome,period:meta.period,totals:totals,coverage:coverage,migration:recapStudioMigrationView(coverage)};}
 function recapStudioTeamMemberIds(teamKey,pays){const roster=recapStudioEffectiveRoster(teamKey),periods=Array.isArray(pays)&&pays.length?pays:[TODAY];return Object.keys(roster).filter(function(uid){return periods.some(function(pay){return recapStudioRosterActive(roster[uid],pay)&&prcMemberEligibleForRecap(roster[uid],pay);});});}
-function recapStudioAdminPeople(){const people={};Object.keys(state.recapStudioTeams||{}).forEach(function(teamKey){Object.keys((((state.recapStudioTeams||{})[teamKey]||{}).roster)||{}).forEach(function(uid){const entry=state.recapStudioTeams[teamKey].roster[uid]||{},user=(state.users||{})[uid]||{};people[uid]={uid:uid,name:entry.name||user.name||uid,role:entry.role||user.role||'IC',status:user.status||'historical'};});});return Object.values(people).filter(function(u){return !isTestBot(u);}).sort(joinSort);}
+function recapStudioAdminPeople(){const people={};Object.keys(state.recapStudioTeams||{}).forEach(function(teamKey){Object.keys((((state.recapStudioTeams||{})[teamKey]||{}).roster)||{}).forEach(function(uid){const entry=state.recapStudioTeams[teamKey].roster[uid]||{},user=(state.users||{})[uid]||{};people[uid]={uid:uid,name:entry.name||user.name||uid,role:entry.role||user.role||'IC',status:user.status||'historical'};});});return Object.values(people).filter(function(u){return !isRosterExcludedAccount(u);}).sort(joinSort);}
 window.PresenceExecutiveRecapDataAdapter={getSnapshot:function(request){if(!request||!request.actor)return {error:'로그인 정보를 확인해 주세요.'};if(recapStudioIsAdmin(request.actor)){if(state.recapStudioError)return {error:state.recapStudioError};if(!state.recapStudioTeams||!Object.keys(state.recapStudioTeams).length)return undefined;if(request.scope==='person')return recapStudioPresenceAgg(request.range.from,request.range.to,request.personUid||'');if(request.scope==='presence')return recapStudioPresenceAgg(request.range.from,request.range.to,'');if(['fuse','youngwave'].includes(request.scope))return recapStudioMirrorAgg(request.scope,request.range.from,request.range.to,'');return {error:'지원하지 않는 리캡 범위입니다.'};}const teamKey=recapStudioScopedTeam(request.actor);if(!teamKey||teamKey!==request.scope)return {error:'승인된 팀 범위와 요청 범위가 일치하지 않습니다.'};if(state.recapStudioError)return {error:state.recapStudioError};if(!state.recapStudioTeam||state.recapStudioTeamKey!==teamKey)return undefined;return recapStudioMirrorAgg(teamKey,request.range.from,request.range.to,'');}};
 window.recapStudioIsAdmin=recapStudioIsAdmin;window.recapStudioTeamMemberIds=recapStudioTeamMemberIds;window.recapStudioAdminPeople=recapStudioAdminPeople;
 window.recapStudioMirrorAgg=recapStudioMirrorAgg;window.recapStudioTeamAgg=recapStudioMirrorAgg;
@@ -6676,7 +6698,7 @@ async function recapStudioReadPeriodSnapshot(){const values=await Promise.all([D
 function recapStudioPeriodAdmin(){if(!LIVE||!me||me.status!=='active'||!isFounder(me)||window.__previewRole||window.__adminOff)throw new Error('관리자만 기간 배정 인덱스를 생성할 수 있습니다.');return me.uid;}
 window.recapStudioPeriodPreflight=async function(months){const actorUid=recapStudioPeriodAdmin(),epoch=window.__recapStudioPeriodEpoch||0;if(!window.PresenceRecapAssignmentPeriods)throw new Error('기간 점검 도구를 불러오지 못했습니다.');const snapshot=await recapStudioReadPeriodSnapshot();if(recapStudioPeriodAdmin()!==actorUid||(window.__recapStudioPeriodEpoch||0)!==epoch)throw new Error('계정이 변경되었습니다.');const result=PresenceRecapAssignmentPeriods.plan(snapshot,{months:months});result.planHash=recapStudioHashValue({configHash:result.configHash,months:result.months,patch:result.patch});return result;};
 window.recapStudioSyncPeriodAssignments=async function(review){const actorUid=recapStudioPeriodAdmin(),epoch=window.__recapStudioPeriodEpoch||0;if(!review||review.blocked||!review.planHash)throw new Error('누락 배정을 먼저 점검해 주세요.');const first=await window.recapStudioPeriodPreflight(review.months);if(first.blocked||first.configHash!==review.configHash||first.planHash!==review.planHash)throw new Error('배정 또는 점검 결과가 변경되었습니다. 다시 점검해 주세요.');if(!first.missing.length)return Object.assign({},first,{written:0});const runId='periods_'+Date.now()+'_'+Math.random().toString(36).slice(2,8);let lease=null;try{lease=await recapStudioAcquireLease(first,runId,Date.now());const locked=await window.recapStudioPeriodPreflight(review.months);if(recapStudioPeriodAdmin()!==actorUid||(window.__recapStudioPeriodEpoch||0)!==epoch||locked.blocked||locked.configHash!==review.configHash||locked.planHash!==review.planHash)throw new Error('잠금 이후 배정이 변경되었습니다. 다시 점검해 주세요.');const patch=Object.assign({},locked.patch);if(Object.keys(patch).some(path=>!/^recapStudioAssignments\/(byPay|byMonth)\//.test(path)))throw new Error('기간 인덱스 이외의 변경은 허용되지 않습니다.');patch[RECAP_STUDIO_MIGRATION_PATH+'/audit/'+runId]={action:'sync-period-indices',actorUid:actorUid,leaseId:lease.leaseId,startedAt:Date.now(),completedAt:Date.now(),state:'complete',configHash:locked.configHash,desiredHash:locked.planHash,counts:{writes:locked.missing.length,financialWrites:0},conflictCount:0,unresolvedCount:0,months:locked.months};await recapStudioRenewLease(lease);if(recapStudioPeriodAdmin()!==actorUid||(window.__recapStudioPeriodEpoch||0)!==epoch)throw new Error('계정이 변경되었습니다.');await DB.update(null,patch);if(recapStudioPeriodAdmin()!==actorUid||(window.__recapStudioPeriodEpoch||0)!==epoch)throw new Error('계정이 변경되었습니다.');const verified=await window.recapStudioPeriodPreflight(review.months);if(verified.blocked||verified.missing.length)throw new Error('생성 결과를 확인하지 못했습니다. 다시 점검해 주세요.');return Object.assign({},verified,{written:locked.missing.length});}finally{await recapStudioReleaseLease(lease);}};
-function prcAdminMembers(uid,pays){const periods=Array.isArray(pays)&&pays.length?pays:[profitRecapPayDate||TODAY],teamKey=recapStudioScopedTeam(me);let all;if(teamKey){const byUid={};periods.forEach(function(pay){recapStudioRosterUsers(teamKey,pay).forEach(function(u){byUid[u.uid]=u;});});all=Object.values(byUid);}else all=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isTestBot(u)&&periods.some(function(pay){return prcMemberEligibleForRecap(u,pay);});});if(uid)return all.filter(function(u){return u.uid===uid;});return all;}
+function prcAdminMembers(uid,pays){const periods=Array.isArray(pays)&&pays.length?pays:[profitRecapPayDate||TODAY],teamKey=recapStudioScopedTeam(me);let all;if(teamKey){const byUid={};periods.forEach(function(pay){recapStudioRosterUsers(teamKey,pay).forEach(function(u){byUid[u.uid]=u;});});all=Object.values(byUid);}else all=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isRosterExcludedAccount(u)&&periods.some(function(pay){return prcMemberEligibleForRecap(u,pay);});});if(uid)return all.filter(function(u){return u.uid===uid;});return all;}
 function prcAdminAgg(from,to,uid){
   const meta=prcReportPeriodMeta(from,to),pays=meta.pays,period=meta.period,records=prcRangeRecords(meta.from||from,meta.to||to,uid),members=prcAdminMembers(uid,pays),recordByUid={};records.forEach(function(r){recordByUid[r.uid]=recordByUid[r.uid]||{};recordByUid[r.uid][r.payDate]=r;});
   let rows=members.map(function(u){const byPay=recordByUid[u.uid]||{},eligiblePays=pays.filter(function(pay){return prcMemberEligibleForRecap(u,pay);}),rr=pays.map(function(p){return prcMemberEligibleForRecap(u,p)?(byPay[p]||null):null;}),saved=rr.filter(Boolean),performance=saved.filter(function(r){return prcPayTypeOf(r)==='performance';}),hourlyWeeks=saved.length-performance.length,performanceWeeks=performance.length,weekStats=pays.map(function(pay){return prcMemberEligibleForRecap(u,pay)?prcWeekSales(u.name,pay):{sales:0,days:0};}),weekly=weekStats.map(function(x){return x.sales;}),span={sales:weekly.reduce(function(s,v){return s+v;},0),days:weekStats.reduce(function(s,x){return s+x.days;},0)},lastPerformance=performance.slice().sort(function(a,b){return String(b.payDate).localeCompare(String(a.payDate));})[0]||{},lastEligibleMonth=eligiblePays.length?eligiblePays[eligiblePays.length-1].slice(0,7):to,rejects=performance.reduce(function(s,r){return s+prcRejectTotal(r);},0),resubmits=performance.reduce(function(s,r){return s+prcResubmitTotal(r);},0),payLabel=hourlyWeeks&&performanceWeeks?('시'+hourlyWeeks+'·성'+performanceWeeks):(hourlyWeeks?('시급 '+hourlyWeeks):(performanceWeeks?('성과 '+performanceWeeks):'—'));return {uid:u.uid,name:u.name||'—',role:u.role||'',fieldDays:span.days,sales:span.sales,income:saved.reduce(function(s,r){return s+Number(r.netPayment||0);},0),rejects:rejects,resubmits:resubmits,rejectRate:prcRejectRate(rejects,resubmits,span.sales),bond:Number(lastPerformance.bondBalance||0),bep:prcBep(lastEligibleMonth,u.uid)||Number(lastPerformance.bep||0),weekly:weekly,records:rr,savedWeeks:saved.length,hourlyWeeks:hourlyWeeks,performanceWeeks:performanceWeeks,payLabel:payLabel};});
@@ -6815,8 +6837,8 @@ async function saveProfitRecap(){
 let presenceRecapLabMount=null,presenceRecapLabLoading=null,presenceRecapLabActor='';
 function disposePresenceRecapLab(){try{presenceRecapLabMount?.dispose();window.PresenceRecapLabOCR?.cancel?.();}catch(e){}presenceRecapLabMount=null;presenceRecapLabActor='';document.getElementById('presenceRecapLabRoot')?.replaceChildren();}
 function presenceRecapLabAssets(){if(presenceRecapLabLoading)return presenceRecapLabLoading;presenceRecapLabLoading=(async function(){if(!document.getElementById('presenceRecapLabStyle')){const l=document.createElement('link');l.id='presenceRecapLabStyle';l.rel='stylesheet';l.href='assets/presence-recap-lab.css?v=20261130-access-download1';document.head.appendChild(l);}if(!document.getElementById('presenceRecapRenewalStyle')){const l=document.createElement('link');l.id='presenceRecapRenewalStyle';l.rel='stylesheet';l.href='assets/presence-recap-renewal.css?v=20261205-recap-fit1';document.head.appendChild(l);}for(const file of ['model','ocr','bridge','']){const version=!file?'20261205-recap-fit1':file==='bridge'?'20261205-recap-confirm1':'20261122-bond-proof2',name='assets/presence-recap-lab'+(file?'-'+file:'')+'.js?v='+version;await new Promise(function(resolve,reject){const s=document.createElement('script');s.src=name;s.onload=resolve;s.onerror=()=>reject(Error('리캡센터를 불러오지 못했어요. 다시 시도해 주세요.'));document.head.appendChild(s);});}})().catch(function(e){presenceRecapLabLoading=null;throw e;});return presenceRecapLabLoading;}
-async function renderPresenceRecapLab(){const root=document.getElementById('presenceRecapLabRoot');if(!root||!me||!canProfitRecap(me))return;const actorUid=me.uid;if(presenceRecapLabMount&&presenceRecapLabActor!==actorUid)disposePresenceRecapLab();if(presenceRecapLabMount)return;root.textContent='리캡센터를 연결하고 있어요…';try{await presenceRecapLabAssets();if(!me||me.uid!==actorUid||curTab!=='recaplab')return;const requestedMonth=new URLSearchParams(location.search).get('month'),month=/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth||'')?requestedMonth:(profitRecapPayDate||TODAY).slice(0,7);let labSelectionMonth=month,readSession=null,readPeople=null,labReadEpoch=0;const api={actor:()=>me,month,today:()=>TODAY,admin:()=>isFounder(me),prepareRead:async m=>{labSelectionMonth=m;const ticket=++labReadEpoch;if(!prcCanReadRecapMaterials(me)){readSession=null;readPeople=null;return null;}const session=await prcCaptureMaterials(m,m,'',()=>labSelectionMonth),data=await session.readData();session.sync();if(ticket!==labReadEpoch||labSelectionMonth!==m||me?.uid!==actorUid)throw Error('조회 월이나 계정이 변경되었습니다.');readSession=session;readPeople=session.people;return {session,data,month:m};},readWeek:(u,w,context)=>{if(!context||context.month!==labSelectionMonth)throw Error('팀 자료를 다시 불러와 주세요.');context.session.sync();const index=context.data.pays.indexOf(w.payDate),row=context.data.rows.find(r=>r.uid===u.uid);if(index<0||!context.session.people.some(p=>p.uid===u.uid&&p.teamPays[w.payDate]))throw Error('우리 팀의 승인된 주간 자료가 없습니다.');return row?.records[index]||null;},validateRead:async context=>{if(context?.session)await context.session.assertFresh();},canExport:()=>prcCanReadRecapMaterials(me),exportLabel:()=>me?.uid==='admin'?'Presence 전체':recapStudioScopedTeam(me)==='fuse'?'FUSE 우리 팀':'YOUNG WAVE 우리 팀',viewRecap:m=>presenceOpenRecapMaterials(m),downloadRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth}),prepareRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth,prepareOnly:true}),members:m=>prcCanReadRecapMaterials(me)?(readPeople||prcReadRecapMembers(m||month)):[me],get:p=>DB.get(p),tx:(p,fn)=>DB.tx(p,fn),assignment:(uid,pay,m,req)=>recapStudioResolveAssignment(uid,pay,m,req),canWrite:u=>!!u&&(u.uid===me.uid&&me.status==='active'||me.uid==='admin'&&me.status==='active'||prcTLRecapGrant(me)&&u.role==='IC'),eligible:(u,pay)=>prcMemberEligibleForRecap(u,pay)&&(!firstFieldOf(u)||prcWeekInfo(pay).ed>=firstFieldOf(u)),verifyWrite:async(u,pay)=>{if(u.uid!==me.uid&&prcTLRecapGrant(me)){const ok=await window.PresenceTLWorkspaceAccess.canWriteTLRecapTarget(u.uid,pay);if(!ok)throw Error('이 팀원의 저장 권한이 없어요。');}},summary:(u,w,r,context)=>{const sourceRow=context?.data.rows.find(x=>x.uid===u.uid),weekIndex=context?.data.pays.indexOf(w.payDate),stats=sourceRow?{sales:sourceRow.weekly[weekIndex]||0,days:sourceRow.weeklyFieldDays[weekIndex]||0}:context?{sales:0,days:0}:prcWeekSales(u.name,w.payDate),daily=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&x.date>=w.activityFrom&&x.date<=w.activityTo),allNA=!context&&new Set(daily.filter(x=>x.na||x.rally).map(x=>x.date)).size===7,policy=window.PresenceRecapLabModel.weekBondPolicy(w.payDate),rate=policy.rateBps,netReject=r?Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r)):null;return {sales:stats.sales,fieldDays:stats.days,allNA,estimateCents:rate==null||netReject==null?null:Math.round(Math.max(0,stats.sales-netReject)*110000*(1-rate/10000)*100),estimateLabel:'참고 생산성 · 본드 차감 후',estimateNote:rate==null?'기준 변경 주 · 일별 확인 필요':'건당 110,000원 참고 · 실제 입금과 별도'};},back:()=>{const q=new URL(location.href);q.searchParams.delete('open');q.hash='sale';history.replaceState(null,'',q.pathname+q.search+q.hash);goTab('sale');},invalidate:()=>window.PresenceExecutiveRecap?.invalidate?.(),remember:v=>{if(v.month)labSelectionMonth=v.month;if(v.uid)profitRecapTargetUid=v.uid;if(v.month){const dates=prcPayDates(v.month,v.month).filter(p=>p<=TODAY);if(dates.length)profitRecapPayDate=dates[dates.length-1];}const q=new URL(location.href);if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v.month||''))q.searchParams.set('month',v.month);q.searchParams.set('open','recaplab');history.replaceState(null,'',q.pathname+q.search+q.hash);},downloadBondRanking:data=>presenceDownloadBondRanking(data),ranking:month=>presenceRecapBondRanking(month),rankingPeople:()=>isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isTestBot(u)):[me],firstField:u=>firstFieldOf(u),stats:(u,from,to)=>{if(!(window.__presenceWorkspaceBaseReady||{}).sales)return null;return prcSalesBetween(u.name,from,to);}};presenceRecapLabActor=actorUid;const labEnv=typeof window.__presenceRenewalLabFixture==='function'?window.__presenceRenewalLabFixture(api):window.PresenceRecapLabBridge.create(api);if(profitRecapTargetUid&&prcCanManageRecaps(me))labEnv.onTargetChange(profitRecapTargetUid);presenceRecapLabMount=window.PresenceRecapLab.mount(root,labEnv);}catch(e){root.textContent=e.message||'리캡센터를 불러오지 못했습니다.';}}
-async function presenceRecapBondRanking(recapMonth,onlyUid){await presenceRecapLabAssets();const M=window.PresenceRecapLabModel,p=recapMonth.split('-').map(Number),targetMonth=new Date(Date.UTC(p[0],p[1]-5,1)).toISOString().slice(0,7),weeks=M.monthWeeks(targetMonth),period={from:weeks[0].activityFrom,to:weeks[weeks.length-1].activityTo};if(!(window.__presenceWorkspaceBaseReady||{}).sales)throw Error('필드 기록을 불러온 뒤 다시 확인해 주세요.');const people=isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isTestBot(u)&&(!onlyUid||u.uid===onlyUid)):[me],items=[];for(const u of people){const first=firstFieldOf(u),actualDates=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&saleEntryCountsAsWork(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')).map(x=>x.date).sort(),earliestConfirmedFieldDate=actualDates[0]||null;const stats=prcSalesBetween(u.name,period.from,period.to);if(stats.days<=0)continue;const bond=await DB.get('recapStudioBonds/'+u.uid+'/'+targetMonth);if(!bond)continue;items.push({uid:u.uid,name:u.name,firstField:first||null,earliestConfirmedFieldDate,activityPeriodEnd:period.to,fieldDays:stats.days,sales:stats.sales,bond});}const selectedEnd=new Date(Date.UTC(+recapMonth.slice(0,4),+recapMonth.slice(5,7),0)).toISOString().slice(0,10),asOf=TODAY<selectedEnd?TODAY:selectedEnd;return Object.assign(M.buildBondRanking({recapMonth,asOf,people:items}),{period,asOf});}
+async function renderPresenceRecapLab(){const root=document.getElementById('presenceRecapLabRoot');if(!root||!me||!canProfitRecap(me))return;const actorUid=me.uid;if(presenceRecapLabMount&&presenceRecapLabActor!==actorUid)disposePresenceRecapLab();if(presenceRecapLabMount)return;root.textContent='리캡센터를 연결하고 있어요…';try{await presenceRecapLabAssets();if(!me||me.uid!==actorUid||curTab!=='recaplab')return;const requestedMonth=new URLSearchParams(location.search).get('month'),month=/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth||'')?requestedMonth:(profitRecapPayDate||TODAY).slice(0,7);let labSelectionMonth=month,readSession=null,readPeople=null,labReadEpoch=0;const api={actor:()=>me,month,today:()=>TODAY,admin:()=>isFounder(me),prepareRead:async m=>{labSelectionMonth=m;const ticket=++labReadEpoch;if(!prcCanReadRecapMaterials(me)){readSession=null;readPeople=null;return null;}const session=await prcCaptureMaterials(m,m,'',()=>labSelectionMonth),data=await session.readData();session.sync();if(ticket!==labReadEpoch||labSelectionMonth!==m||me?.uid!==actorUid)throw Error('조회 월이나 계정이 변경되었습니다.');readSession=session;readPeople=session.people;return {session,data,month:m};},readWeek:(u,w,context)=>{if(!context||context.month!==labSelectionMonth)throw Error('팀 자료를 다시 불러와 주세요.');context.session.sync();const index=context.data.pays.indexOf(w.payDate),row=context.data.rows.find(r=>r.uid===u.uid);if(index<0||!context.session.people.some(p=>p.uid===u.uid&&p.teamPays[w.payDate]))throw Error('우리 팀의 승인된 주간 자료가 없습니다.');return row?.records[index]||null;},validateRead:async context=>{if(context?.session)await context.session.assertFresh();},canExport:()=>prcCanReadRecapMaterials(me),exportLabel:()=>isWorkspaceAdmin(me)?'Presence 전체':recapStudioScopedTeam(me)==='fuse'?'FUSE 우리 팀':'YOUNG WAVE 우리 팀',viewRecap:m=>presenceOpenRecapMaterials(m),downloadRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth}),prepareRecap:m=>exportProfitRecapPpt('team','lab',{month:m,selection:()=>labSelectionMonth,prepareOnly:true}),members:m=>prcCanReadRecapMaterials(me)?(readPeople||prcReadRecapMembers(m||month)):[me],get:p=>DB.get(p),tx:(p,fn)=>DB.tx(p,fn),assignment:(uid,pay,m,req)=>recapStudioResolveAssignment(uid,pay,m,req),canWrite:u=>!!u&&(u.uid===me.uid&&me.status==='active'||isWorkspaceAdmin(me)&&me.status==='active'||prcTLRecapGrant(me)&&u.role==='IC'),eligible:(u,pay)=>prcMemberEligibleForRecap(u,pay)&&(!firstFieldOf(u)||prcWeekInfo(pay).ed>=firstFieldOf(u)),verifyWrite:async(u,pay)=>{if(u.uid!==me.uid&&prcTLRecapGrant(me)){const ok=await window.PresenceTLWorkspaceAccess.canWriteTLRecapTarget(u.uid,pay);if(!ok)throw Error('이 팀원의 저장 권한이 없어요。');}},summary:(u,w,r,context)=>{const sourceRow=context?.data.rows.find(x=>x.uid===u.uid),weekIndex=context?.data.pays.indexOf(w.payDate),stats=sourceRow?{sales:sourceRow.weekly[weekIndex]||0,days:sourceRow.weeklyFieldDays[weekIndex]||0}:context?{sales:0,days:0}:prcWeekSales(u.name,w.payDate),daily=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&x.date>=w.activityFrom&&x.date<=w.activityTo),allNA=!context&&new Set(daily.filter(x=>x.na||x.rally).map(x=>x.date)).size===7,policy=window.PresenceRecapLabModel.weekBondPolicy(w.payDate),rate=policy.rateBps,netReject=r?Math.max(0,prcRejectTotal(r)-prcResubmitTotal(r)):null;return {sales:stats.sales,fieldDays:stats.days,allNA,estimateCents:rate==null||netReject==null?null:Math.round(Math.max(0,stats.sales-netReject)*110000*(1-rate/10000)*100),estimateLabel:'참고 생산성 · 본드 차감 후',estimateNote:rate==null?'기준 변경 주 · 일별 확인 필요':'건당 110,000원 참고 · 실제 입금과 별도'};},back:()=>{const q=new URL(location.href);q.searchParams.delete('open');q.hash='sale';history.replaceState(null,'',q.pathname+q.search+q.hash);goTab('sale');},invalidate:()=>window.PresenceExecutiveRecap?.invalidate?.(),remember:v=>{if(v.month)labSelectionMonth=v.month;if(v.uid)profitRecapTargetUid=v.uid;if(v.month){const dates=prcPayDates(v.month,v.month).filter(p=>p<=TODAY);if(dates.length)profitRecapPayDate=dates[dates.length-1];}const q=new URL(location.href);if(/^\d{4}-(0[1-9]|1[0-2])$/.test(v.month||''))q.searchParams.set('month',v.month);q.searchParams.set('open','recaplab');history.replaceState(null,'',q.pathname+q.search+q.hash);},downloadBondRanking:data=>presenceDownloadBondRanking(data),ranking:month=>presenceRecapBondRanking(month),rankingPeople:()=>isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isRosterExcludedAccount(u)):[me],firstField:u=>firstFieldOf(u),stats:(u,from,to)=>{if(!(window.__presenceWorkspaceBaseReady||{}).sales)return null;return prcSalesBetween(u.name,from,to);}};presenceRecapLabActor=actorUid;const labEnv=typeof window.__presenceRenewalLabFixture==='function'?window.__presenceRenewalLabFixture(api):window.PresenceRecapLabBridge.create(api);if(profitRecapTargetUid&&prcCanManageRecaps(me))labEnv.onTargetChange(profitRecapTargetUid);presenceRecapLabMount=window.PresenceRecapLab.mount(root,labEnv);}catch(e){root.textContent=e.message||'리캡센터를 불러오지 못했습니다.';}}
+async function presenceRecapBondRanking(recapMonth,onlyUid){await presenceRecapLabAssets();const M=window.PresenceRecapLabModel,p=recapMonth.split('-').map(Number),targetMonth=new Date(Date.UTC(p[0],p[1]-5,1)).toISOString().slice(0,7),weeks=M.monthWeeks(targetMonth),period={from:weeks[0].activityFrom,to:weeks[weeks.length-1].activityTo};if(!(window.__presenceWorkspaceBaseReady||{}).sales)throw Error('필드 기록을 불러온 뒤 다시 확인해 주세요.');const people=isFounder(me)?Object.values(state.users||{}).filter(u=>u&&u.status==='active'&&!isRosterExcludedAccount(u)&&(!onlyUid||u.uid===onlyUid)):[me],items=[];for(const u of people){const first=firstFieldOf(u),actualDates=Object.values(state.sales||{}).filter(x=>x&&x.name===u.name&&saleEntryCountsAsWork(x)&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')).map(x=>x.date).sort(),earliestConfirmedFieldDate=actualDates[0]||null;const stats=prcSalesBetween(u.name,period.from,period.to);if(stats.days<=0)continue;const bond=await DB.get('recapStudioBonds/'+u.uid+'/'+targetMonth);if(!bond)continue;items.push({uid:u.uid,name:u.name,firstField:first||null,earliestConfirmedFieldDate,activityPeriodEnd:period.to,fieldDays:stats.days,sales:stats.sales,bond});}const selectedEnd=new Date(Date.UTC(+recapMonth.slice(0,4),+recapMonth.slice(5,7),0)).toISOString().slice(0,10),asOf=TODAY<selectedEnd?TODAY:selectedEnd;return Object.assign(M.buildBondRanking({recapMonth,asOf,people:items}),{period,asOf});}
 function presenceRecapBondPpt(pptx,ranking,page){if(!ranking.rows.length)return;for(let start=0;start<ranking.rows.length;start+=8){const slide=pptx.addSlide();slide.background={color:'F5FBF8'};prcPptHeader(slide,pptx,'보증금 현황','잔여 본드 현황 · '+ranking.targetMonth,'확인 '+ranking.asOf+' · 필드 '+ranking.period.from+' ~ '+ranking.period.to+' · 원본 잔액 기준',page++);const rows=ranking.rows.slice(start,start+8);rows.forEach((r,i)=>{const y=2.05+i*.52,color=r.paidDate?'64748B':r.balanceCents>0?'087F5B':'B42338';slide.addShape(pptx.ShapeType.roundRect,{x:.9,y,w:11.4,h:.44,rectRadius:.05,fill:{color:'FFFFFF'},line:{color:'D7E6DE',pt:.6}});prcPptText(slide,pptx,String(start+i+1),1.06,y+.1,.4,.2,11,color,true);prcPptText(slide,pptx,r.name,1.65,y+.1,2,.2,12,'123B36',true);prcPptText(slide,pptx,r.fieldDays+'일 · '+r.sales+'건 · AVG '+(r.sales/r.fieldDays).toFixed(2),3.9,y+.1,3.2,.2,10,'435D57');prcPptText(slide,pptx,window.PresenceRecapLabModel.formatMoneyCents(r.balanceCents),7.1,y+.08,2.9,.25,14,color,true,'right');prcPptText(slide,pptx,r.paidDate?'지급완료':r.balanceCents>0?'잔액 있음':'잔액 부족',10.3,y+.1,1.7,.2,10,color,true,'right');});}}
 
 function presenceDownloadBondRanking(data){if(!data||!data.rows?.length){toast('이 기간에 확인할 본드 자료가 없습니다');return;}const fmt=window.PresenceRecapLabModel.formatMoneyCents,rows=data.rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+r.fieldDays+'</td><td>'+r.sales+'</td><td>'+(r.sales/r.fieldDays).toFixed(2)+'</td><td class="'+(r.paidDate?'paid':r.balanceCents>0?'positive':'negative')+'">'+esc(fmt(r.balanceCents))+'</td><td>'+esc(r.paidDate?'지급완료':r.balanceCents>0?'잔액 있음':'잔액 부족')+'</td><td>'+esc(r.asOfDate||'기준일 미기재')+'</td></tr>').join('');const html='<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Presence 보증금 현황</title><style>body{font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#123b36;background:#f5fbf8;padding:32px;max-width:1100px;margin:auto}h1{font-size:28px}table{width:100%;border-collapse:collapse;background:white}th,td{padding:12px;border-bottom:1px solid #d8e7de;text-align:left;font-variant-numeric:tabular-nums}.positive{color:#087f5b;font-weight:700}.negative{color:#b42338;font-weight:700}.paid{color:#526c65}caption{text-align:left;margin:16px 0}@media print{body{padding:0}table{font-size:12px}}@media(max-width:700px){body{padding:16px}.table{overflow:auto}}</style><h1>보증금 현황 · '+esc(data.targetMonth)+'</h1><p>확인 기준 '+esc(data.asOf)+' · 필드 '+esc(data.period?.from||'')+' ~ '+esc(data.period?.to||'')+'</p><div class="table"><table><thead><tr><th>순위</th><th>팀원</th><th>필드일수</th><th>세일즈</th><th>AVG</th><th>원본 잔액</th><th>상태</th><th>원본 기준일</th></tr></thead><tbody>'+rows+'</tbody></table></div></html>';const blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Presence_보증금현황_'+data.targetMonth+'.html';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
@@ -7138,7 +7160,7 @@ function syncCallbackProfile(u){if(!u||!u.uid||!LIVE)return;DB.set('callbackProf
 function subCbjournal(){
   if(!LIVE||!me)return;
   if(window._cbSubMine!==me.uid){window._cbSubMine=me.uid;DB.on('cbjournal/'+me.uid,v=>{state.cbMine=v||{};if(curTab==='cbjournal')renderCbBoard();});}
-  if(isOwnerAccount(me)){
+  if(isWorkspaceAdmin(me)){
     state.cbAll=state.cbAll||{};
     // ① 루트 전체 구독 (권한 열려 있으면 한 번에 전원 로드)
     if(window._cbSubAll!=='1'){window._cbSubAll='1';DB.on('cbjournal',v=>{ if(v&&typeof v==='object')state.cbAll=Object.assign(state.cbAll||{},v); if(curTab==='cbjournal')renderCbBoard(); });}
@@ -7148,7 +7170,7 @@ function subCbjournal(){
 }
 /* 팀원 uid별 콜백싯 개별 구독 — 루트 읽기가 실패해도 확실히 모이도록 */
 function cbSubEachMember(){
-  if(!isOwnerAccount(me)||!LIVE)return;
+  if(!isWorkspaceAdmin(me)||!LIVE)return;
   window._cbSubU=window._cbSubU||{};
   Object.values(state.users||{}).forEach(function(u){
     if(!u||!u.uid||window._cbSubU[u.uid])return;
@@ -7162,7 +7184,7 @@ function cbSubEachMember(){
 }
 /* 수동 새로고침 — 지금 즉시 전체 일지를 다시 긁어옴 */
 function cbRefresh(){
-  if(!isOwnerAccount(me)||!LIVE){renderCbBoard&&renderCbBoard();return;}
+  if(!isWorkspaceAdmin(me)||!LIVE){renderCbBoard&&renderCbBoard();return;}
   toast('🔄 콜백싯 일지 새로고침…');
   cbSubEachMember();
   DB.get('cbjournal').then(function(v){
@@ -7176,7 +7198,7 @@ function cbEmpty(msg){return '<div class="wins-empty"><div class="we-ic">📓</d
 function renderCbjournal(){
   const wrap=document.getElementById('cbBody');if(!wrap||!me)return;
   const intro=document.getElementById('cbIntro');
-  if(intro)intro.innerHTML=isOwnerAccount(me)?'관리자는 <b>모든 팀원</b>의 콜백싯 일지를 볼 수 있어요. 아래에서 팀원을 선택하세요. (팀원끼리는 서로 절대 볼 수 없어요)':'여기 올린 콜백싯과 글은 <b>오직 나만</b> 볼 수 있어요. 매일 일기처럼 콜백싯을 올리고 솔직한 후기·보완점을 남겨보세요.';
+  if(intro)intro.innerHTML=isWorkspaceAdmin(me)?'관리자는 <b>모든 팀원</b>의 콜백싯 일지를 볼 수 있어요. 아래에서 팀원을 선택하세요. (팀원끼리는 서로 절대 볼 수 없어요)':'여기 올린 콜백싯과 글은 <b>오직 나만</b> 볼 수 있어요. 매일 일기처럼 콜백싯을 올리고 솔직한 후기·보완점을 남겨보세요.';
   wrap.innerHTML='<button class="cb-os-link" type="button" onclick="openPersonalCallbackOs()"><div><span>MY FIELD CALLBACK OS</span><b>'+esc(me.name)+'님의 개인 콜백싯 · 리젝노트 자동 연동</b></div><em>내 콜백싯 열기 ↗</em></button><div class="cb-compose"><div class="cb-prev" id="cbPrev"></div><button class="cb-photo" type="button" onclick="document.getElementById(\'cbFiles\').click()">📷 콜백싯 사진 첨부 (최대 2장)</button><input type="file" id="cbFiles" accept="image/*" multiple style="display:none" onchange="onCbFiles(this.files)"/><textarea id="cbText" rows="3" placeholder="오늘 콜백싯 후기 — 잘된 점, 솔직한 피드백, 보완하고 싶은 부분을 적어보세요"></textarea><button class="btn block" onclick="postCb()">📓 오늘 콜백싯 올리기</button></div><div id="cbBoard"></div>';
   renderCbCompose();renderCbBoard();
 }
@@ -7200,19 +7222,19 @@ function onCbFiles(files){const room=2-cbFiles.length;if(room<=0){toast('콜백�
 function rmCbFile(i){cbFiles.splice(i,1);renderCbCompose();}
 function postCb(){
   if(!me)return;
-  if(isTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
+  if(isReadOnlyTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
   const text=(document.getElementById('cbText').value||'').trim();
   if(!cbFiles.length&&!text){toast('콜백싯 사진이나 글을 올려주세요');return;}
   const id='cb_'+Date.now();
   const entry={id,t:Date.now(),text,imgs:cbFiles.slice()};
   state.cbMine=state.cbMine||{};state.cbMine[id]=entry;
-  if(isOwnerAccount(me)){state.cbAll=state.cbAll||{};state.cbAll[me.uid]=state.cbAll[me.uid]||{};state.cbAll[me.uid][id]=entry;}
+  if(isWorkspaceAdmin(me)){state.cbAll=state.cbAll||{};state.cbAll[me.uid]=state.cbAll[me.uid]||{};state.cbAll[me.uid][id]=entry;}
   if(LIVE)DB.set('cbjournal/'+me.uid+'/'+id,entry);
   cbFiles=[];const ta=document.getElementById('cbText');if(ta)ta.value='';
   renderCbjournal();toast('오늘의 콜백싯을 올렸어요 📓');
 }
 function delCb(uid,id){
-  if(!me)return;const own=uid===me.uid;if(!own&&!isOwnerAccount(me))return;
+  if(!me)return;const own=uid===me.uid;if(!own&&!isWorkspaceAdmin(me))return;
   if(!confirm('이 콜백싯 기록을 삭제할까요?'))return;
   if(state.cbMine&&own)delete state.cbMine[id];
   if(state.cbAll&&state.cbAll[uid])delete state.cbAll[uid][id];
@@ -7220,7 +7242,7 @@ function delCb(uid,id){
   renderCbBoard();
 }
 function cbCardHTML(e,uid,name,showName){
-  const canDel=(uid===me.uid)||isOwnerAccount(me);
+  const canDel=(uid===me.uid)||isWorkspaceAdmin(me);
   const imgs=(e.imgs||[]).map(src=>'<img class="cb-img" src="'+src+'" onclick="cbZoom(this.src)"/>').join('');
   return '<div class="cb-card">'+(canDel?'<button class="cb-del" onclick="delCb(\''+uid+'\',\''+e.id+'\')">✕</button>':'')+'<div class="cb-meta"><span class="cb-tm">'+cbTime(e.t)+'</span>'+(showName?'<span class="cb-by">'+esc(name)+'</span>':'')+'</div>'+(imgs?'<div class="cb-imgs">'+imgs+'</div>':'')+(e.text?'<div class="cb-text">'+fmtLinks(e.text)+'</div>':'')+'</div>';
 }
@@ -7233,7 +7255,7 @@ function cbEntries(uid,obj,name,showName){
 }
 function renderCbBoard(){
   const el=document.getElementById('cbBoard');if(!el||!me)return;
-  if(isOwnerAccount(me)){cbSubEachMember();
+  if(isWorkspaceAdmin(me)){cbSubEachMember();
     const all=state.cbAll||{};
     const uids=Object.keys(all).filter(u=>all[u]&&Object.keys(all[u]).length);
     const nameOf=u=>(state.users[u]&&state.users[u].name)||(u==='admin'?'관리자':u);
@@ -7270,7 +7292,7 @@ function meetActive(){ return !!(state.meeting&&state.meeting.active); }
 /* 줌은 새 창(탭)으로 열림 */
 function meetOpenZoom(){ var u=meetZoomUrl(); if(!u){toast('줌 링크가 아직 없어요');return false;} window.open(u,'_blank','noopener'); return true; }
 function meetCreate(){
-  if(!isOwnerAccount(me)){toast('관리자만 방을 열 수 있어요');return;}
+  if(!isWorkspaceAdmin(me)){toast('관리자만 방을 열 수 있어요');return;}
   var zoom=meetSavedZoom();
   if(!isZoomLink(zoom)){toast('먼저 아래에 줌 회의 링크를 저장하세요');var el=document.getElementById('meetZoomIn');if(el)el.focus();return;}
   var m={active:true,type:'zoom',zoomUrl:zoom,host:me.name,hostUid:me.uid,t:Date.now(),invites:{},present:{}};
@@ -7278,21 +7300,21 @@ function meetCreate(){
   toast('📹 줌 미팅룸을 열었어요 — 팀원을 초대하세요'); meetJoin();
 }
 function meetEnd(){
-  if(!isOwnerAccount(me))return;
+  if(!isWorkspaceAdmin(me))return;
   if(!confirm('미팅룸을 종료할까요? (모두 나가게 됩니다)'))return;
   if(LIVE)DB.set('meeting',{active:false,t:Date.now()});
   state.meeting={active:false}; meetLeave(); renderMeeting(); toast('미팅룸을 종료했어요');
 }
 function meetInviteAll(){
-  if(!isOwnerAccount(me)||!meetActive())return;
+  if(!isWorkspaceAdmin(me)||!meetActive())return;
   var inv={};
-  Object.values(state.users||{}).forEach(function(u){ if(u&&u.status==='active'&&!isTestBot(u)&&u.uid!==me.uid&&isLeader(u.role))inv[u.uid]=1; });
+  Object.values(state.users||{}).forEach(function(u){ if(u&&u.status==='active'&&!isRosterExcludedAccount(u)&&u.uid!==me.uid&&isLeader(u.role))inv[u.uid]=1; });
   state.meeting.invites=inv; if(LIVE)DB.set('meeting/invites',inv);
   Object.keys(inv).forEach(meetPushNotif);
   toast('🔔 리더 전원에게 초대를 보냈어요'); renderMeeting();
 }
 function meetInvite(uid){
-  if(!isOwnerAccount(me)||!meetActive())return;
+  if(!isWorkspaceAdmin(me)||!meetActive())return;
   state.meeting.invites=state.meeting.invites||{}; state.meeting.invites[uid]=1;
   if(LIVE)DB.set('meeting/invites/'+uid,1);
   meetPushNotif(uid); renderMeeting();
@@ -7328,18 +7350,18 @@ function meetZoomBox(){
   return '<div class="mt-card"><div class="sec-sub">🎥 줌 회의 링크 (관리자)</div><p style="font-size:11.5px;color:var(--faint);line-height:1.6;margin:0 0 9px">줌 <b>개인 회의실(PMI)</b> 링크나 예약 회의의 <b>참가 URL</b>을 붙여넣고 저장하세요. 팀원은 이 링크로 새 창에서 입장해요.<br>예: https://us05web.zoom.us/j/1234567890?pwd=…</p><div style="display:flex;gap:7px"><input id="meetZoomIn" value="'+esc(cur)+'" placeholder="https://zoom.us/j/…" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:var(--fg,#fff);border-radius:8px;padding:8px 10px;font-size:12px"><button class="btn" style="flex:0 0 auto;padding:8px 14px" onclick="meetSaveZoom()">저장</button></div>'+(cur?'<div style="margin-top:8px"><button class="btn ghost" style="padding:6px 12px;font-size:12px" onclick="window.open(meetSavedZoom(),\'_blank\',\'noopener\')">🔗 링크 테스트로 열어보기</button></div>':'')+'</div>';
 }
 function meetSaveZoom(){
-  if(!isOwnerAccount(me))return;
+  if(!isWorkspaceAdmin(me))return;
   var el=document.getElementById('meetZoomIn'),v=(el&&el.value||'').trim();
   if(v&&!isZoomLink(v)){toast('줌 링크(zoom.us …)가 맞는지 확인해주세요');return;}
   state.settings=state.settings||{}; state.settings.zoomUrl=v||null;
   if(LIVE)DB.set('settings/zoomUrl',v||null);
   // 이미 열린 방이면 링크도 갱신
-  if(meetActive()&&isOwnerAccount(me)){ state.meeting.zoomUrl=v||null; if(LIVE)DB.set('meeting/zoomUrl',v||null); }
+  if(meetActive()&&isWorkspaceAdmin(me)){ state.meeting.zoomUrl=v||null; if(LIVE)DB.set('meeting/zoomUrl',v||null); }
   toast(v?'줌 링크를 저장했어요 ✓':'줌 링크를 비웠어요'); renderMeeting();
 }
 function renderMeeting(){
   var box=document.getElementById('meetBody'); if(!box||!me)return;
-  var admin=isOwnerAccount(me), active=meetActive(), m=state.meeting||{}, h='';
+  var admin=isWorkspaceAdmin(me), active=meetActive(), m=state.meeting||{}, h='';
   if(!active){
     h+='<div class="mt-card"><p style="font-size:13px;color:var(--muted);line-height:1.6;margin:0">'+(admin?'아직 열린 미팅룸이 없어요. 줌 링크를 저장한 뒤 방을 열면 팀원을 초대할 수 있어요.':'아직 열린 미팅룸이 없어요. 관리자가 방을 열면 여기에서 줌으로 입장할 수 있어요.')+'</p>';
     if(admin)h+='<div class="mt-actions"><button class="btn" onclick="meetCreate()">📹 줌 미팅룸 열기</button></div>';
@@ -7353,7 +7375,7 @@ function renderMeeting(){
   h+='</div>';
   if(admin){
     h+='<div class="mt-card"><div class="sec-sub">🔔 초대 (관리자)</div><div class="mt-actions"><button class="btn" onclick="meetInviteAll()">🔔 리더 전원 초대</button>'+(meetJoined?'':'<button class="btn ghost" onclick="meetJoin()">내가 입장</button>')+'<button class="btn ghost" onclick="meetEnd()">⛔ 미팅 종료</button></div>';
-    var others=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isTestBot(u)&&u.uid!==me.uid&&isLeader(u.role);});
+    var others=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isRosterExcludedAccount(u)&&u.uid!==me.uid&&isLeader(u.role);});
     if(others.length){ h+='<div style="margin-top:12px;display:flex;flex-direction:column;gap:7px">'+others.map(function(u){
         var invited=m.invites&&m.invites[u.uid], here=m.present&&m.present[u.uid];
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px"><span>'+esc(u.name)+' <small style="color:var(--faint)">· '+esc(u.role)+'</small></span>'+(here?'<span style="font-size:11px;color:var(--green-soft,#8AE05C);font-weight:700">🟢 입장중</span>':'<button class="btn ghost" style="padding:5px 12px;font-size:12px" onclick="meetInvite(\''+u.uid+'\')">'+(invited?'다시 초대':'초대')+'</button>')+'</div>';
@@ -7429,7 +7451,7 @@ function topicFilter(cat,btn){document.querySelectorAll('#topicsBody .tf-chip').
 /* ===== 팀원 연락처 · 관리자/매니저 전용 ===== */
 let teamContactTargetUid='',teamContactDraftPhoto=null,teamContactSearch='',teamContactSaving=false;
 function teamContactUsers(){
-  return Object.values(state.users||{}).filter(function(u){return u&&u.uid&&u.status==='active'&&!(typeof isTestBot==='function'&&isTestBot(u));}).sort(joinSort);
+  return Object.values(state.users||{}).filter(function(u){return u&&u.uid&&u.status==='active'&&!(typeof isTestBot==='function'&&isRosterExcludedAccount(u));}).sort(joinSort);
 }
 function safeTeamContactPhoto(src){
   src=String(src||'').trim();
@@ -7551,7 +7573,7 @@ const TABMETA={
   notice:{e:'📢',l:'공지'},kakao:{e:'💬',l:'카톡'},net:{e:'🤝',l:'네트워킹',c:'net'},act:{e:'🎉',l:'액티비티',c:'act'},wins:{e:'🏆',l:'Wins',c:'wins'},hall:{e:'🏅',l:'명예의 전당'},
   manual:{e:'📖',l:'매뉴얼'},obj:{e:'🛡️',l:'Objection'},training:{e:'🎓',l:'트레이닝 가이드',g:()=>isLeader(me.role)},
   cod:{e:'📕',l:'COD',g:()=>isLeader(me.role)},callback:{e:'📝',l:'콜백싯 작성법'},topics:{e:'🗂️',l:'토픽자료'},petshop:{e:'✦',l:'Avatar'},
-  recap:{e:'📅',l:'리캡',g:()=>typeof prcCanReadRecapMaterials==='function'&&prcCanReadRecapMaterials(me)},calling:{e:'📞',l:'리쿠르팅',g:()=>isLeader(me.role)},leaderhit:{e:'🏅',l:'리더힛 계산기',g:()=>leaderhitVisible()},cbjournal:{e:'📓',l:'콜백싯',g:()=>!!me&&(isOwnerAccount(me)||me.status==='active')},
+  recap:{e:'📅',l:'리캡',g:()=>typeof prcCanReadRecapMaterials==='function'&&prcCanReadRecapMaterials(me)},calling:{e:'📞',l:'리쿠르팅',g:()=>isLeader(me.role)},leaderhit:{e:'🏅',l:'리더힛 계산기',g:()=>leaderhitVisible()},cbjournal:{e:'📓',l:'콜백싯',g:()=>!!me&&(isWorkspaceAdmin(me)||me.status==='active')},
   meeting:{e:'📹',l:'미팅룸',g:()=>isLeader(me.role)},
   field:{e:'🧭',l:'필드도구',g:()=>isFounder(me)},
   sites:{e:'🗺️',l:'사이트 관리',g:()=>isLeader(me.role)||isSectorLeader(me)||isFounder(me)},
@@ -8052,7 +8074,7 @@ const FARM_THANKS='프레젠스 동물농장 식구들을 가장 사랑으로 �
 function sendFarmGift(uid){
   if(!me||!isFounder(me))return;
   const u=state.users[uid];
-  if(!u||isTestBot(u)||isAdminName(u.name)){toast('선물을 보낼 수 있는 팀원 계정이 아니에요');return;}
+  if(!u||isRosterExcludedAccount(u)||isAdminName(u.name)){toast('선물을 보낼 수 있는 팀원 계정이 아니에요');return;}
   if(!confirm(u.name+'님에게 🏆 동물농장 먹이주기 우승 축하 선물(트로피+쿠폰)을 보낼까요?\n\n· 본인 로그인 시 큰 축하 팝업이 떠요\n· 🔔 벨 알림에 트로피와 쿠폰이 남아요\n· 선물 쿠폰은 받은 날부터 2주 이내 유효'))return;
   addNotif(uid,{type:'gift',by:(FOUNDER.name||'Presence')+' OP(진)',t:Date.now(),read:false,expire:Date.now()+GIFT_VALID_MS,msg:'🏆 동물농장 먹이주기 우승 축하해요!\n\n'+FARM_THANKS,popup:true,popupSeen:false,winner:true});
   const ann={id:Date.now().toString(),text:'🏆 동물농장 먹이주기 우승자는 '+u.name+'님! 우리 농장 식구들을 가장 많이 챙겨준 '+u.name+'님께 진심으로 축하를 보내요 🎉🎉',by:(FOUNDER.name||'Presence')+' OP(진)',t:Date.now(),winner:true};
@@ -8068,7 +8090,7 @@ function sendFarmGiftFromSel(){
 }
 function farmGiftPickerHTML(){
   if(!me||!isFounder(me))return '';
-  const opts=Object.values(state.users).filter(u=>u&&u.status==='active'&&!isTestBot(u)&&!isAdminName(u.name)&&!isDeparted(u.name)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')).map(u=>`<option value="${u.uid}">${esc(u.name)} · ${ROLE_LABEL[u.role]||u.role}</option>`).join('');
+  const opts=Object.values(state.users).filter(u=>u&&u.status==='active'&&!isRosterExcludedAccount(u)&&!isAdminName(u.name)&&!isDeparted(u.name)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ko')).map(u=>`<option value="${u.uid}">${esc(u.name)} · ${ROLE_LABEL[u.role]||u.role}</option>`).join('');
   return `<div style="background:var(--card-2);border:1px solid var(--line);border-radius:12px;padding:13px;margin-bottom:14px"><div style="font-weight:800;font-size:13.5px;margin-bottom:5px">🏆 먹이주기 우승 축하 선물 보내기</div><p style="font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:9px">우승자를 고르면 🔔 벨에 <b style="color:var(--green-soft)">트로피+쿠폰</b>이 들어가고, 본인 로그인 때 <b style="color:var(--green-soft)">크게 축하 팝업</b>이 떠요 · 쿠폰 2주 유효</p><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="farmGiftSel" style="flex:1;min-width:150px;background:var(--card);border:1px solid var(--line);color:var(--cream);border-radius:10px;padding:11px;font-size:13.5px"><option value="">— 우승자 선택 —</option>${opts}</select><button onclick="sendFarmGiftFromSel()" style="background:var(--grad);color:#fff;font-weight:800;border:none;border-radius:10px;padding:11px 16px;font-size:13.5px;cursor:pointer;white-space:nowrap">🎁 축하 선물 보내기</button></div></div>`;
 }
 
@@ -8098,7 +8120,7 @@ function sendWaterGift(){
   if(!me||!isFounder(me))return;
   const top=topWaterers();if(!top.length){toast('아직 물 준 사람이 없어요');return;}
   const champ=top[0];
-  if(!champ.uid||champ.uid==='admin'||isTestBot(state.users[champ.uid])){toast('선물을 보낼 수 있는 팀원 계정이 아니에요');return;}
+  if(!champ.uid||champ.uid==='admin'||isRosterExcludedAccount(state.users[champ.uid])){toast('선물을 보낼 수 있는 팀원 계정이 아니에요');return;}
   if(!confirm('이번 챔피언 '+champ.name+'님('+champ.count+'회)에게 깜짝 선물을 지급할까요?\n\n· 본인 로그인 시 축하 공지가 떠요\n· 🔔 벨 알림에서 다시 확인할 수 있어요\n· 선물 쿠폰은 받은 날부터 2주 이내 유효'))return;
   addNotif(champ.uid,{type:'gift',by:(FOUNDER.name||'Presence')+' OP(진)',t:Date.now(),read:false,expire:Date.now()+GIFT_VALID_MS,count:champ.count,msg:WATER_THANKS,popup:true,popupSeen:false});
   const ann={id:Date.now().toString(),text:'🏆 올해의 물주기 챔피언은 '+champ.name+'님! 프레젠스 나무를 가장 아껴준 '+champ.name+'님께 진심으로 축하를 보내요 🎉 ('+champ.count+'회)',by:(FOUNDER.name||'Presence')+' OP(진)',t:Date.now()};
@@ -8132,7 +8154,7 @@ function waterTree(){
     toast('오늘은 이미 물을 줬어요 🌱 (내일 또 와요!)');
     return;
   }
-  const record=()=>{if(isTestBot(me))return;const nw={name:me.name,role:me.role,count:(w?.count||0)+1,last:TODAY,t:Date.now(),firstT:(w&&w.firstT)||Date.now()};state.waters[me.uid]=nw;state.pr++;if(LIVE){DB.set('waters/'+me.uid,nw);DB.set('pr',state.pr)}renderWaterFeed()};
+  const record=()=>{if(isRosterExcludedAccount(me))return;const nw={name:me.name,role:me.role,count:(w?.count||0)+1,last:TODAY,t:Date.now(),firstT:(w&&w.firstT)||Date.now()};state.waters[me.uid]=nw;state.pr++;if(LIVE){DB.set('waters/'+me.uid,nw);DB.set('pr',state.pr)}renderWaterFeed()};
   waterToTree(true);  // 병아리 물뿌리개 → 나무로 물 주기
   if(treeEnded()){
     if(!watered){record();toast('🎄 완성된 트리에 물을 줬어요!')}else toast('✨ 트리가 반짝여요!');
@@ -8449,7 +8471,7 @@ function fedToday(name){
 }
 function buyFeed(){
   if(!me){toast('로그인이 필요해요');return;}
-  if(isTestBot(me)){buyFeedAnim();toast('🌽 (관찰 계정 · 집계엔 반영되지 않아요)');return;}
+  if(isRosterExcludedAccount(me)){buyFeedAnim();toast('🌽 (관찰 계정 · 집계엔 반영되지 않아요)');return;}
   if(fedToday(me.name)){toast('오늘은 이미 먹이를 줬어요 🐔 (먹이는 하루 한 번이에요)');return;}
   if(myTokens()<1){toast('🪙 토큰이 없어요 · 필드에서 결과(1건↑)를 내면 관리자가 그날 토큰을 1개 발행해 줘요 🪙');shakeCoin();return;}
   state.tokens[me.name]=myTokens()-1;
@@ -8537,7 +8559,7 @@ function pdrAdjust(field,delta){
   if(uid!==me.uid&&!isFounder(me)){toast('내 기록만 수정할 수 있어요');return;}
   state.daisoRecruitDaily=state.daisoRecruitDaily||{};state.daisoRecruitDaily[pdrDate]=state.daisoRecruitDaily[pdrDate]||{};
   const r=pdrRecord(pdrDate,uid);r[field]=Math.max(0,r[field]+delta);r.updatedAt=Date.now();r.updatedBy=me.name;state.daisoRecruitDaily[pdrDate][uid]=r;
-  if(LIVE&&!isTestBot(me))DB.set('daisoRecruitDaily/'+pdrDate+'/'+uid,r);
+  if(LIVE&&!isReadOnlyTestBot(me))DB.set('daisoRecruitDaily/'+pdrDate+'/'+uid,r);
   renderRecruitDaily();renderDaisoCompetition();if(field==='recruit'&&delta>0)pdrCelebrateRecruit();toast((field==='starter'?'PR 스타터':field==='showup'?'쇼업':'리쿠르팅')+' '+r[field]+'건 반영');
 }
 function pdrDateHTML(){return '<div class="pdr-date"><button onclick="pdrMove(-1)" aria-label="이전 날짜">‹</button><input type="date" value="'+pdrDate+'" onchange="pdrSetDate(this.value)" aria-label="기록 날짜"><button onclick="pdrMove(1)" aria-label="다음 날짜">›</button><button class="pdr-today" onclick="pdrSetDate(TODAY)">오늘</button></div>';}
@@ -8579,7 +8601,7 @@ function daisoAdjustOwnSale(delta){
 function daisoToggleOwnNA(){if(!me||daisoSaleSaveBusy)return;if(saleBeforeFirstField(me.name,pdrDate)){toast('첫 필드 이전 날짜에는 NA를 기록할 수 없어요');return;}if(pdrDate>TODAY&&pdrDate>saleNAFutureLimit()){toast('NA는 오늘부터 7일 뒤까지만 미리 체크할 수 있어요');return;}daisoEnsureSaleDraft();daisoSaleDraftNA=!daisoSaleDraftNA;if(daisoSaleDraftNA)daisoSaleDraft=0;else daisoSaleDraft=daisoOwnSaleCount(pdrDate);daisoSaleDraftDOM();}
 async function daisoSaveOwnSale(){
   if(!me||daisoSaleSaveBusy)return;if(saleBeforeFirstField(me.name,pdrDate)){toast('첫 필드 이전 날짜에는 기록할 수 없어요');return;}if(!daisoCanSaveOwnSale()){toast('미래 날짜는 7일 이내의 NA만 미리 저장할 수 있어요');return;}
-  if(isTestBot(me)){toast('관찰 계정은 집계에 반영되지 않아요');return;}
+  if(isRosterExcludedAccount(me)){toast('관찰 계정은 집계에 반영되지 않아요');return;}
   daisoEnsureSaleDraft();const date=pdrDate,key=date+'|'+me.name,t=Date.now(),prior=state.sales[key],count=daisoSaleDraft;
   const entry=daisoSaleDraftNA?{name:me.name,role:me.role,date:date,count:0,na:true,checked:true,t:t}:{name:me.name,role:me.role,date:date,count:Math.max(0,+count||0),checked:true,t:t};daisoSaleSaveBusy=true;
   state.sales[key]=entry;renderDaisoCompetition();
@@ -8607,7 +8629,7 @@ function daisoScore(u){const totals=pdrTotals(u.uid,DAISO_FROM,DAISO_UNTIL),lh=d
 const DAISO_AWARD_ID='daiso-competition-2026-08-sonyejin';
 const DAISO_AWARD_ANNOUNCEMENT='다이소 컴페티션 우승자는 바로~ 다이소를 가장 많이 이용했을거 같은 "손예진 리더"입니다. 많이 축하해주세요~';
 let daisoAwardBusy=false;
-function daisoAwardWinnerUser(){return Object.values(state.users||{}).find(function(u){return u&&u.status==='active'&&!isTestBot(u)&&String(u.name||'').replace(/\s/g,'')==='손예진';})||null;}
+function daisoAwardWinnerUser(){return Object.values(state.users||{}).find(function(u){return u&&u.status==='active'&&!isRosterExcludedAccount(u)&&String(u.name||'').replace(/\s/g,'')==='손예진';})||null;}
 function daisoAwardCardHTML(){
   const award=(state.daisoCompetition||{}).award||null,winner=daisoAwardWinnerUser(),done=!!(award&&award.id===DAISO_AWARD_ID&&award.completedAt);
   if(done){const dt=new Date(award.completedAt);return '<section class="dc-award done" aria-label="다이소 컴페티션 우승자"><span class="dc-award-icon">🏆</span><div class="dc-award-copy"><span>DAISO COMPETITION WINNER</span><b>손예진 리더 · 다이소 2만원 상품권</b><small>우승자 알림함에 쿠폰을 지급했고 전 팀원 로그인 공지를 시작했어요.</small></div><div class="dc-award-state">지급·발표 완료<small>'+dt.toLocaleDateString('ko-KR')+'</small></div></section>';}
@@ -8767,7 +8789,7 @@ function renderGb(){
 }
 function toggleGb(){gbOpen=!gbOpen;renderGb();}
 function toggleWf(){wfOpen=!wfOpen;renderWaterFeed();}
-function addGb(){if(!me){toast('로그인이 필요해요');return}const msg=document.getElementById('gbMsg').value.trim();if(!msg){toast('한마디를 입력해 주세요');return}if(isTestBot(me)){document.getElementById('gbMsg').value='';toast('👀 관찰 계정은 기록되지 않아요');return}const g={name:me.name,msg,t:Date.now()};state.gb.push(g);if(LIVE)DB.push('gb',g);notifyMentions(msg,'오늘의 한마디',me.name,{tab:'home'});document.getElementById('gbMsg').value='';renderGb();toast('한마디 남겼어요 🙌')}
+function addGb(){if(!me){toast('로그인이 필요해요');return}const msg=document.getElementById('gbMsg').value.trim();if(!msg){toast('한마디를 입력해 주세요');return}if(isReadOnlyTestBot(me)){document.getElementById('gbMsg').value='';toast('👀 관찰 계정은 기록되지 않아요');return}const g={name:me.name,msg,t:Date.now()};state.gb.push(g);if(LIVE)DB.push('gb',g);notifyMentions(msg,'오늘의 한마디',me.name,{tab:'home'});document.getElementById('gbMsg').value='';renderGb();toast('한마디 남겼어요 🙌')}
 function delGb(i){if(!isFounder(me))return;const s=state.gb.slice().sort((a,b)=>b.t-a.t),t=s[i];if(!confirm('삭제할까요?'))return;state.gb=state.gb.filter(x=>x!==t);if(LIVE)DB.set('gb',state.gb);renderGb()}
 
 /* ============================================================
@@ -8864,7 +8886,7 @@ async function commitSale(){
   const holidaySource=arguments[0];
   if(!me||saleSaveBusy||teamWeeklySaleReadOnly())return;const target=saleTargetUser();if(target&&saleBeforeFirstField(target.name,saleEditDate)){toast('첫 필드 이전 날짜에는 기록할 수 없어요');return;}if(!saleCanSave()){toast(saleEditDate>TODAY?'미래 날짜는 7일 이내의 NA만 미리 저장할 수 있어요':'저장할 수 없는 날짜예요');return;}
   if(!target)return;if(target.uid!==me.uid&&!canManageTeamRecords(me)){toast('다른 팀원의 기록은 관리자 또는 매니저만 수정할 수 있어요');return;}
-  if(isTestBot(target)){saleEditing=false;renderSales();toast('👀 관찰 계정은 집계에 반영되지 않아요 (체험만!)');return;}
+  if(isRosterExcludedAccount(target)){saleEditing=false;renderSales();toast('👀 관찰 계정은 집계에 반영되지 않아요 (체험만!)');return;}
   const date=saleEditDate,key=`${date}|${target.name}`,t=Date.now(),prior=state.sales[key],prevCount=(prior&&!prior.na&&!prior.rally)?(+prior.count||0):0;
   const entry=saleDraftNA?{name:target.name,role:target.role,date,count:0,na:true,checked:true,t}:{name:target.name,role:target.role,date,count:Math.max(0,+saleDraft||0),checked:true,t};
   const holidayActorUid=me.uid,holidayToken=window.PresenceSalesHoliday?.capture({actorUid:me.uid,targetUid:target.uid||target.name,date});let holidaySaved=false,holidaySuccessMessage='';
@@ -8888,7 +8910,7 @@ async function clearSaleRecord(){
   if(!target||target.uid!==me.uid&&!canManageTeamRecords(me))return;
   const key=`${date}|${target.name}`,prior=state.sales[key];
   if(!saleEntryIsRecorded(prior)){toast('이미 미입력인 날짜예요');return;}
-  if(isTestBot(me)||isTestBot(target)){toast('관찰 계정은 실제 기록을 변경하지 않아요');return;}
+  if(isReadOnlyTestBot(me)||isRosterExcludedAccount(target)){toast('관찰 계정은 실제 기록을 변경하지 않아요');return;}
   const label=prior.na?'NA':prior.rally?'랠리':Math.max(0,+prior.count||0)+'건';
   if(!confirm(`${target.name}님 · ${date}\n저장된 ${label} 기록을 체크 해제할까요?\n\n이 날짜만 미입력 빈칸으로 바뀌고 필드일수·세일즈 집계에서 제외됩니다.\n다른 날짜는 유지되며, 필요하면 다시 입력해서 저장할 수 있어요.`))return;
   // A tombstone (not a checked zero) prevents stale sheet imports restoring this day.
@@ -9033,14 +9055,14 @@ function renderPhotoPreview(){const el=document.getElementById('photoPreview');i
 function rmPhotoFile(i){photoFiles.splice(i,1);renderPhotoPreview();}
 function renderGallery(key){const items=state[key];const cm=document.body.classList.contains('can-mod');let h=items.map((it,i)=>`<div class="gcard" id="gcard-${key}-${it.id||('i'+i)}"><div class="ph">${cm?`<button class="del" onclick="delPhoto('${key}',${i})">✕</button>`:''}${galPh(it)}</div><div class="body"><div class="title">${esc(it.title)}</div><div class="by">by ${esc(it.by)}</div></div><div class="cmts">${(it.cmts||[]).map((c,ci)=>`<div class="cmt"><span class="cmt-av" style="background:${avColor(c.by)}">${avInner(c.by)}</span><span class="cmt-tx"><b>${esc(c.by)}</b>${fmtMentions(c.txt)}</span>${cm?`<button class="cmt-del" onclick="delCmt('${key}',${i},${ci})" title="댓글 삭제">✕</button>`:''}</div>`).join('')||'<div class="cmt none">첫 댓글을 남겨보세요</div>'}</div><div class="cmtbox"><input placeholder="댓글 · @이름 으로 태그" onkeydown="if(event.key==='Enter')addCmt('${key}',${i},this)" /><button onclick="addCmt('${key}',${i},this.previousElementSibling)">→</button></div></div>`).join('');h+=`<div class="add-card" onclick="openPhoto('${key}')"><span class="plus">+</span><span class="t">사진 올리기</span></div>`;document.getElementById(gid(key)).innerHTML=h;updateCounts()}
 function openPhoto(key){photoTarget=key;photoFiles=[];document.getElementById('photoTitle').value='';document.getElementById('photoFile').value='';renderPhotoPreview();document.getElementById('photoModalTitle').textContent=key==='net'?'네트워킹 사진 올리기':'액티비티 사진 올리기';openModal('photoModal')}
-function submitPhoto(){if(!me){toast('로그인이 필요해요');return}if(isTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return}const title=document.getElementById('photoTitle').value.trim(),by=me.name;if(!title){toast('제목을 입력해 주세요');return}if(!photoFiles.length){toast('사진을 1장 이상 올려주세요');return}const imgs=photoFiles.slice();const it={title,by,img:imgs[0]||null,imgs,cmts:[]};state[photoTarget].unshift(it);if(LIVE)DB.push(photoTarget,it);photoFiles=[];renderPhotoPreview();renderGallery(photoTarget);closeModal('photoModal');toast(imgs.length>1?`사진 ${imgs.length}장 올라갔어요!`:'올라갔어요!')}
+function submitPhoto(){if(!me){toast('로그인이 필요해요');return}if(isReadOnlyTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return}const title=document.getElementById('photoTitle').value.trim(),by=me.name;if(!title){toast('제목을 입력해 주세요');return}if(!photoFiles.length){toast('사진을 1장 이상 올려주세요');return}const imgs=photoFiles.slice();const it={title,by,img:imgs[0]||null,imgs,cmts:[]};state[photoTarget].unshift(it);if(LIVE)DB.push(photoTarget,it);photoFiles=[];renderPhotoPreview();renderGallery(photoTarget);closeModal('photoModal');toast(imgs.length>1?`사진 ${imgs.length}장 올라갔어요!`:'올라갔어요!')}
 function addCmt(key,i,inp){if(!me){toast('로그인이 필요해요');return}const txt=inp.value.trim();if(!txt)return;const by=me.name;const it=state[key][i];it.cmts=it.cmts||[];it.cmts.push({by,txt});if(!it.id)it.id='g_'+Date.now();if(LIVE)DB.set(key,state[key]);notifyMentions(txt,'댓글',by,{tab:key,gid:it.id});renderGallery(key)}
 function delCmt(key,i,ci){if(!me||!isFounder(me)){toast('관리자만 삭제할 수 있어요');return}const it=state[key]&&state[key][i];if(!it||!it.cmts||!it.cmts[ci])return;if(!confirm('이 댓글을 삭제할까요?'))return;it.cmts.splice(ci,1);if(LIVE)DB.set(key,state[key]);renderGallery(key);toast('댓글을 삭제했어요')}
 function delPhoto(key,i){if(!isFounder(me))return;if(!confirm('삭제할까요?'))return;state[key].splice(i,1);if(LIVE)DB.set(key,state[key]);renderGallery(key)}
 
 /* WINS */
 function renderWins(){const cm=document.body.classList.contains('can-mod');const box=document.getElementById('winsGrid');if(!box)return;const list=state.wins.slice().sort((a,b)=>b.t-a.t);if(!list.length){box.innerHTML='<div class="wins-empty"><div class="we-ic">🏆</div><b>아직 이번 주 Win이 없어요</b><span>가장 먼저 좋은 순간을 공유해 보세요!</span></div>';updateCounts();return;}box.innerHTML=list.map((w,i)=>`<div class="win">${cm?`<button class="del" onclick="delWin(${i})">✕</button>`:''}<div class="who"><span class="av" style="background:${avColor(w.name)}">${avInner(w.name)}</span><span class="nm">${esc(w.name)}</span><span class="t">${ago(w.t)}</span></div><div class="wt">${esc(w.title)}</div>${w.body?`<p>${fmtMentions(w.body)}</p>`:''}</div>`).join('');updateCounts()}
-function addWin(){if(!me){toast('로그인이 필요해요');return}if(isTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return}const title=document.getElementById('winTitle').value.trim(),body=document.getElementById('winBody').value.trim();if(!title){toast('제목을 입력해 주세요');return}const w={name:me.name,title,body,t:Date.now()};state.wins.push(w);if(LIVE)DB.push('wins',w);notifyMentions(title+' '+body,'Wins',me.name,{tab:'wins'});document.getElementById('winTitle').value='';document.getElementById('winBody').value='';renderWins();toast('공유됐어요! 🏆')}
+function addWin(){if(!me){toast('로그인이 필요해요');return}if(isReadOnlyTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return}const title=document.getElementById('winTitle').value.trim(),body=document.getElementById('winBody').value.trim();if(!title){toast('제목을 입력해 주세요');return}const w={name:me.name,title,body,t:Date.now()};state.wins.push(w);if(LIVE)DB.push('wins',w);notifyMentions(title+' '+body,'Wins',me.name,{tab:'wins'});document.getElementById('winTitle').value='';document.getElementById('winBody').value='';renderWins();toast('공유됐어요! 🏆')}
 function delWin(i){if(!isFounder(me))return;const s=state.wins.slice().sort((a,b)=>b.t-a.t),t=s[i];if(!confirm('삭제할까요?'))return;state.wins=state.wins.filter(w=>w!==t);if(LIVE)DB.set('wins',state.wins);renderWins()}
 
 /* MANUAL */
@@ -9438,12 +9460,13 @@ function removeMember(name){
 function deleteMember(name){
   if(!isFounder(me)){toast('관리자만 가능해요');return;}
   name=(name||'').trim();if(!name)return;
+  if(!serviceAdminCanManageAccount(userByName(name)||{name:name}))return;
   if(!confirm('정말 '+name+'님을 삭제하시겠습니까?\n\n· 팀원 명단에서 제외됩니다\n· 가입 계정과 함께 본인이 남긴 콜백싯 일지·댓글·한마디·Wins·물주기·리쿠르팅 기록이 모두 삭제됩니다\n· (다른 사람이 올린 사진 속 모습 등은 남을 수 있어요)\n· 이 작업은 되돌릴 수 없어요')) return;
   const nm=name.replace(/\s/g,'');
   const eq=x=>String(x||'').replace(/\s/g,'')===nm;
   // 1) 가입 계정 + uid 기준 개인 데이터 소거 (콜백싯 일지·리쿠르팅·알림·물주기)
   const uids=[];
-  Object.values(state.users||{}).forEach(u=>{ if(u&&eq(u.name)&&!isTestBot(u))uids.push(u.uid); });
+  Object.values(state.users||{}).forEach(u=>{ if(u&&eq(u.name)&&!isRosterExcludedAccount(u))uids.push(u.uid); });
   uids.forEach(uid=>{
     delete state.users[uid];
     if(state.recruit)delete state.recruit[uid];
@@ -10180,7 +10203,7 @@ function renderSurveyResponses(){
   const active=document.getElementById('survListActive'),departed=document.getElementById('survListDeparted'),legacy=document.getElementById('survList');
   if(!active&&!legacy)return;
   const rowsA=[],rowsD=[];
-  Object.values(state.users).forEach(u=>{if(isTestBot(u))return;Object.keys(u.surveys||{}).forEach(k=>{if(SURVEYS[k]){const rec=surveyRecordFor(u.uid,k)||u.surveys[k];(isDeparted(u.name)?rowsD:rowsA).push({uid:u.uid,name:u.name,role:u.role,key:k,t:rec.t||0,seed:!!rec._seed});}})});
+  Object.values(state.users).forEach(u=>{if(isRosterExcludedAccount(u))return;Object.keys(u.surveys||{}).forEach(k=>{if(SURVEYS[k]){const rec=surveyRecordFor(u.uid,k)||u.surveys[k];(isDeparted(u.name)?rowsD:rowsA).push({uid:u.uid,name:u.name,role:u.role,key:k,t:rec.t||0,seed:!!rec._seed});}})});
   const sf=(a,b)=>b.t-a.t;rowsA.sort(sf);rowsD.sort(sf);
   const row=r=>`<button class="surv-row" onclick="viewSurvey('${r.uid}','${r.key}')"><span class="surv-av" style="background:${avColor(r.name)}">${avInner(r.name)}</span><span class="surv-info"><span class="surv-nm">${esc(r.name)} <span class="surv-role">· ${esc(r.role)}</span></span><span class="surv-meta">${esc(SURVEYS[r.key].title)}${r.seed?' · 데모':(r.t?' · '+new Date(r.t).toLocaleDateString('ko-KR'):'')}</span></span><span class="surv-go">보기 →</span></button>`;
   const total=rowsA.length+rowsD.length;
@@ -10194,11 +10217,11 @@ function renderSurveyResponses(){
     legacy.innerHTML=total?rowsA.concat(rowsD).map(row).join(''):'<div class="empty-row">아직 제출된 설문이 없어요</div>';
   }
 }
-async function approve(uid){const u=state.users[uid];if(!u)return;const old=u.status;u.status='active';renderAdmin();try{if(LIVE)await DB.updateAccount(u,{role:u.role,status:'active'});}catch(e){u.status=old;renderAdmin();console.error('[approve account]',e);toast('승인 저장에 실패했어요. 연결을 확인한 뒤 다시 눌러 주세요');return;}syncCallbackProfile(u);miSetJoin(u.name);syncMemberToSheet(u.name,u.role);renderAdmin();toast(`${u.name}님 가입을 승인했어요 ✓ · 로그인 권한까지 함께 활성화됐어요`)}
-function reject(uid){const u=state.users[uid];if(!u)return;if(!confirm(`${u.name}님을 삭제할까요?`))return;delete state.users[uid];if(LIVE)DB.set('users/'+uid,null);renderAdmin();toast('삭제했어요')}
-async function resetPw(uid){const u=state.users[uid];if(!u)return;const np=prompt(`${u.name}님의 새 임시 비밀번호를 입력하세요 (이 비번을 본인에게 알려주세요)`,'presence'+Math.floor(Math.random()*900+100));if(!np)return;if(np.length<4){toast('4자 이상으로 해주세요');return}u.mustChangePw=true;if(LIVE){await DB.changePassword(u,hash(np));DB.set('users/'+uid+'/mustChangePw',true);}alert(`${u.name}님의 임시 비밀번호는\n\n${np}\n\n입니다. 본인에게 알려주세요.\n(${u.name}님이 처음 로그인하면 새 비밀번호를 직접 설정하게 됩니다.)`);toast('임시 비밀번호를 발급했어요 · 본인이 첫 로그인 시 변경합니다')}
+async function approve(uid){const u=state.users[uid];if(!u||!isFounder(me)||!serviceAdminCanManageAccount(u))return;const old=u.status;u.status='active';renderAdmin();try{if(LIVE)await DB.updateAccount(u,{role:u.role,status:'active'});}catch(e){u.status=old;renderAdmin();console.error('[approve account]',e);toast('승인 저장에 실패했어요. 연결을 확인한 뒤 다시 눌러 주세요');return;}syncCallbackProfile(u);miSetJoin(u.name);syncMemberToSheet(u.name,u.role);renderAdmin();toast(`${u.name}님 가입을 승인했어요 ✓ · 로그인 권한까지 함께 활성화됐어요`)}
+function reject(uid){const u=state.users[uid];if(!u||!isFounder(me)||!serviceAdminCanManageAccount(u))return;if(!confirm(`${u.name}님을 삭제할까요?`))return;delete state.users[uid];if(LIVE)DB.set('users/'+uid,null);renderAdmin();toast('삭제했어요')}
+async function resetPw(uid){const u=state.users[uid];if(!u||!isFounder(me)||!serviceAdminCanManageAccount(u))return;const np=prompt(`${u.name}님의 새 임시 비밀번호를 입력하세요 (이 비번을 본인에게 알려주세요)`,'presence'+Math.floor(Math.random()*900+100));if(!np)return;if(np.length<4){toast('4자 이상으로 해주세요');return}u.mustChangePw=true;if(LIVE){await DB.changePassword(u,hash(np));DB.set('users/'+uid+'/mustChangePw',true);}alert(`${u.name}님의 임시 비밀번호는\n\n${np}\n\n입니다. 본인에게 알려주세요.\n(${u.name}님이 처음 로그인하면 새 비밀번호를 직접 설정하게 됩니다.)`);toast('임시 비밀번호를 발급했어요 · 본인이 첫 로그인 시 변경합니다')}
 async function changeRole(uid,role){
-  const u=state.users[uid];if(!u)return;const old=u.role,rk=reqSurvey(role,u.name),needsInvite=old!==role&&rk&&SURVEYS[rk]&&!surveyDone(u,rk);
+  const u=state.users[uid];if(!u||!isFounder(me)||!serviceAdminCanManageAccount(u))return;const old=u.role,rk=reqSurvey(role,u.name),needsInvite=old!==role&&rk&&SURVEYS[rk]&&!surveyDone(u,rk);
   let invite=null;if(needsInvite){const cur=promotionInviteFor(uid,rk);invite=(cur&&cur.status==='pending')?cur:buildPromotionInvite(u,role,rk);}
   u.role=role;renderAdmin();
   try{if(LIVE)await DB.updatePromotionAccount(u,role,invite);}
@@ -10222,7 +10245,7 @@ function downloadSurveysCSV(){
   if(me&&!isFounder(me)){toast('관리자만 내려받을 수 있어요');return;}
   const byKey={};
   Object.values(state.users||{}).forEach(u=>{
-    if(isTestBot(u))return;
+    if(isRosterExcludedAccount(u))return;
     Object.keys(u.surveys||{}).forEach(k=>{
       const rec=surveyRecordFor(u.uid,k)||u.surveys[k];if(!rec||rec._seed||!SURVEYS[k]||!rec.answers)return;
       (byKey[k]=byKey[k]||[]).push({u,rec});
@@ -10469,7 +10492,7 @@ function grabGift(el){
   if(window._grabbing)return;
   const g=state.giftHunt||{};
   if(!g.started||!giftHuntActive()){toast('지금은 선물 열기 기간이 아니에요');return;}
-  if(isTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
+  if(isRosterExcludedAccount(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
   if(openedGiftToday()){toast('오늘은 이미 열었어요 🎁 내일 또 와요!');return;}
   if(giftRemaining()<=0){toast('선물이 다 떨어졌어요');return;}
   window._grabbing=true;
@@ -10489,7 +10512,7 @@ function grabGift(el){
 function doOpenGift(){
   if(!me)return;const g=state.giftHunt||{};
   if(!g.started||!giftHuntActive())return;
-  if(isTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
+  if(isRosterExcludedAccount(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
   if(openedGiftToday())return;
   if(giftRemaining()<=0)return;
   g.opens=g.opens||{};g.opens[TODAY+'|'+me.uid]=true;g.opened=(g.opened||0)+1;
@@ -10851,7 +10874,7 @@ function applyHomeFx(t){
 /* ⚙️ 홈 분위기 도크 — 톱니바퀴 팝업 열기/닫기 */
 function toggleFxDock(force){
   if(force===false)return;
-  if(!me||me.uid!=='admin'||me.status!=='active'||!isFounder(me)||window.__previewRole||window.__adminOff)return;
+  if(!me||!isWorkspaceAdmin(me)||me.status!=='active'||!isFounder(me)||window.__previewRole||window.__adminOff)return;
   var b=document.querySelector('[data-season-expand]');
   if(b){b.click();b.focus();}
 }
@@ -10904,6 +10927,7 @@ async function waitForFirebaseReady(ms){
   try{return !!(await authWithin(task,ms||6500,'firebase ready'));}catch(e){if(firebaseInitTask===task){firebaseInitGeneration++;firebaseInitTask=null;}return false;}
 }
 async function initFirebase(generation){
+  clearServiceWorkspaceAdmin();
   if(!LIVE){window.__firebaseReady=true;return true;}
   weeklyCatchupRecruitingStop();window.__firebaseReady=false;state.daisoRecruitDaily={};state.weeklyCatchupRecruitingError=false;(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).recruiting=false;
   try{
@@ -10920,14 +10944,21 @@ async function initFirebase(generation){
   const profitRecapOff=[];
   const clearProfitRecapSession=()=>{while(profitRecapOff.length){try{profitRecapOff.pop()();}catch(e){}}prcPendingRecapReadyUid='';prcPendingExpanded=false;state.weeklyProfitRecaps={};state.profitMonthlyBep={};state.promotionSurveys={};state.promotionSurveyResponses={};};
   const ensureAnon=async(deadline)=>{const left=()=>Math.max(700,(deadline||Date.now()+6500)-Date.now());if(typeof auth.authStateReady==='function')await within(auth.authStateReady(),left(),'auth ready');if(auth.currentUser)return auth.currentUser;return (await within(authMod.signInAnonymously(auth),left(),'anonymous sign-in')).user;};
-  const unlock=async uid=>{const profileRequest=rawGet('users/'+uid),cfgRequest=rawGet('privateConfig'),managerRequest=rawGet('managerAccess/'+uid).catch(()=>false),recapAccessRequest=rawGet('recapStudioAccess/viewers/'+uid).catch(()=>null);
+  const unlock=async(uid,authGeneration)=>{clearServiceWorkspaceAdmin();const profileRequest=rawGet('users/'+uid),cfgRequest=rawGet('privateConfig'),managerRequest=rawGet('managerAccess/'+uid).catch(()=>false),recapAccessRequest=rawGet('recapStudioAccess/viewers/'+uid).catch(()=>null),serviceGrantRequest=rawGet('serviceAdminAccess/'+uid).catch(()=>null);
     /* 웹훅·운영 설정은 로그인 판정에 필요하지 않다. 이를 먼저 기다리면 느린 연결에서
        정상 계정도 로그인 중처럼 오래 보이므로 프로필과 병렬로 받고 도착 즉시 적용한다. */
     cfgRequest.then(v=>applyPrivateConfig(v||{})).catch(e=>console.warn('[login] private config will retry with the next session',e&&e.code?e.code:'failed'));
     unlocked=true;while(queued.length){const q=queued.shift();if(!q.cancelled)q.off=rawOn(q.path,q.callback,q.error);}
     clearProfitRecapSession();if(typeof recapStudioClearSession==='function')recapStudioClearSession();
-    const owner=uid===FOUNDER.uid;
+    const profile=await within(profileRequest,8000,'user profile'),serviceGrant=await within(serviceGrantRequest,3000,'service admin access').catch(()=>null);
+    if(authGeneration!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}
+    setServiceWorkspaceAdminGrant(uid,serviceGrant);
+    const owner=isWorkspaceAdmin(profile);
+    if(profile&&profile.serviceAccount===true){
+      profitRecapOff.push(rawOn('serviceAdminAccess/'+uid,grant=>{if(authGeneration!==loginGeneration)return;const had=isServiceWorkspaceAdmin(profile);setServiceWorkspaceAdminGrant(uid,grant);if(had!==isServiceWorkspaceAdmin(profile)&&me&&me.uid===uid){clearServiceWorkspaceAdmin();toast('관리 권한이 변경되었습니다. 다시 로그인해 주세요');logout();}},()=>{if(authGeneration!==loginGeneration)return;const had=isServiceWorkspaceAdmin(profile);clearServiceWorkspaceAdmin();if(had&&me&&me.uid===uid)logout();}));
+    }
     const values=await Promise.all([within(managerRequest,3000,'manager access').catch(()=>false),within(recapAccessRequest,3000,'recap access').catch(()=>null)]),teamManager=owner||!!values[0],recapAccess=values[1]&&Object.assign({uid:uid},values[1]),canonicalRecapManager=owner||(teamManager&&!(recapAccess&&recapAccess.active!==false&&recapAccess.scope==='team'));
+    if(authGeneration!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}
     window.__recapStudioAuthAccess=recapAccess||null;state.recapStudioAccess=recapAccess||null;
     window.__managerAccessUid=teamManager?uid:'';
     if(owner){
@@ -10955,9 +10986,9 @@ async function initFirebase(generation){
   /* 기존 세션 삭제→재생성의 두 단계 사이에서 연결이 끊기면 정상 비밀번호도 실패했다.
      검증된 새 세션으로 한 번에 교체해 로그인 작업을 원자적으로 만든다. */
   let loginGeneration=0;
-  DB.cancelLogin=()=>{loginGeneration++;};
-  DB.login=async(id,proof)=>{const gen=++loginGeneration,deadline=Date.now()+12000,left=()=>Math.max(700,deadline-Date.now()),au=await ensureAnon(deadline),key=authKey(id),uid=await within(rawGet('loginIndex/'+key),left(),'login index');if(!uid)return null;await within(rawSet('authSessions/'+au.uid,{idKey:key,userUid:uid,proof:proof,createdAt:Date.now()}),left(),'login session');if(gen!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}return within(unlock(uid),left(),'user profile');};
-  DB.restoreSession=async uid=>{const deadline=Date.now()+9000,left=()=>Math.max(700,deadline-Date.now()),au=await ensureAnon(deadline),s=await within(rawGet('authSessions/'+au.uid),left(),'restore session');if(!s||s.userUid!==uid)return null;return within(unlock(uid),left(),'restore profile');};
+  DB.cancelLogin=()=>{loginGeneration++;clearServiceWorkspaceAdmin();};
+  DB.login=async(id,proof)=>{clearServiceWorkspaceAdmin();const gen=++loginGeneration,deadline=Date.now()+12000,left=()=>Math.max(700,deadline-Date.now()),au=await ensureAnon(deadline),key=authKey(id),uid=await within(rawGet('loginIndex/'+key),left(),'login index');if(!uid)return null;await within(rawSet('authSessions/'+au.uid,{idKey:key,userUid:uid,proof:proof,createdAt:Date.now()}),left(),'login session');if(gen!==loginGeneration){const e=new Error('login superseded');e.code='auth/superseded';throw e;}try{return await within(unlock(uid,gen),left(),'user profile');}catch(e){if(gen===loginGeneration)clearServiceWorkspaceAdmin();throw e;}};
+  DB.restoreSession=async uid=>{clearServiceWorkspaceAdmin();const gen=++loginGeneration,deadline=Date.now()+9000,left=()=>Math.max(700,deadline-Date.now()),au=await ensureAnon(deadline),s=await within(rawGet('authSessions/'+au.uid),left(),'restore session');if(!s||s.userUid!==uid)return null;try{return await within(unlock(uid,gen),left(),'restore profile');}catch(e){if(gen===loginGeneration)clearServiceWorkspaceAdmin();throw e;}};
   DB.signup=async(u,proof)=>{
     const au=await ensureAnon(),key=authKey(u.id),uid=au.uid;
     if(await rawGet('loginIndex/'+key)){const e=new Error('duplicate');e.code='signup/duplicate';throw e;}
@@ -10972,14 +11003,14 @@ async function initFirebase(generation){
     });
     return uid;
   };
-  DB.changePassword=async(u,proof)=>rawSet('privateAuth/byId/'+authKey(u.loginKey||u.id)+'/pwHash',proof);
+  DB.changePassword=async(u,proof)=>{if(!serviceAdminCanManageAccount(u))throw Error('대표 계정 보안은 대표만 변경할 수 있습니다.');const key=authKey(u.loginKey||u.id);await rawSet('privateAuth/byId/'+key+'/pwHash',proof);if(me&&me.uid===u.uid){const au=await ensureAnon();await rawSet('authSessions/'+au.uid,{idKey:key,userUid:u.uid,proof:proof,createdAt:Date.now()});}};
   /* 공개 사용자 레코드와 비공개 로그인 메타데이터를 함께 갱신한다.
      pwHash는 건드리지 않으며, loginKey·loginIndex까지 원자적으로 복구해
      구형 계정도 승격/승인 뒤 로그인 경로가 다시 어긋나지 않게 한다. */
-  DB.syncAccountProfile=async u=>{const key=authKey(u.loginKey||u.id),updates={};updates['privateAuth/byId/'+key+'/role']=u.role;updates['privateAuth/byId/'+key+'/status']=u.status;updates['users/'+u.uid+'/loginKey']=key;updates['loginIndex/'+key]=u.uid;return fb.update(fb.ref(db),updates);};
-  DB.updateAccount=async(u,patch)=>{const next={...u,...(patch||{})},key=authKey(u.loginKey||u.id),updates={};updates['users/'+u.uid+'/loginKey']=key;updates['loginIndex/'+key]=u.uid;if(Object.prototype.hasOwnProperty.call(patch||{},'role')){updates['users/'+u.uid+'/role']=next.role;updates['privateAuth/byId/'+key+'/role']=next.role;}if(Object.prototype.hasOwnProperty.call(patch||{},'status')){updates['users/'+u.uid+'/status']=next.status;updates['privateAuth/byId/'+key+'/status']=next.status;}return fb.update(fb.ref(db),updates);};
-  DB.updatePromotionAccount=async(u,role,invite)=>{const key=authKey(u.loginKey||u.id),updates={};updates['users/'+u.uid+'/role']=role;updates['users/'+u.uid+'/loginKey']=key;updates['privateAuth/byId/'+key+'/role']=role;updates['loginIndex/'+key]=u.uid;if(invite)updates['promotionSurveys/'+u.uid+'/'+invite.surveyKey]=invite;return fb.update(fb.ref(db),updates);};
-  DB.logout=async()=>{clearProfitRecapSession();if(typeof tlhClearSubscriptions==='function')tlhClearSubscriptions();loginGeneration++;const cur=auth.currentUser;try{if(cur)await within(rawSet('authSessions/'+cur.uid,null),1800,'logout session');}catch(e){}try{await within(authMod.signOut(auth),1800,'logout auth');}catch(e){}};
+  DB.syncAccountProfile=async u=>{if(!serviceAdminCanManageAccount(u))throw Error('대표 계정 보안은 대표만 변경할 수 있습니다.');const key=authKey(u.loginKey||u.id),updates={};updates['privateAuth/byId/'+key+'/role']=u.role;updates['privateAuth/byId/'+key+'/status']=u.status;updates['users/'+u.uid+'/loginKey']=key;updates['loginIndex/'+key]=u.uid;return fb.update(fb.ref(db),updates);};
+  DB.updateAccount=async(u,patch)=>{if(!serviceAdminCanManageAccount(u))throw Error('대표 계정 보안은 대표만 변경할 수 있습니다.');const next={...u,...(patch||{})},key=authKey(u.loginKey||u.id),updates={};updates['users/'+u.uid+'/loginKey']=key;updates['loginIndex/'+key]=u.uid;if(Object.prototype.hasOwnProperty.call(patch||{},'role')){updates['users/'+u.uid+'/role']=next.role;updates['privateAuth/byId/'+key+'/role']=next.role;}if(Object.prototype.hasOwnProperty.call(patch||{},'status')){updates['users/'+u.uid+'/status']=next.status;updates['privateAuth/byId/'+key+'/status']=next.status;}return fb.update(fb.ref(db),updates);};
+  DB.updatePromotionAccount=async(u,role,invite)=>{if(!serviceAdminCanManageAccount(u))throw Error('대표 계정 보안은 대표만 변경할 수 있습니다.');const key=authKey(u.loginKey||u.id),updates={};updates['users/'+u.uid+'/role']=role;updates['users/'+u.uid+'/loginKey']=key;updates['privateAuth/byId/'+key+'/role']=role;updates['loginIndex/'+key]=u.uid;if(invite)updates['promotionSurveys/'+u.uid+'/'+invite.surveyKey]=invite;return fb.update(fb.ref(db),updates);};
+  DB.logout=async()=>{clearServiceWorkspaceAdmin();clearProfitRecapSession();if(typeof tlhClearSubscriptions==='function')tlhClearSubscriptions();loginGeneration++;const cur=auth.currentUser;try{if(cur)await within(rawSet('authSessions/'+cur.uid,null),1800,'logout session');}catch(e){}try{await within(authMod.signOut(auth),1800,'logout auth');}catch(e){}};
   window.__PRESENCE_SECURE_DB={on:(p,cb)=>DB.on(p,cb),set:(p,v)=>DB.set(p,v),update:(p,v)=>DB.update(p,v),remove:p=>DB.remove(p),tx:(p,fn)=>DB.tx(p,fn)};
   DB.on('.info/connected',v=>{setConn(!!v);});
   DB.on('pr',v=>{state.pr=(typeof v==='number')?v:0;renderTree()});
@@ -11084,7 +11115,7 @@ function ftRoster(){
   var arr=[];
   try{ if(typeof rosterMembers==='function'){ arr=rosterMembers()||[]; } }catch(e){}
   if(!arr.length){ try{ if(window.state&&state.users){ arr=Object.values(state.users).filter(function(u){return u&&u.status==='active';}); } }catch(e){} }
-  return arr.filter(function(u){return u&&u.name&&!(typeof isTestBot==='function'&&isTestBot(u));});
+  return arr.filter(function(u){return u&&u.name&&!(typeof isTestBot==='function'&&isRosterExcludedAccount(u));});
 }
 function ftRoleOf(u){ var r=u.role||''; if(!r&&typeof roleOf==='function'){try{r=roleOf(u.name)||'';}catch(e){}} return r; }
 function ftActiveUsers(filter){
@@ -11371,7 +11402,7 @@ function syncMyTodayFromState(){ myTodos = tdList(me?me.uid:'', TODAY); }
 function subTodos(){
   if(!me)return;
   if(!LIVE){ var l=(typeof lsGet==='function')?lsGet('todos_'+me.uid):null; state.todos=state.todos||{}; state.todos[me.uid]=l||{}; syncMyTodayFromState(); return; }
-  if(isOwnerAccount(me)){
+  if(isWorkspaceAdmin(me)){
     if(window._todoSubAll)return; window._todoSubAll=1;
     DB.on('todos',function(v){ state.todos=v||{}; syncMyTodayFromState(); if(typeof curTab!=='undefined'&&curTab==='home')renderToday(); });
   }else{
@@ -11410,7 +11441,7 @@ function getRoutine(dow){
 function subRoutine(){ if(!LIVE||window._routSub)return; window._routSub=1; DB.on('todayRoutine',function(v){ state.routineOverride=v||{}; if(typeof curTab!=='undefined'&&curTab==='home')renderToday(); }); }
 function routineEditToggle(){ routineEdit=!routineEdit; renderToday(); if(routineEdit){var e=document.getElementById('rtTitle');if(e)e.focus();} }
 function routineSave(){
-  if(!isOwnerAccount(me))return;
+  if(!isWorkspaceAdmin(me))return;
   var dow=new Date().getDay();
   var t=((document.getElementById('rtTitle')||{}).value||'').trim();
   var al=((document.getElementById('rtAlert')||{}).value||'').trim();
@@ -11421,7 +11452,7 @@ function routineSave(){
   routineEdit=false; toast&&toast('요일 루틴을 저장했어요 ✓ (팀 전체 반영)'); renderToday();
 }
 function routineReset(){
-  if(!isOwnerAccount(me))return;
+  if(!isWorkspaceAdmin(me))return;
   var dow=new Date().getDay();
   if(!confirm('이 요일 루틴을 기본값으로 되돌릴까요?'))return;
   if(state.routineOverride)delete state.routineOverride[dow];
@@ -11530,7 +11561,7 @@ function loadBarDone(){
 function myAttendToday(){ var d=state.attend&&state.attend[TODAY]; return d?d[nk(me.name)]:null; }
 function checkIn(){
   if(!me){toast('로그인이 필요해요');return;}
-  if(isTestBot(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
+  if(isRosterExcludedAccount(me)){toast('👀 관찰 계정은 기록되지 않아요');return;}
   if(myAttendToday()){toast('오늘은 이미 출근했어요 ✅');return;}
   var rec={name:me.name,role:me.role||'',t:Date.now()};
   state.attend=state.attend||{}; state.attend[TODAY]=state.attend[TODAY]||{}; state.attend[TODAY][nk(me.name)]=rec;
@@ -11677,7 +11708,7 @@ function renderHomeDash(){
   try{
     if(!lsGet('brief_'+TODAY)){
       var bi=[];
-      if(typeof myAttendToday==='function' && !myAttendToday() && !isTestBot(me)) bi.push('☀️ 출근 체크');
+      if(typeof myAttendToday==='function' && !myAttendToday() && !isRosterExcludedAccount(me)) bi.push('☀️ 출근 체크');
       var _td=(typeof myTodos!=='undefined')?myTodos:[]; var _left=_td.filter(function(x){return !x.done;}).length;
       if(_left>0) bi.push('📋 할 일 '+_left+'개');
       var _un=(typeof myNotifs==='function')?myNotifs().filter(function(n){return !n.read;}).length:0;
@@ -11940,7 +11971,7 @@ function praiseSend(){
   var msg=((document.getElementById('praiseMsg')||{}).value||'').trim();
   if(!to){toast('받을 팀원을 골라주세요');return;}
   if(!msg){toast('한마디를 적어주세요');return;}
-  if(isTestBot(me)){closeModal('praiseModal');toast('👀 관찰 계정은 기록되지 않아요');return;}
+  if(isReadOnlyTestBot(me)){closeModal('praiseModal');toast('👀 관찰 계정은 기록되지 않아요');return;}
   var p={from:me.name,to:to,msg:msg.slice(0,140),t:Date.now()};
   var arr=myPraise().slice(); arr.push(p);
   state.praise=arr; if(LIVE)DB.push('praise',p);
@@ -11998,7 +12029,7 @@ function renderToday(){
   var sug=TODO_SUGGEST.map(function(t,i){return '<button onclick="todoAddSuggest('+i+')" class="td-chip">＋ '+esc(t)+'</button>';}).join('');
   h+='<div style="margin-top:8px"><div class="today-sub" style="margin-bottom:8px">💡 추천 — 탭해서 담기</div><div class="td-chips">'+sug+'</div></div>';
   var d=getRoutine(dow);
-  var canEditR=isOwnerAccount(me);
+  var canEditR=isWorkspaceAdmin(me);
   if((d&&((d.items&&d.items.length)||d.t||d.alert))||canEditR){
     h+='<div style="margin-top:12px">';
     h+='<div class="today-sub" style="display:flex;align-items:center;gap:8px;margin-bottom:8px">📅 '+dn+'요일 루틴'+(d&&d.t?' · '+esc(d.t):'')+(canEditR?'<button class="btn ghost" style="margin-left:auto;padding:4px 11px;font-size:11px" onclick="routineEditToggle()">'+(routineEdit?'닫기':'✏️ 편집')+'</button>':'')+'</div>';
@@ -12018,7 +12049,7 @@ function renderToday(){
   }
 
   // 달력 열람 토글
-  h+='<button class="btn ghost block" style="margin-top:14px" onclick="tdToggleCal()">🗓️ '+(tdCalOpen?'달력 닫기':'지난 기록 달력 열기'+(isOwnerAccount(me)?' · 팀원 보기':''))+'</button>';
+  h+='<button class="btn ghost block" style="margin-top:14px" onclick="tdToggleCal()">🗓️ '+(tdCalOpen?'달력 닫기':'지난 기록 달력 열기'+(isWorkspaceAdmin(me)?' · 팀원 보기':''))+'</button>';
   if(tdCalOpen)h+=renderTdCal();
   el.innerHTML=h;
 }
@@ -12035,8 +12066,8 @@ function renderTdCal(){
   var all=tdAll(uid);
   var h='<div class="td-cal">';
   // 관리자: 팀원 선택
-  if(isOwnerAccount(me)){
-    var us=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isTestBot(u);}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');});
+  if(isWorkspaceAdmin(me)){
+    var us=Object.values(state.users||{}).filter(function(u){return u&&u.status==='active'&&!isRosterExcludedAccount(u);}).sort(function(a,b){return (a.name||'').localeCompare(b.name||'');});
     h+='<div class="td-users"><span class="td-ul">👥 팀원</span>'+us.map(function(u){return '<button class="td-ubtn'+(u.uid===uid?' on':'')+'" onclick="tdPickUser(\''+u.uid+'\')">'+esc(u.name)+'</button>';}).join('')+'</div>';
   }
   h+='<div class="td-cal-h"><button onclick="tdCalNav(-1)">‹</button><b>'+y+'년 '+mo+'월</b><button onclick="tdCalNav(1)">›</button></div>';
@@ -12106,7 +12137,7 @@ function hsSearch(q){
   });
   if(me&&isFounder(me)&&state.users){
     Object.values(state.users).forEach(function(u){
-      if(!u||u.status!=='active'||isTestBot(u))return;
+      if(!u||u.status!=='active'||isRosterExcludedAccount(u))return;
       var nm=(u.name||'').toLowerCase().replace(/\s/g,'');
       if(nm&&nm.indexOf(q)>=0)res.push({user:u.name,score:nm.indexOf(q)===0?65:40});
     });
@@ -13259,7 +13290,7 @@ const ONBOARD_TRAIN={
 function obFieldDays(name){try{return lhSeriesFor(name).length;}catch(e){return 0;}}
 function onboardNudge(){
   if(!me||roleOf(me.name)!=='IC') return;
-  if(isAdminName(me.name)||(typeof isTestBot==='function'&&isTestBot(me))) return;
+  if(isAdminName(me.name)||(typeof isTestBot==='function'&&isRosterExcludedAccount(me))) return;
   if(!isNewHire(me.name)) return;   // 오늘 이후 첫필드한 신규 신입만
   var n=obFieldDays(me.name);
   if(n<1||n>5) return;
@@ -13382,7 +13413,7 @@ function myScopeICs(){
     if(isAdminName(u.name)) return false;                       // 관리자 제외
     if(typeof isTestName_==='function' && isTestName_(u.name)) return false;  // 테스터·테스트 이름 제외
     var uu=Object.values(state.users).find(function(x){return x.name===u.name;});
-    if(uu&&typeof isTestBot==='function'&&isTestBot(uu)) return false;        // 테스트봇 계정 제외
+    if(uu&&typeof isTestBot==='function'&&isRosterExcludedAccount(uu)) return false;        // 테스트봇 계정 제외
     return u.role==='IC' && !isDeparted(u.name) && (isFounder(me)||inMyDownline(u.name));
   });
 }
@@ -14172,7 +14203,7 @@ function spawnKernel(layer,cx,cy){
   /* ===== 관리자 모드 ON/OFF 토글 (창업자 본인 전용) ===== */
   window.__adminOff = false; // 기본 ON (=off가 false)
   window.__previewRole = null; // 👀 역할 미리보기 (null=관리자 본인 화면)
-  function pmsrRealFounder(u){ return !!u && (typeof FOUNDER!=='undefined') && (u.uid===FOUNDER.uid || u.id===FOUNDER.id || u.name===FOUNDER.name); }
+  function pmsrRealFounder(u){ return typeof isWorkspaceAdmin==='function'&&isWorkspaceAdmin(u); }
   function pmsrSyncAdminBtn(){
     var b=document.getElementById('admToggle');
     var eye=document.getElementById('eyeToggle');
@@ -14228,7 +14259,7 @@ function spawnKernel(layer,cx,cy){
     document.body.appendChild(m);
   }
   window.openRolePreview=function(){
-    if(!isOwnerAccount(me)){toast&&toast('관리자만 사용할 수 있어요');return;}
+    if(!isWorkspaceAdmin(me)){toast&&toast('관리자만 사용할 수 있어요');return;}
     ensureRolePreviewModal();
     var cur=window.__previewRole;
     document.querySelectorAll('#rolePreviewModal .rp-opt').forEach(function(b,i){
@@ -14246,7 +14277,7 @@ function spawnKernel(layer,cx,cy){
     renderPreviewBanner();
   }
   window.setPreviewRole=function(role){
-    if(!isOwnerAccount(me)){toast&&toast('관리자만 사용할 수 있어요');return;}
+    if(!isWorkspaceAdmin(me)){toast&&toast('관리자만 사용할 수 있어요');return;}
     presenceUsageDispose();
     window.__previewRole = role || null;
     closeModal('rolePreviewModal');
@@ -14959,7 +14990,7 @@ function spawnKernel(layer,cx,cy){
   function safeKey(s){return (''+(s||'')).replace(/[.#$\[\]\/\s]/g,'_');}
   function myKey(){if(!me)return null;return safeKey(me.uid||me.name);}
   function myName(){return me?me.name:null;}
-  function FOUNDER_RAW(u){return !!u && (typeof FOUNDER!=='undefined') && (u.uid===FOUNDER.uid||u.id===FOUNDER.id||u.name===FOUNDER.name);}
+  function FOUNDER_RAW(u){return typeof isWorkspaceAdmin==='function'&&isWorkspaceAdmin(u);}
   function rosterList(){try{return (typeof rosterMembers==='function'?rosterMembers():[]);}catch(e){return [];}}
 
   /* ---------- 발송 대상 ---------- */
@@ -15596,7 +15627,7 @@ function spawnKernel(layer,cx,cy){
   function currentOrder(){ return secs().map(function(s){return s.id;}); }
   function persist(arr){ try{ if(typeof state!=='undefined')state.homeOrder=arr; if(typeof LIVE!=='undefined'&&LIVE&&typeof DB!=='undefined')DB.set('homeOrder',arr&&arr.length?arr:null); }catch(e){} }
 
-  function ownerOnHome(){ try{ return typeof curTab!=='undefined'&&curTab==='home'&&typeof me!=='undefined'&&me&&typeof isOwnerAccount==='function'&&isOwnerAccount(me); }catch(e){ return false; } }
+  function ownerOnHome(){ try{ return typeof curTab!=='undefined'&&curTab==='home'&&typeof me!=='undefined'&&me&&typeof isWorkspaceAdmin==='function'&&isWorkspaceAdmin(me); }catch(e){ return false; } }
 
   function ensureUI(){
     injectCss();
@@ -15936,7 +15967,7 @@ window.tfKakao=function(idx){ var s=tfFull(idx); if(!s)return; tfDoCopy(s); try{
   window.PRESENCE_FEED_TOKEN_CARE_PAUSED=true;
 
   /* ── 공통: 진짜 소유자 체크 (관리자 모드 OFF·미리보기 중에도 동작해야 하는 케어 기능용) ── */
-  function rf(u){ return !!u && (typeof FOUNDER!=='undefined') && (u.uid===FOUNDER.uid || u.id===FOUNDER.id || u.name===FOUNDER.name); }
+  function rf(u){ return typeof isWorkspaceAdmin==='function'&&isWorkspaceAdmin(u); }
   function dstr(d){ return d.toISOString().slice(0,10); }
   function fmtD(s){ try{ return fmtMDW(s); }catch(e){ return s; } }
 
@@ -16184,7 +16215,7 @@ h1,h2,h3,.hero,.greet,.values .en{font-family:'Jua','Gowun Dodum',sans-serif!imp
 /* ═══ PMS 패치 v2.1 — 헤더 ⋯ 더보기 메뉴 (홈배치·디자인·설치 수납) ═══ */
 (function(){
   if(window.__pmsV21)return; window.__pmsV21=true;
-  function rf(u){ return !!u && (typeof FOUNDER!=='undefined') && (u.uid===FOUNDER.uid||u.id===FOUNDER.id||u.name===FOUNDER.name); }
+  function rf(u){ return typeof isWorkspaceAdmin==='function'&&isWorkspaceAdmin(u); }
   function item(emo,label,fn){ var b=document.createElement('button'); b.innerHTML=emo+' <span>'+label+'</span>'; b.onclick=function(e){e.stopPropagation();hide();try{fn();}catch(err){} }; return b; }
   function hide(){ var m=document.getElementById('moreMenu'); if(m)m.classList.remove('on'); }
   function build(){
@@ -16912,7 +16943,7 @@ function meName(){var u=meUser();return(u&&(u.name||u.displayName||u.id))||'익�
 function amLeader(){try{var u=meUser();if(typeof isLeader==='function'&&u)return!!isLeader(u.role);}catch(e){}return true;}
 function ooCanViewDetails(){
   var u=meUser();
-  try{if(typeof isOwnerAccount==='function')return!!isOwnerAccount(u);}catch(e){}
+  try{if(typeof isWorkspaceAdmin==='function')return!!isWorkspaceAdmin(u);}catch(e){}
   return!!u&&(u.uid==='admin'||u.id==='Presence'||u.name==='임재영');
 }
 
@@ -17605,7 +17636,7 @@ function jOrgTeams(){
     function kids(n){return cm[nk(n)]||[];}
     function descAll(n,acc,seen){seen=seen||{};var key=nk(n);if(seen[key])return acc;seen[key]=true;kids(n).forEach(function(c){if(!seen[nk(c)]){acc.push(c);descAll(c,acc,seen);}});return acc;}
     var promotionCore=window.PresencePromotionCore;
-    var activeUsers=Object.values(state.users||{}).filter(function(u){return u&&u.uid&&u.status==='active'&&!isTestBot(u);});
+    var activeUsers=Object.values(state.users||{}).filter(function(u){return u&&u.uid&&u.status==='active'&&!isRosterExcludedAccount(u);});
     var dossiers={};Object.entries(state.dossier||{}).forEach(function(entry){dossiers[promotionCore.normalizedName(entry[0])]=entry[1];});
     var leaders=Object.keys(cm).map(function(key){return t.byk[key];}).filter(function(n){var u=activeUsers.find(function(x){return promotionCore.normalizedName(x.name)===promotionCore.normalizedName(n);});return !!u&&promotionCore.isEligibleRole(u.role);});
     return leaders.map(function(n){
@@ -18102,7 +18133,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
   function lyricLines(){var a=wishes().slice().reverse().map(function(x){return x.text;});return a.length?a:['결과보다 사람을 먼저 봐주는 리더가 좋아요.','잘못을 지적하기 전에 가능성을 먼저 믿어주는 리더가 좋아요.','약속을 기억하고, 말보다 행동으로 보여주는 리더가 좋아요.'];}
   function playLyrics(){if(wishTimer)clearInterval(wishTimer);wishTimer=setInterval(function(){var lines=lyricLines(),el=document.getElementById('lwActiveLine');if(!el)return;el.classList.add('changing');setTimeout(function(){wishIdx=(wishIdx+1)%lines.length;el.textContent=lines[wishIdx];el.classList.remove('changing');},230);},3900);}
   window.renderLeaderWishes=function(){ensurePanel();var list=document.getElementById('lwList'),meEl=document.getElementById('lwMe');if(meEl&&typeof me!=='undefined'&&me){meEl.style.background=avColor(me.name);meEl.textContent=(me.name||'P')[0];}if(!list)return;var a=wishes();list.innerHTML=a.length?a.map(function(w){var can=me&&(w.uid===me.uid||isFounder(me));return '<article class="lw-comment"><div class="lw-av" style="background:'+avColor(w.name||'P')+'">'+esc((w.name||'P')[0])+'</div><div><div class="lw-meta"><b>'+esc(w.name||'팀원')+'</b><time>'+ago(w.t||Date.now())+'</time></div><div class="lw-text">'+esc(w.text)+'</div></div>'+(can?'<button class="lw-del" onclick="deleteLeaderWish(\''+esc(w.id)+'\')" aria-label="삭제">✕</button>':'')+'</article>';}).join(''):'<div class="lw-empty">아직 첫 가사가 없어요.<br>우리가 바라는 리더의 모습을 따뜻한 한 줄로 시작해 보세요 🎧</div>';var lines=lyricLines(),active=document.getElementById('lwActiveLine');if(active&&lines.length)active.textContent=lines[Math.min(wishIdx,lines.length-1)];playLyrics();};
-  window.postLeaderWish=function(){if(!me)return;var ta=document.getElementById('lwInput'),text=(ta&&ta.value||'').trim();if(text.length<4){toast('희망사항을 네 글자 이상 적어주세요');return;}var id='wish_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),r={id:id,uid:me.uid,name:me.name,text:text,t:Date.now()};state.leaderWishes=state.leaderWishes||{};state.leaderWishes[id]=r;if(ta)ta.value='';renderLeaderWishes();if(!isTestBot(me)&&LIVE)DB.set('leaderWishes/'+id,r);toast('🎧 새 희망사항이 가사에 올라갔어요');};
+  window.postLeaderWish=function(){if(!me)return;var ta=document.getElementById('lwInput'),text=(ta&&ta.value||'').trim();if(text.length<4){toast('희망사항을 네 글자 이상 적어주세요');return;}var id='wish_'+Date.now()+'_'+Math.random().toString(36).slice(2,6),r={id:id,uid:me.uid,name:me.name,text:text,t:Date.now()};state.leaderWishes=state.leaderWishes||{};state.leaderWishes[id]=r;if(ta)ta.value='';renderLeaderWishes();if(!isReadOnlyTestBot(me)&&LIVE)DB.set('leaderWishes/'+id,r);toast('🎧 새 희망사항이 가사에 올라갔어요');};
   window.deleteLeaderWish=function(id){var w=state.leaderWishes&&state.leaderWishes[id];if(!w||!me||(w.uid!==me.uid&&!isFounder(me)))return;if(!confirm('이 희망사항을 삭제할까요?'))return;delete state.leaderWishes[id];renderLeaderWishes();if(LIVE)DB.set('leaderWishes/'+id,null);};
   function subscribe(){if(subbed||typeof DB==='undefined'||!LIVE)return;subbed=true;DB.on('petProfiles',function(v){state.petProfiles=v||{};renderPresencePersonalPet();try{renderAnimal();}catch(e){}});DB.on('leaderWishes',function(v){state.leaderWishes=v||{};if(typeof curTab!=='undefined'&&curTab==='leaderwish')renderLeaderWishes();});}
   function wrapTab(){if(typeof window.goTab!=='function'||window.goTab.__leaderwishwrap)return;var orig=window.goTab;window.goTab=function(name){var r=orig.apply(this,arguments);if(name==='leaderwish')renderLeaderWishes();return r;};window.goTab.__leaderwishwrap=true;}
@@ -18137,7 +18168,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
     ball:{id:'ball',cat:'prop',name:'비치볼',desc:'닭장에서도 통통!',emo:'🏐',price:3}
   },shopCat='all';window.PRESENCE_SHOP_ITEMS=SHOP_ITEMS;
   function prof(){var p=(me&&state.petProfiles&&state.petProfiles[me.uid])||{uid:me&&me.uid,name:me&&me.name,nickname:(me?me.name:'나')+'의 삐약이',variant:'sun'};p.owned=p.owned||{};p.equipped=p.equipped||{};return p;}
-  function save(p){p.updatedAt=Date.now();state.petProfiles=state.petProfiles||{};state.petProfiles[me.uid]=p;if(LIVE&&!isTestBot(me))DB.set('petProfiles/'+me.uid,p);renderPetShop();if(typeof renderPresencePersonalPet==='function')renderPresencePersonalPet();try{renderAnimal();}catch(e){}renderEntryCostume();}
+  function save(p){p.updatedAt=Date.now();state.petProfiles=state.petProfiles||{};state.petProfiles[me.uid]=p;if(LIVE&&!isReadOnlyTestBot(me))DB.set('petProfiles/'+me.uid,p);renderPetShop();if(typeof renderPresencePersonalPet==='function')renderPresencePersonalPet();try{renderAnimal();}catch(e){}renderEntryCostume();}
   function equippedItem(p,cat){var id=p.equipped&&p.equipped[cat];return id&&SHOP_ITEMS[id];}
   window.petCostumeLayerHTML=function(p,cls){p=p||{};var h=equippedItem(p,'head'),b=equippedItem(p,'body'),r=equippedItem(p,'prop');return '<div class="pet-costume-layer '+(cls||'')+'">'+(h?'<span class="pc-head">'+h.emo+'</span>':'')+(b?'<span class="pc-body">'+b.emo+'</span>':'')+(r?'<span class="pc-prop">'+r.emo+'</span>':'')+'</div>';};
   window.petCostumeSvg=function(p,food){p=p||{};var h=equippedItem(p,'head'),b=equippedItem(p,'body'),r=equippedItem(p,'prop'),idx=typeof animalStageIdx==='function'?animalStageIdx(food||0):1,y=idx<=1?158:(idx===2?148:(idx===3?135:(idx===4?126:119))),s='<g id="petCostumeSvg" pointer-events="none">';
@@ -18154,7 +18185,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
   function ensureShop(){if(document.getElementById('m-petshop'))return;var main=document.querySelector('#app main');if(!main)return;var d=document.createElement('div');d.className='mpanel';d.id='m-petshop';d.innerHTML='<div class="wrap ps-shell"><div class="ps-hero"><section class="ps-preview"><div class="ps-kicker">MY PRESENCE PET</div><div class="ps-name" id="psName">나의 삐약이</div><div class="ps-coins"><span class="coin">P</span><b id="psCoin">0</b><span>코인</span></div><div class="ps-petstage"><div class="ps-pet" id="psPet">🐥</div><div id="psCostume"></div></div><div class="ps-style" id="psStyles"></div></section><section class="ps-store"><div class="ps-store-head"><div><h2>🛍️ 병아리 코디샵</h2><p>필드에서 모은 코인으로 아이템을 사고,<br>내 병아리에게 바로 입혀보세요.</p></div></div><div class="ps-tabs" id="psTabs"></div><div class="ps-grid" id="psGrid"></div><div class="ps-ready">착용한 아이템은 로그인 로비 · 우리 닭장 · 컴페티션 성장 화면에 모두 자동 반영됩니다.</div></section></div></div>';main.appendChild(d);}
   window.setPetShopCat=function(cat){shopCat=cat||'all';renderPetShop();};
   window.setPetVariant=function(v){var p=prof();p.variant=v;save(p);};
-  window.petShopAction=function(id){var item=SHOP_ITEMS[id],p=prof();if(!item)return;if(p.owned[id]){p.equipped[item.cat]=p.equipped[item.cat]===id?null:id;save(p);toast(p.equipped[item.cat]?'✨ '+item.name+' 착용 완료':'옷장에 잘 보관했어요');return;}var bal=+(state.tokens&&state.tokens[me.name]||0);if(bal<item.price){toast('코인이 '+(item.price-bal)+'개 부족해요 🪙');return;}function finish(){state.tokens[me.name]=bal-item.price;p.owned[id]=1;p.equipped[item.cat]=id;save(p);renderTokenShop();toast('🎁 '+item.name+' 구매·착용 완료!');}if(LIVE&&!isTestBot(me)&&DB.tx){DB.tx('tokens/'+me.name,function(cur){cur=+cur||0;return cur>=item.price?cur-item.price:undefined;}).then(function(r){if(r&&r.committed){bal=+(r.snapshot||0)+item.price;finish();}else toast('코인 잔액을 다시 확인해 주세요');});}else finish();};
+  window.petShopAction=function(id){var item=SHOP_ITEMS[id],p=prof();if(!item)return;if(p.owned[id]){p.equipped[item.cat]=p.equipped[item.cat]===id?null:id;save(p);toast(p.equipped[item.cat]?'✨ '+item.name+' 착용 완료':'옷장에 잘 보관했어요');return;}var bal=+(state.tokens&&state.tokens[me.name]||0);if(bal<item.price){toast('코인이 '+(item.price-bal)+'개 부족해요 🪙');return;}function finish(){state.tokens[me.name]=bal-item.price;p.owned[id]=1;p.equipped[item.cat]=id;save(p);renderTokenShop();toast('🎁 '+item.name+' 구매·착용 완료!');}if(LIVE&&!isReadOnlyTestBot(me)&&DB.tx){DB.tx('tokens/'+me.name,function(cur){cur=+cur||0;return cur>=item.price?cur-item.price:undefined;}).then(function(r){if(r&&r.committed){bal=+(r.snapshot||0)+item.price;finish();}else toast('코인 잔액을 다시 확인해 주세요');});}else finish();};
   window.renderPetShop=function(){ensureShop();if(!me)return;var p=prof(),meta={sun:['🐥','햇살이'],mint:['🐣','새싹이'],peach:['🐤','노을이']}[p.variant||'sun'];var n=document.getElementById('psName'),c=document.getElementById('psCoin'),pet=document.getElementById('psPet'),cost=document.getElementById('psCostume');if(n)n.textContent=p.nickname||'나의 삐약이';if(c)c.textContent=state.tokens&&state.tokens[me.name]||0;if(pet){pet.textContent=meta[0];pet.dataset.variant=p.variant||'sun';}if(cost)cost.innerHTML=petCostumeLayerHTML(p);var st=document.getElementById('psStyles');if(st)st.innerHTML=['sun','mint','peach'].map(function(v){return '<button class="'+(p.variant===v?'on':'')+'" onclick="setPetVariant(\''+v+'\')">'+({sun:'☀️ 햇살',mint:'🌱 새싹',peach:'💗 노을'}[v])+'</button>';}).join('');var cats=[['all','전체'],['head','모자·안경'],['body','의상'],['prop','소품']],tabs=document.getElementById('psTabs');if(tabs)tabs.innerHTML=cats.map(function(x){return '<button class="'+(shopCat===x[0]?'on':'')+'" onclick="setPetShopCat(\''+x[0]+'\')">'+x[1]+'</button>';}).join('');var grid=document.getElementById('psGrid'),items=Object.values(SHOP_ITEMS).filter(function(i){return shopCat==='all'||i.cat===shopCat;});if(grid)grid.innerHTML=items.map(function(i){var own=!!p.owned[i.id],eq=p.equipped[i.cat]===i.id;return '<article class="ps-item '+(eq?'equipped':'')+'"><div class="ps-item-tag">'+(eq?'착용 중':own?'보유':'NEW')+'</div><div class="ps-icon">'+i.emo+'</div><div class="ps-info"><div><b>'+i.name+'</b><small>'+i.desc+'</small></div><button class="ps-buy '+(own?'owned':'')+'" onclick="petShopAction(\''+i.id+'\')">'+(own?(eq?'해제':'착용'):'P '+i.price)+'</button></div></article>';}).join('');};
   window.renderEntryCostume=function(){var wrap=document.querySelector('.pe-avatar-wrap');if(!wrap||!me)return;var el=document.getElementById('peCostume');if(!el){el=document.createElement('div');el.id='peCostume';wrap.appendChild(el);}el.innerHTML=petCostumeLayerHTML(prof());};
   function decorateMainPet(){if(!document.getElementById('animalPetShopBtn')){var pv=document.getElementById('animalPreviewBtn');if(pv){var b=document.createElement('button');b.id='animalPetShopBtn';b.className='pet-shop-open';b.textContent='🛍️ 병아리 코디샵';b.onclick=function(){goTab('petshop');};pv.insertAdjacentElement('afterend',b);}}}
@@ -18262,7 +18293,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
   }
   function saveSingle(p,quiet){
     if(typeof me==='undefined'||!me)return;p.variant='presence';p.owned=p.owned||{};Object.keys(window.PRESENCE_SHOP_ITEMS||{}).forEach(function(k){p.owned[k]=1;});p.updatedAt=Date.now();p.adoptedAt=p.adoptedAt||Date.now();state.petProfiles=state.petProfiles||{};state.petProfiles[me.uid]=p;
-    if(typeof LIVE!=='undefined'&&LIVE&&!isTestBot(me)&&DB&&DB.set)DB.set('petProfiles/'+me.uid,p);
+    if(typeof LIVE!=='undefined'&&LIVE&&!isReadOnlyTestBot(me)&&DB&&DB.set)DB.set('petProfiles/'+me.uid,p);
     try{renderPetShop();renderPresencePersonalPet();renderAnimal();renderEntryCostume();}catch(e){}if(!quiet&&typeof toast==='function')toast('✨ 인벤토리 코디가 바로 반영됐어요');
   }
   window.presencePetArt=function(p,food){return inventoryPreviewArt(p||singleProfile(),food);};
@@ -18398,27 +18429,27 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-home-calm.css?v=20261119-home-christmas1">
 <link rel="stylesheet" href="assets/presence-mobile-safety.css?v=20261119-homeweeklydock2">
 <script src="assets/presence-sales-holiday.js?v=20261110-sales-visible2"></script>
-<script src="assets/presence-workspace-core.js?v=20260914-little-garden-7"></script>
+<script src="assets/presence-workspace-core.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-promotion-core.js?v=20260928-promotion-plan-13"></script>
 <script src="assets/presence-promotion-planner.js?v=20260928-promotion-journey-14"></script>
-<script src="assets/presence-workspace-v2.js?v=20261122-usage-route3"></script>
+<script src="assets/presence-workspace-v2.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-executive-recap.js?v=20261202-rejection-alignment1"></script>
-<script src="assets/presence-tl-workspace-access.js?v=20261118-ic-members"></script>
+<script src="assets/presence-tl-workspace-access.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-tl-workspace.js?v=20261109-winter-polish1"></script>
-<script src="assets/presence-admin-home.js?v=20261123-recap-entry1"></script>
+<script src="assets/presence-admin-home.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-recap-assignment-periods.js?v=20261111-periods1"></script>
-<script src="assets/presence-promotion-journey.js?v=20260929-journey-label-15"></script>
-<script src="assets/presence-public-roster.js?v=20260928-ko1"></script>
-<script src="assets/presence-season.js?v=20261109-winter-finish1"></script>
-<script src="assets/presence-birthday-cloud.js?v=20261110-birthday1"></script>
+<script src="assets/presence-promotion-journey.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-public-roster.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-season.js?v=20261213-service-admin1"></script>
+<script src="assets/presence-birthday-cloud.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-birthday.js?v=20261110-birthday-heic1"></script>
-<script src="assets/presence-promotion-campaign-cloud.js?v=20261115-owner-access1"></script>
+<script src="assets/presence-promotion-campaign-cloud.js?v=20261213-service-admin1"></script>
 <script src="assets/presence-promotion-campaign.js?v=20261115-home-compact1"></script>
 <script src="assets/presence-promotion-campaign-controller.js?v=20261121-system2"></script>
 <script src="assets/presence-mobile-safety.js?v=20261121-system2"></script>
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261121-readability1"></script>
-<script src="assets/presence-renewal.js?v=20261205.6"></script>
+<script src="assets/presence-renewal.js?v=20261213-service-admin1"></script>
 </body>
 </html>

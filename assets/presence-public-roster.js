@@ -9,7 +9,7 @@
     const first=new Set(list(config.hubFirstNames).map(clean)),order=list(config.hubNameOrder).map(clean),seen=new Set();
     const rows=Object.entries(users||{}).map(([uid,u])=>({...u,uid})).filter(u=>{
       const name=clean(u.name);
-      return name&&u.status==='active'&&!u.test&&!/테스트|테스터|testbot|tester|^test\d*$/i.test(name+' '+clean(u.id))&&!departed.has(name);
+      return name&&u.status==='active'&&!u.test&&!u.serviceAccount&&!u.excludeFromRoster&&!/테스트|테스터|testbot|tester|^test\d*$/i.test(name+' '+clean(u.id))&&!departed.has(name);
     }).sort((a,b)=>{
       const ai=order.indexOf(clean(a.name)),bi=order.indexOf(clean(b.name));
       return (ai<0?9999:ai)-(bi<0?9999:bi)||(Number(a.createdAt)||0)-(Number(b.createdAt)||0)||clean(a.name).localeCompare(clean(b.name),'ko');
@@ -25,7 +25,7 @@
   if(root.PresencePublicRoster)return;
   const state={users:null,config:null,removed:null},ready=new Set();
   let started=false,timer=0,busy=false,queued=false,last='',wasPublisher=false;
-  function canPublish(){return typeof me!=='undefined'&&me&&me.uid==='admin'&&me.status==='active';}
+  function canPublish(){try{return typeof me!=='undefined'&&me&&me.status==='active'&&!root.__previewRole&&!root.__adminOff&&(typeof root.PresenceAdminAccess?.isAdmin==='function'?root.PresenceAdminAccess.isAdmin(me)===true:me.uid==='admin');}catch(e){return false;}}
   async function publish(){
     if(busy){queued=true;return;}
     if(ready.size!==3||!canPublish())return;

@@ -43,7 +43,7 @@
       try { a=typeof env.getActor==='function'?env.getActor():null; }
       catch (_) { return false; }
       return !stopped&&validUid(uid)&&a&&a.uid===uid&&a.status==='active'&&
-        !(a.test||a.obs)&&(!env.canTrack||env.canTrack(a)===true);
+        !(a.test||a.obs||a.serviceAccount||a.excludeFromRoster)&&(!env.canTrack||env.canTrack(a)===true);
     }
     function loadLocal() {
       try { var raw=store&&store.getItem('presence_usage_v1_'+uid);return raw?JSON.parse(raw):memory; }
@@ -135,13 +135,13 @@
   function esc(v) { return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
   function number(n) { return Number(n||0).toLocaleString('ko-KR'); }
   function authorized(env) {
-    try { var a=env.getActor?.();return !!a&&a.uid==='admin'&&a.status==='active'&&a.uid===env.actor?.uid&&env.isAdmin?.(a)===true; }
+    try { var a=env.getActor?.(),trusted=typeof global.PresenceAdminAccess?.isAdmin==='function'?global.PresenceAdminAccess.isAdmin(a)===true:!!a&&a.uid==='admin';return !!a&&trusted&&!global.__previewRole&&!global.__adminOff&&a.status==='active'&&a.uid===env.actor?.uid&&env.isAdmin?.(a)===true; }
     catch (_) { return false; }
   }
   function safeCount(v) { return Number.isSafeInteger(v)&&v>=0&&v<=CAP?v:0; }
   function usersOf(env) { try { return typeof env.getUsers==='function'?env.getUsers():(env.users||{}); } catch (_) { return {}; } }
   function aggregate(data,days,users) {
-    var people=Object.entries(users||{}).filter(function(entry){return validUid(entry[0])&&entry[1]&&entry[1].status==='active'&&!entry[1].test&&!entry[1].obs;}).map(function(entry){return Object.assign({},entry[1],{uid:entry[0]});}),uids=new Set(people.map(function(u){return u.uid;}));
+    var people=Object.entries(users||{}).filter(function(entry){return validUid(entry[0])&&entry[1]&&entry[1].status==='active'&&!entry[1].test&&!entry[1].obs&&!entry[1].serviceAccount&&!entry[1].excludeFromRoster;}).map(function(entry){return Object.assign({},entry[1],{uid:entry[0]});}),uids=new Set(people.map(function(u){return u.uid;}));
     var allowed=new Set(days),byUid={},daily=days.map(function(d){return {date:d,sessions:0,pages:0};}),byDay={};
     daily.forEach(function(d){byDay[d.date]=d;});
     Object.keys(data||{}).filter(function(d){return allowed.has(d);}).forEach(function(day){
