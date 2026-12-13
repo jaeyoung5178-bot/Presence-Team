@@ -2517,6 +2517,7 @@ body{-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 <link rel="stylesheet" href="assets/interview-board.css?v=20261213-reminders1">
 <script src="assets/interview-board.js?v=20261213-reminders1"></script>
 <script src="assets/field-setup.js?v=20261213-live1"></script>
+<script src="assets/field-inline.js?v=174"></script>
 <script src="assets/org-review.js"></script>
 </head>
 
@@ -11125,7 +11126,7 @@ async function initFirebase(generation){
   const profitRecapOff=[];
   const clearProfitRecapSession=()=>{while(profitRecapOff.length){try{profitRecapOff.pop()();}catch(e){}}prcPendingRecapReadyUid='';prcPendingExpanded=false;state.weeklyProfitRecaps={};state.profitMonthlyBep={};state.promotionSurveys={};state.promotionSurveyResponses={};};
   const ensureAnon=async(deadline)=>{const left=()=>Math.max(700,(deadline||Date.now()+6500)-Date.now());if(typeof auth.authStateReady==='function')await within(auth.authStateReady(),left(),'auth ready');if(auth.currentUser)return auth.currentUser;return (await within(authMod.signInAnonymously(auth),left(),'anonymous sign-in')).user;};
-  const unlock=async(uid,authGeneration)=>{clearServiceWorkspaceAdmin();const profileRequest=rawGet('users/'+uid),cfgRequest=rawGet('privateConfig'),managerRequest=rawGet('managerAccess/'+uid).catch(()=>false),recapAccessRequest=rawGet('recapStudioAccess/viewers/'+uid).catch(()=>null);
+  const unlock=async(uid,authGeneration)=>{if(window.PresenceInlineField)return window.PresenceInlineField.readDay(uid,rawGet);clearServiceWorkspaceAdmin();const profileRequest=rawGet('users/'+uid),cfgRequest=rawGet('privateConfig'),managerRequest=rawGet('managerAccess/'+uid).catch(()=>false),recapAccessRequest=rawGet('recapStudioAccess/viewers/'+uid).catch(()=>null);
     /* 웹훅·운영 설정은 로그인 판정에 필요하지 않다. 이를 먼저 기다리면 느린 연결에서
        정상 계정도 로그인 중처럼 오래 보이므로 프로필과 병렬로 받고 도착 즉시 적용한다. */
     cfgRequest.then(v=>applyPrivateConfig(v||{})).catch(e=>console.warn('[login] private config will retry with the next session',e&&e.code?e.code:'failed'));
@@ -11222,7 +11223,8 @@ async function initFirebase(generation){
   DB.updateAccount=async(u,patch)=>{if(!serviceAdminCanManageAccount(u))throw Error('대표 계정 보안은 대표만 변경할 수 있습니다.');const next={...u,...(patch||{})},key=authKey(u.loginKey||u.id),updates={};updates['users/'+u.uid+'/loginKey']=key;updates['loginIndex/'+key]=u.uid;if(Object.prototype.hasOwnProperty.call(patch||{},'role')){updates['users/'+u.uid+'/role']=next.role;updates['privateAuth/byId/'+key+'/role']=next.role;}if(Object.prototype.hasOwnProperty.call(patch||{},'status')){updates['users/'+u.uid+'/status']=next.status;updates['privateAuth/byId/'+key+'/status']=next.status;}return fb.update(fb.ref(db),updates);};
   DB.updatePromotionAccount=async(u,role,invite)=>{if(!serviceAdminCanManageAccount(u))throw Error('대표 계정 보안은 대표만 변경할 수 있습니다.');const key=authKey(u.loginKey||u.id),updates={};updates['users/'+u.uid+'/role']=role;updates['users/'+u.uid+'/loginKey']=key;updates['privateAuth/byId/'+key+'/role']=role;updates['loginIndex/'+key]=u.uid;if(invite)updates['promotionSurveys/'+u.uid+'/'+invite.surveyKey]=invite;return fb.update(fb.ref(db),updates);};
   DB.logout=async()=>{clearServiceWorkspaceAdmin();clearProfitRecapSession();if(typeof tlhClearSubscriptions==='function')tlhClearSubscriptions();loginGeneration++;const cur=auth.currentUser;try{if(cur)await within(rawSet('authSessions/'+cur.uid,null),1800,'logout session');}catch(e){}try{await within(authMod.signOut(auth),1800,'logout auth');}catch(e){}};
-  window.__PRESENCE_SECURE_DB={on:(p,cb)=>DB.on(p,cb),set:(p,v)=>DB.set(p,v),update:(p,v)=>DB.update(p,v),remove:p=>DB.remove(p),tx:(p,fn)=>DB.tx(p,fn)};
+  window.__PRESENCE_SECURE_DB=window.PresenceInlineField?undefined:{on:(p,cb)=>DB.on(p,cb),set:(p,v)=>DB.set(p,v),update:(p,v)=>DB.update(p,v),remove:p=>DB.remove(p),tx:(p,fn)=>DB.tx(p,fn)};
+  if(window.PresenceInlineField){window.__firebaseReady=true;return true;}
   DB.on('.info/connected',v=>{setConn(!!v);});
   DB.on('pr',v=>{state.pr=(typeof v==='number')?v:0;renderTree()});
   DB.on('waters',v=>{state.waters=v||{};renderWaterFeed()});
@@ -13844,6 +13846,7 @@ function checkForUpdate(auto){
   }catch(e){}
 }
 (async function boot(){
+  if(window!==parent&&location.search==='?open=fieldinline&v=174'){window.PresenceInlineField?.boot();return;}
   const gate=document.getElementById('authGate');if(gate){gate.classList.add('hidden');gate.setAttribute('aria-hidden','true');}
   try{window.showPresenceLoader&&window.showPresenceLoader('나의 Presence 공간을 찾는 중…');}catch(e){}
   const firebaseReady=await waitForFirebaseReady(9000);
