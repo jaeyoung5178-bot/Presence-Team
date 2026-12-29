@@ -6626,38 +6626,56 @@ function prcTeamHTML(pay){
 function prcBep(month,uid){uid=uid||((me||{}).uid);const teamKey=recapStudioScopedTeam(me)||recapStudioTeamForUid(uid,month+'-28'),snap=recapStudioTeamSnapshot(teamKey),teamValue=Number(((((snap||{}).bep||{})[month]||{})[uid]||0))||0;if(teamValue)return teamValue;return Number((((state.profitMonthlyBep||{})[month]||{})[uid]||0))||0;}
 let prcAdminScope='team',prcAdminFrom='',prcAdminTo='',prcAdminPreset='month',prcAdminUid='';
 let prcPendingRecapReadyUid='',prcPendingExpanded=false;
-function prcPendingRecapMembers(month){
-  if(!me||!canManageTeamRecords(me)||window.__previewRole)return null;
-  const cfg=tlHomeConfig(me);
-  if(!isFounder(me)&&(!cfg||cfg.kind!=='team'))return null;
+function prcPendingRecapReady(){
+  if(!prcCanReadRecapMaterials(me)||state.teamWeeklySalesError||state.recapStudioError)return false;
+  const ready=window.__presenceWorkspaceBaseReady||{};
+  return !LIVE||ready.users===true&&ready.sales===true&&prcPendingRecapReadyUid===me.uid&&
+    (isWorkspaceAdmin(me)?state.recapStudioCanonicalReady===true:!!state.recapStudioTeam);
+}
+function prcPendingRecapMembers(month,session){
+  if(!prcCanReadRecapMaterials(me)||!prcValidMonth(month))return null;
+  const owner=isWorkspaceAdmin(me),teamKey=owner?'':recapStudioScopedTeam(me);
+  if(!owner){
+    if(!teamKey||!session||session.owner||session.teamKey!==teamKey||session.actorUid!==me.uid||month<session.from||month>session.to)return null;
+    try{session.sync();}catch(e){return null;}
+  }
   if(month+'-01'>TODAY)return {eligible:0,pending:[],future:true};
   if(month===TODAY.slice(0,7)&&!prcPayDates(month,month).some(pay=>pay<=TODAY))return {eligible:0,pending:[],beforeFirstFriday:true};
   const cutoff=month+'-'+String(new Date(+month.slice(0,4),+month.slice(5,7),0).getDate()).padStart(2,'0');
   const through=cutoff<TODAY?cutoff:TODAY;
-  const pays=prcPayDates(month,month);
-  const teamKey=recapStudioScopedTeam(me),byUid={};
-  if(teamKey)pays.forEach(function(pay){recapStudioRosterUsers(teamKey,pay).forEach(function(u){byUid[u.uid]=u;});});
-  const worked=new Set();
+  const pays=prcPayDates(month,month).filter(pay=>pay<=through),firstWork=new Map();
   Object.values(state.sales||{}).forEach(function(e){
-    if(e&&e.date<=through&&saleEntryCountsAsWork(e))worked.add(String(e.name||'').replace(/\s/g,''));
+    if(!e||!e.date||e.date>through||!saleEntryCountsAsWork(e))return;
+    const key=e.uid?'uid:'+e.uid:'name:'+String(e.name||'').replace(/\s/g,'');
+    if(!firstWork.has(key)||firstWork.get(key)>e.date)firstWork.set(key,e.date);
   });
-  const eligible=(teamKey?Object.values(byUid):Object.values(state.users||{})).filter(function(u){
-    if(!u||!u.uid||!u.name||(u.status&&u.status!=='active')||isRosterExcludedAccount(u)||isDeparted(u.name)||!prcMemberEligibleForRecap(u,month))return false;
-    const name=String(u.name).replace(/\s/g,'');
-    const first=salesFirstFieldDate(u.name);
-    return (!first||first<=through)&&worked.has(name);
+  const weekly=prcReadableWeekly(),pending=[];
+  let eligible=0;
+  (owner?Object.values(state.users||{}):session.people).forEach(function(u){
+    if(!u?.uid||!u.name||u.status!=='active'||isRosterExcludedAccount(u)||memberRosterIsTest(u)||isDeparted(u.name)||miInfo(u.name)?.left)return;
+    const account=state.users?.[u.uid];
+    if(account&&(account.status!=='active'||isRosterExcludedAccount(account)))return;
+    const worked=[firstWork.get('uid:'+u.uid),firstWork.get('name:'+String(u.name).replace(/\s/g,''))].filter(Boolean).sort()[0];
+    if(!worked)return;
+    const first=salesFirstFieldDate(u.name)||worked,weeks=[];
+    for(const [index,pay] of pays.entries()){
+      if(!owner&&u.teamPays[pay]!==teamKey)continue;
+      if(!prcMemberEligibleForRecap(u,pay)||first&&prcWeekInfo(pay).ed<first)continue;
+      weeks.push(index+1);
+    }
+    if(!weeks.length)return;
+    eligible++;
+    // A saved zero is a submission. A partly filled month is not a blank month.
+    if(!pays.some(pay=>(owner||u.teamPays[pay]===teamKey)&&weekly[pay]?.[u.uid]!=null))pending.push({name:u.name,weeks});
   });
-  const weekly=prcReadableWeekly();
-  const pending=eligible.filter(function(u){
-    return !pays.some(function(pay){return (weekly[pay]||{})[u.uid]!=null;});
-  }).sort(function(a,b){return String(a.name).localeCompare(String(b.name),'ko');});
-  return {eligible:eligible.length,pending:pending};
+  pending.sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  return {eligible,pending};
 }
-function prcPendingRecapHTML(month){
-  if(!me||!canManageTeamRecords(me)||window.__previewRole)return '';
-  const label=prcMonthLabel(month),ready=!LIVE||((window.__presenceWorkspaceBaseReady||{}).users===true&&(window.__presenceWorkspaceBaseReady||{}).sales===true&&prcPendingRecapReadyUid===me.uid);
+function prcPendingRecapHTML(month,session){
+  if(!prcCanReadRecapMaterials(me))return '';
+  const label=prcMonthLabel(month),ready=prcPendingRecapReady();
   if(!ready)return '<aside class="prp-card prp-loading" aria-live="polite"><div class="prp-top"><span class="prp-eyebrow">RECAP STATUS</span><span class="prp-pill">불러오는 중</span></div><h3>'+esc(label)+' 리캡 미작성</h3><p>팀원·필드 기록·주간 리캡을 확인하고 있어요.</p></aside>';
-  const result=prcPendingRecapMembers(month);
+  const result=prcPendingRecapMembers(month,session);
   if(result===null)return '<aside class="prp-card prp-ineligible"><div class="prp-top"><span class="prp-eyebrow">RECAP STATUS</span></div><h3>'+esc(label)+' 리캡 현황</h3><p>표시할 수 있는 팀 범위가 연결되지 않았어요.</p></aside>';
   if(result.future)return '<aside class="prp-card prp-ineligible"><div class="prp-top"><span class="prp-eyebrow">RECAP STATUS</span></div><h3>'+esc(label)+' 리캡 현황</h3><p>아직 시작하지 않은 월이에요.</p></aside>';
   if(result.beforeFirstFriday)return '<aside class="prp-card prp-ineligible"><div class="prp-top"><span class="prp-eyebrow">RECAP STATUS</span></div><h3>'+esc(label)+' 리캡 현황</h3><p>첫 금요일 리캡 기록일을 기다리고 있어요.</p></aside>';
@@ -6667,12 +6685,12 @@ function prcPendingRecapHTML(month){
   const detail=more?'<details class="prp-more"'+(prcPendingExpanded?' open':'')+' ontoggle="prcPendingExpanded=this.open"><summary>나머지 '+(pending.length-4)+'명 보기</summary><div class="prp-names">'+more+'</div></details>':'';
   return '<aside class="prp-card '+(pending.length?'prp-has-pending':'prp-empty')+'" aria-live="polite"><div class="prp-top"><span class="prp-eyebrow">RECAP STATUS</span><span class="prp-pill">'+pending.length+'명</span></div><h3>'+esc(label)+' 리캡 미작성</h3><p>필드 근무 이력이 있는 팀원만 확인해요. 0원 저장도 기록에 포함돼요.</p>'+(pending.length?'<div class="prp-names">'+names+'</div>'+detail:result.eligible?'<div class="prp-clear">모두 한 건 이상 기록했어요.</div>':'<div class="prp-clear">아직 필드 근무 이력이 있는 팀원이 없어요.</div>')+'</aside>';
 }
-function prcPendingMount(month){
+function prcPendingMount(month,session){
   const controls=document.querySelector('#profitRecapAdminView .pra-controls');
   if(!controls)return;
   const row=document.createElement('div');row.className='prp-delivery';
   controls.parentNode.insertBefore(row,controls);row.appendChild(controls);
-  row.insertAdjacentHTML('beforeend',prcPendingRecapHTML(month));
+  row.insertAdjacentHTML('beforeend',prcPendingRecapHTML(month,session));
   const card=row.querySelector('.prp-card');
   if(card){const art=document.createElement('img');art.className='prp-art';art.src='assets/workspace/recap-status-20260928.webp';art.alt='';art.loading='lazy';art.width=64;art.height=64;card.insertBefore(art,card.firstChild);}
 }
@@ -6827,9 +6845,9 @@ async function renderProfitRecapAdminView(){
   const singleMonth=prcAdminFrom===prcAdminTo,chosenMonth=singleMonth?prcAdminFrom:prcAdminTo,selectionLabel=singleMonth?prcMonthLabel(prcAdminFrom):rangeLabel,downloadLabel=prcAdminScope==='person'?'개인자료':'팀 전체자료';
   const monthPicker='<div class="pra-month-picker"><div class="pra-month-copy"><label for="praReportMonth">리캡 월</label><small>선택한 월의 미리보기 · PPT 자료</small></div><div class="pra-month-input"><button type="button" data-pra-prev onclick="prcAdminShiftMonth(-1)" aria-label="이전 리캡 월">←</button><select id="praReportMonth" onchange="prcAdminSetMonth(this.value)" aria-label="리캡 월 선택">'+prcAdminMonthOptions(chosenMonth)+'</select><button type="button" data-pra-next onclick="prcAdminShiftMonth(1)" aria-label="다음 리캡 월"'+(chosenMonth>=TODAY.slice(0,7)?' disabled':'')+'>→</button></div></div>';
   const controls='<p class="pra-scope-note">'+esc(session.label)+' · 팀 배정이 확인된 주간 기록만 포함합니다. 본드는 주간 입력 참고값이며 확인 원장과 구분합니다.</p>'+monthPicker+'<div class="pra-controls"><div class="pra-seg"><button class="'+(prcAdminScope==='team'?'on':'')+'" onclick="prcAdminSetScope(\'team\')">팀 전체</button><button class="'+(prcAdminScope==='person'?'on':'')+'" onclick="prcAdminSetScope(\'person\')">개인별</button></div><select id="praUid" onchange="prcAdminSetUid(this.value)"'+(prcAdminScope==='team'?' disabled':'')+' aria-label="개인 리캡 대상">'+leaders.map(function(u){return '<option value="'+esc(u.uid)+'"'+(u.uid===prcAdminUid?' selected':'')+'>'+esc(u.name)+' · '+esc(u.role)+'</option>';}).join('')+'</select><button class="pra-download" onclick="exportProfitRecapPpt(\''+(prcAdminScope==='person'?'person':'team')+'\',\'admin\')">'+esc(selectionLabel)+' '+downloadLabel+' PPT 다운로드</button></div><details class="pra-advanced"'+(prcAdminPreset!=='month'?' open':'')+'><summary>여러 달·분기·반기·연도 자료 받기</summary><div class="pra-range"><select id="praPreset" onchange="prcAdminSetPreset(this.value)" aria-label="보고서 기간 단위"><option value="month"'+(prcAdminPreset==='month'?' selected':'')+'>월간</option><option value="quarter"'+(prcAdminPreset==='quarter'?' selected':'')+'>분기</option><option value="half"'+(prcAdminPreset==='half'?' selected':'')+'>반기</option><option value="year"'+(prcAdminPreset==='year'?' selected':'')+'>연도</option><option value="custom"'+(prcAdminPreset==='custom'?' selected':'')+'>직접 지정</option></select><input id="praFrom" type="month" value="'+prcAdminFrom+'" onchange="prcAdminSetRange(\'from\',this.value)" aria-label="리포트 시작월"><i>~</i><input id="praTo" type="month" value="'+prcAdminTo+'" onchange="prcAdminSetRange(\'to\',this.value)" aria-label="리포트 종료월"></div></details>';
-  if(!data.rows.length){box.innerHTML=controls+'<div class="pra-empty">선택한 범위의 세일즈·주간 리캡 데이터가 아직 없어요.<br>세일즈 또는 금요일 리캡이 저장되면 같은 계산 기준으로 바로 반영됩니다.</div>';if(session.owner)prcPendingMount(chosenMonth);return;}
+  if(!data.rows.length){box.innerHTML=controls+'<div class="pra-empty">선택한 범위의 세일즈·주간 리캡 데이터가 아직 없어요.<br>세일즈 또는 금요일 리캡이 저장되면 같은 계산 기준으로 바로 반영됩니다.</div>';prcPendingMount(chosenMonth,session);return;}
   box.innerHTML=controls+'<div class="pra-deck">'+prcCoverHTML(data,prcAdminFrom,prcAdminTo,scopeName)+prcSummaryHTML(data,rangeLabel)+prcProductivityHTML(data)+prcAdminDetailSlides(data,prcAdminScope,scopeName,rangeLabel)+'</div>';
-  if(session.owner)prcPendingMount(chosenMonth);
+  prcPendingMount(chosenMonth,session);
 }
 const prcExportSelections=new Map();
 let prcExportSelectionActor='';
@@ -11248,7 +11266,7 @@ async function initFirebase(generation){
       profitRecapOff.push(rawOn('promotionSurveys/'+uid,v=>applyPromotionSurveyState({[uid]:v||{}})));
     }
     if(canonicalRecapManager){
-      profitRecapOff.push(rawOn('weeklyProfitRecaps',v=>{state.weeklyProfitRecaps=v||{};prcPendingRecapReadyUid=uid;if(owner){const mirror={};Object.keys(v||{}).forEach(pay=>Object.keys(v[pay]||{}).forEach(id=>{mirror['weeklyProfitRecapsPrivate/'+id+'/'+pay]=v[pay][id];}));if(Object.keys(mirror).length)fb.update(fb.ref(db),mirror).catch(e=>console.warn('[profit recap mirror]',e));}if(canProfitRecap(me)&&typeof curTab!=='undefined'&&curTab==='profitrecap')renderProfitRecap();if(me&&canManageTeamRecords(me)&&typeof curTab!=='undefined'&&curTab==='recap')renderRecap();}));
+      profitRecapOff.push(rawOn('weeklyProfitRecaps',v=>{state.weeklyProfitRecaps=v||{};prcPendingRecapReadyUid=uid;if(me&&curTab==='home')window.dispatchEvent(new Event('presence:team-records'));if(owner){const mirror={};Object.keys(v||{}).forEach(pay=>Object.keys(v[pay]||{}).forEach(id=>{mirror['weeklyProfitRecapsPrivate/'+id+'/'+pay]=v[pay][id];}));if(Object.keys(mirror).length)fb.update(fb.ref(db),mirror).catch(e=>console.warn('[profit recap mirror]',e));}if(canProfitRecap(me)&&typeof curTab!=='undefined'&&curTab==='profitrecap')renderProfitRecap();if(me&&canManageTeamRecords(me)&&typeof curTab!=='undefined'&&curTab==='recap')renderRecap();}));
       profitRecapOff.push(rawOn('profitMonthlyBep',v=>{state.profitMonthlyBep=v||{};if(owner){const mirror={};Object.keys(v||{}).forEach(month=>Object.keys(v[month]||{}).forEach(id=>{mirror['profitMonthlyBepPrivate/'+id+'/'+month]=v[month][id];}));if(Object.keys(mirror).length)fb.update(fb.ref(db),mirror).catch(e=>console.warn('[profit BEP mirror]',e));}if(canProfitRecap(me)&&typeof curTab!=='undefined'&&curTab==='profitrecap')renderProfitRecap();if(me&&canManageTeamRecords(me)&&typeof curTab!=='undefined'&&curTab==='recap')renderRecap();}));
     }else{
       const ownWeekly={},ownBep={},legacyWeekly={},legacyBep={},canonicalWeekly={},canonicalBep={},weeklyValueOff={},bepValueOff={};state.weeklyProfitRecaps=ownWeekly;state.profitMonthlyBep=ownBep;
@@ -11351,18 +11369,19 @@ async function initFirebase(generation){
   DB.on('rnPresets',v=>{state.rnPresets=v||null;if(typeof curTab!=='undefined'&&curTab==='rejectnote'&&typeof renderRejectNote==='function')renderRejectNote();});
   DB.on('sales',v=>{
     state.sales=saleRecordsFromSnapshot(v);state.teamWeeklySalesError=false;
-    if(me&&curTab==='tlmanager')window.dispatchEvent(new Event('presence:team-records'));
+    if(me&&(curTab==='tlmanager'||curTab==='home'))window.dispatchEvent(new Event('presence:team-records'));
     (window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).sales=true;
     if(me){renderSales();renderPerfGauge();}
     renderScores();renderComp();renderDaisoCompetition();
     if(me&&curTab==='tlhome')renderTLHome();
     if(me&&curTab==='teamweeklyrecap')renderTeamWeeklyRecap();
     if(me&&curTab==='recap'&&canManageTeamRecords(me))renderProfitRecapAdminView();
-  },function(){state.teamWeeklySalesError=true;if(me&&curTab==='teamweeklyrecap')renderTeamWeeklyRecap();if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
+  },function(){state.teamWeeklySalesError=true;if(me&&curTab==='home')window.dispatchEvent(new Event('presence:team-records'));if(me&&curTab==='teamweeklyrecap')renderTeamWeeklyRecap();if(me&&curTab==='tlhome'&&tlHomeView==='catchup')renderTLHome();});
   DB.on('users',v=>{
     state.users=v?{...v}:{};
     (window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).users=true;
     if(me)me=state.users[me.uid]||me;
+    if(me&&curTab==='home')window.dispatchEvent(new Event('presence:team-records'));
     if(presenceUsageActor&&!presenceUsageTrackable(me))presenceUsageDispose();
     if(me&&isFounder(me))renderAdmin();updateCounts();if(me){renderSales();renderPerfGauge();if(document.getElementById('dailyList'))renderDaily();renderBell();renderRecruitDaily();renderDaisoCompetition();if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();if(canManageTeamRecords(me)&&typeof curTab!=='undefined'&&curTab==='contacts')renderTeamContacts();if(document.getElementById('notifModal')&&document.getElementById('notifModal').classList.contains('on'))renderNotifList();}
     if(me&&isFounder(me)){syncHubDirectory();presenceScheduleTLMemberProjection();}
@@ -18737,6 +18756,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
-<script src="assets/presence-renewal.js?v=20261229-recap2"></script>
+<script src="assets/presence-renewal.js?v=20261230-pending1"></script>
 </body>
 </html>

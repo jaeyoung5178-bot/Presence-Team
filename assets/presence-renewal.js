@@ -62,6 +62,53 @@
   }
   const canDownloadRecap = () => managerAllowed() && typeof prcCanReadRecapMaterials === 'function' && prcCanReadRecapMaterials(actor());
   const latestRecapMonth = () => prcLatestPayMonth(today());
+  // Only an approved TL's current team projection can populate the home list.
+  let pendingAccess=null;
+  function clearPendingAccess(){
+    const prev=pendingAccess;pendingAccess=null;prev?.off?.();
+    $('rnRecapPending')?.replaceChildren();
+  }
+  function homePendingSession(month){
+    const team=recapStudioScopedTeam(actor());
+    const key=()=>JSON.stringify([actor()?.uid,actor()?.role,month,window.__recapStudioReadGeneration,recapStudioScopedTeam(actor()),state.recapStudioTeam?.roster]);
+    if(pendingAccess?.key===key())return pendingAccess;
+    clearPendingAccess();
+    const current=pendingAccess={key:key(),phase:'loading',ticket:0};
+    const valid=()=>pendingAccess===current&&curTab==='home'&&canDownloadRecap()&&current.key===key();
+    current.off=DB.on('tlWorkspaceMembers/'+team,async()=>{
+      if(!valid())return;
+      const ticket=++current.ticket;current.phase='loading';current.session=null;queue();
+      try{
+        const scope=await prcCaptureMaterials(month,month,'',key);
+        if(!valid()||ticket!==current.ticket)return;
+        scope.sync();current.session=scope;current.phase='ready';
+      }catch(e){if(!valid()||ticket!==current.ticket)return;current.phase='error';}
+      queue();
+    },()=>{if(valid()){current.ticket++;current.session=null;current.phase='error';queue();}});
+    return current;
+  }
+  function pendingWeeks(weeks){
+    if(!weeks.length)return '';
+    const first=weeks[0],last=weeks[weeks.length-1];
+    return (weeks.length>1&&last-first+1===weeks.length?first+'~'+last:weeks.join('·'))+'주차';
+  }
+  function homePendingHTML(){
+    const month=latestRecapMonth(),title=Number(month.slice(5))+'월 리캡 미작성';
+    const panel=(body,count='')=>'<aside id="rnRecapPending" aria-live="polite" aria-atomic="true"><div class="rn-pending-head">'+E(title)+(count!==''?'<b class="'+(count?'rn-open':'')+'">'+count+'명</b>':'')+'</div>'+body+'</aside>';
+    const hint=message=>panel('<span class="rn-pending-hint">'+E(message)+'</span>');
+    if(state.teamWeeklySalesError||state.recapStudioError)return hint('기록 확인이 필요해요');
+    if(!prcPendingRecapReady())return hint('기록 확인 중…');
+    const scope=workspaceAdmin(actor())?null:homePendingSession(month);
+    if(scope?.phase==='loading')return hint('우리 팀 확인 중…');
+    if(scope?.phase==='error')return hint('팀 권한을 확인해 주세요');
+    const result=prcPendingRecapMembers(month,scope?.session);
+    if(!result)return hint('팀 권한을 확인해 주세요');
+    if(result.future||result.beforeFirstFriday)return hint('첫 리캡 작성일 전이에요');
+    if(!result.eligible)return hint('아직 작성 대상이 없어요');
+    if(!result.pending.length)return panel('<span class="rn-pending-hint">모두 한 번 이상 작성했어요</span>',0);
+    const names=result.pending.map(u=>'<li><strong>'+E(u.name)+'</strong><span>'+E(pendingWeeks(u.weeks))+'</span></li>').join('');
+    return panel('<ul aria-label="한 번도 저장하지 않은 팀원과 해당 주차">'+names+'</ul>',result.pending.length);
+  }
   function taskItems() {
     const downloads=canDownloadRecap()?[['리캡 다운로드','recap-download','download']]:[];
     if(service())return [
@@ -89,7 +136,7 @@
       }
       return '';
     };
-    return '<section id="rnTasks" class="rn-card"><h2>'+icon('check')+''+(service()?'팀 운영':'오늘 내가 해야 할 일')+'</h2>'+sprite('holly','rn-card-holly')+'<nav class="rn-tasks" aria-label="'+(service()?'팀 운영':'역할별 오늘 할 일')+'" >'+taskItems().map(([label,key,shape])=>{const saved=status(key);return button(icon(shape)+'<span class="rn-task-copy"><span>'+E(label)+'</span>'+(saved?'<small>'+E(saved)+'</small>':'')+'</span>','task',key,(key==='recaplab'?'rn-primary':'')+(saved?' rn-task-saved':''));}).join('')+'</nav></section>';
+    return '<section id="rnTasks" class="rn-card"><h2>'+icon('check')+''+(service()?'팀 운영':'오늘 내가 해야 할 일')+'</h2>'+sprite('holly','rn-card-holly')+'<nav class="rn-tasks" aria-label="'+(service()?'팀 운영':'역할별 오늘 할 일')+'" >'+taskItems().map(([label,key,shape])=>{const saved=status(key);const item=button(icon(shape)+'<span class="rn-task-copy"><span>'+E(label)+'</span>'+(saved?'<small>'+E(saved)+'</small>':'')+'</span>','task',key,(key==='recaplab'?'rn-primary':'')+(saved?' rn-task-saved':''));return key==='recap-download'?'<div class="rn-recap-row">'+item+homePendingHTML()+'</div>':item;}).join('')+'</nav></section>';
   }
   function chartHTML(range) {
     const labels=['월','화','수','목','금','토','일'], points=labels.map((label,i)=>{
@@ -450,6 +497,7 @@
     else if(tab!=='dailyfeedback'&&feedback.uid)stopFeedback();
     if(tab==='dailyfeedback'){if(feedbackAllowed())syncFeedback();else{stopFeedback(true);go('home');}}
     decorateFeedbackEntry();
+    if(!generalHome||!canDownloadRecap()||workspaceAdmin(actor())&&pendingAccess)clearPendingAccess();
     if(generalHome)drawHome();
     if(tab==='peoplehub')markup($('workspacePeople'),peopleHTML());
     if(tab==='learnhub')drawProgress();
@@ -475,7 +523,7 @@
       if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
     }
   }
-  function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){clearManagerDownload();stopFeedback(true);if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){clearManagerDownload();stopFeedback(true);session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
+  function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){clearPendingAccess();clearManagerDownload();stopFeedback(true);if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){clearPendingAccess();clearManagerDownload();stopFeedback(true);session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
   function handleClick(e) {
     const b=e.target.closest('[data-rn]');if(!b)return;const action=b.dataset.rn,value=b.dataset.value;
     if(action==='manager-save'){
@@ -982,6 +1030,9 @@
           values.recapStudioTeams[team].weekly[pay]??={};values.recapStudioTeams[team].weekly[pay][person.uid]={uid:person.uid,name:person.name,teamKey:team,payDate:pay,activityFrom:info.sd,weekEnding:info.ed,payType:'performance',netPayment:count*60000,rejectCLCount:0,rejectSWCount:0,resubmitCount:0,bondBalance:count*40000};
         });
       });
+      if(query.get('pending')==='1')for(const team of ['fuse','youngwave'])for(const [pay,records] of Object.entries(values.recapStudioTeams[team].weekly)){
+        if(pay.startsWith(latestRecapMonth())){delete records[member.uid];delete records[foreign.uid];}
+      }
       state.users=requested==='admin'?values.users:{[leader.uid]:leader,[member.uid]:member};state.sales=requested==='admin'?values.sales:Object.fromEntries(Object.entries(values.sales).filter(([,s])=>s.uid!==foreign.uid));
       values.workspaceLearning={};if(query.get('feedbackState')!=='empty')for(const person of [leader,member,foreign]){
         const team=person.uid===foreign.uid?'YOUNG WAVE':'FUSE',kind=person.role==='TL'?'training':'field';values.workspaceLearning[person.uid]={};
@@ -995,6 +1046,7 @@
       state.recapStudioTeams=requested==='admin'?values.recapStudioTeams:{fuse:values.recapStudioTeams.fuse};state.recapStudioTeam=values.recapStudioTeams.fuse;state.recapStudioTeamKey='fuse';state.recapStudioCanonicalReady=true;
       if(window.PresenceTLWorkspaceAccess){window.PresenceTLWorkspaceAccess.get=(u,cfg)=>u?.uid===leader.uid&&cfg?.teamKey==='fuse'&&grant.active?{uid:leader.uid,...grant}:null;window.PresenceTLWorkspaceAccess.authorize=async input=>{if(actor()?.uid!==leader.uid||input.teamKey!=='fuse'||grant.capabilities[input.capability]!==true)throw Error('관리자가 이 기능을 허용하지 않았습니다.');return actor();};}
     }
+    prcPendingRecapReadyUid=uid;
     window.__presenceWorkspaceBaseReady={users:true,sales:true,dossier:true};
     $('authGate')?.classList.add('hidden');$('app')?.classList.remove('hidden');document.body.classList.add('app-on');
     ['presenceEntryLobby','presenceGameLoader','presenceChristmasIntro'].forEach(id=>{const el=$(id);if(el){el.classList.remove('show','on');el.style.display='none';}});
@@ -1093,7 +1145,26 @@
     body.presence-renewal #app .rn-download-actions>a{display:inline-flex!important;align-items:center!important;justify-content:center!important;min-height:48px!important;padding:9px 15px!important;box-sizing:border-box!important;border-radius:9px!important;text-decoration:none!important;font-size:16px!important}
     body.presence-renewal #app .rn-download small{display:block!important;font-size:12px!important;color:#637268!important;line-height:1.6!important}
     body.presence-renewal #app .rn-download-error{color:#a61d2e!important}
-    body.presence-renewal #app #rnTasks .rn-tasks button[data-value="recap-download"]{grid-column:1/-1!important;min-height:46px!important;padding:8px 12px!important;background:#e9f4ed!important;border:1px solid #bfd9cb!important;border-radius:8px!important;color:#174b37!important;font-weight:750!important}
+    #rnTasks .rn-recap-row{display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:16px;min-width:0}
+    body.presence-renewal #app #rnTasks .rn-tasks button[data-value="recap-download"]{width:100%!important;min-height:54px!important;padding:8px 12px!important;background:#e9f4ed!important;border:1px solid #bfd9cb!important;border-radius:8px!important;color:#174b37!important;font-weight:750!important}
+    #rnRecapPending{min-width:0;line-height:1.4;letter-spacing:-.025em;text-align:left;color:#20392e;padding:3px 0;font-size:14px}
+    #rnRecapPending .rn-pending-head,#rnRecapPending li{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
+    #rnRecapPending .rn-pending-head{font-size:13px;font-weight:700;word-break:keep-all}
+    #rnRecapPending .rn-pending-head b{line-height:1.55;font-weight:750;border-radius:6px;font-size:12px;padding:0 6px;background:#e6f2e9;color:#24593c}
+    #rnRecapPending .rn-pending-head b.rn-open{color:#a42535;background:#fbe7e7}
+    #rnRecapPending ul{display:flex;flex-wrap:wrap;list-style:none;margin:4px 0 0;padding:0;gap:3px 14px}
+    #rnRecapPending li{padding:0;margin:0;gap:1px 5px;max-width:100%}
+    #rnRecapPending strong{font-size:14px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+    #rnRecapPending li span,#rnRecapPending .rn-pending-hint{color:#52675a;font-size:12px;word-break:keep-all}
+    @container rn-tasks-card (max-width:420px){
+      #rnTasks .rn-recap-row{grid-template-columns:minmax(0, .93fr) minmax(0, 1.07fr);gap:10px}
+      body.presence-renewal #app #rnTasks .rn-tasks button[data-value="recap-download"]{justify-content:center!important;padding:8px 4px!important;gap:5px!important;font-size:14px!important}
+      #rnRecapPending .rn-pending-head{gap:2px 4px;font-size:12px}
+    }
+    @container rn-tasks-card (max-width:310px){
+      body.presence-renewal #app #rnTasks .rn-tasks button[data-value="recap-download"]{flex-direction:column!important;font-size:13px!important}
+      #rnRecapPending .rn-pending-head b{padding:0 4px}
+    }
     body.presence-renewal #app #rnTasks .rn-tasks button[data-value="recap-download"]:focus-visible{outline:3px solid #205cc5!important;outline-offset:2px!important}
     @media(max-height:800px) and (min-width:980px){body.presence-renewal #app #rail .rn-sidebar-tree{max-height:200px!important}body.presence-renewal #app #rail{gap:4px!important;padding-top:16px!important}body.presence-renewal #app #rail button.mtab{min-height:44px!important;padding-top:10px!important;padding-bottom:10px!important}}
     @media(max-width:1150px){body.presence-renewal #app #rnValues{gap:12px!important}body.presence-renewal #app #rnValues>strong{width:100%!important}}
