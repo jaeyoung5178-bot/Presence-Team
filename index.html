@@ -6549,7 +6549,59 @@ function presenceRecapMaterialAccessChanged(){if(presenceRecapMaterialsResume())
 function prcReadRecapMembers(month){if(!prcCanReadRecapMaterials(me))return [];const pays=prcPayDates(month,month),keys=isWorkspaceAdmin(me)?['presence','fuse','youngwave']:[recapStudioScopedTeam(me)],byUid={};keys.forEach(function(key){Object.entries((recapStudioTeamSnapshot(key)||{}).roster||{}).forEach(function([uid,entry]){if(pays.some(pay=>recapStudioRosterActive(entry,pay)&&prcMemberEligibleForRecap(entry,pay)))byUid[uid]={...entry,uid,status:'active'};});});return Object.values(byUid).sort(joinSort);}
 let prcMaterialAssetsPromise=null,prcMaterialPreviewGeneration=0;
 function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.resolve(window.PresenceRecapExportScope);if(!prcMaterialAssetsPromise)prcMaterialAssetsPromise=new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-recap-export-scope.js?v=20261213-service-admin1';script.onload=()=>resolve(window.PresenceRecapExportScope);script.onerror=()=>{prcMaterialAssetsPromise=null;reject(Error('리캡 자료 도구를 불러오지 못했습니다.'));};document.head.appendChild(script);});return prcMaterialAssetsPromise;}
-async function prcCaptureMaterials(from,to,uid,selection){if(!prcCanReadRecapMaterials(me))throw Error('리캡 자료를 열 수 있는 권한이 없습니다.');if(!prcValidMonth(from)||!prcValidMonth(to)||from>to)throw Error('리캡 기간을 확인해 주세요.');const localPeople=prcRangeMonths(from,to).flatMap(prcReadRecapMembers);if(uid&&!localPeople.some(u=>u.uid===uid))throw Error('우리 팀의 승인된 리캡 대상만 선택할 수 있습니다.');const initialSelection=JSON.stringify(selection?selection():[from,to,uid]),actorUid=me.uid,epoch=window.__recapStudioReadGeneration||0,module=await prcMaterialAssets();if(JSON.stringify(selection?selection():[from,to,uid])!==initialSelection||me?.uid!==actorUid||epoch!==(window.__recapStudioReadGeneration||0)||!prcCanReadRecapMaterials(me))throw Error('계정이나 리캡 권한이 변경되었습니다.');const meta=prcReportPeriodMeta(from,to),api={actor:()=>me,get:p=>DB.get(p),generation:()=>window.__recapStudioReadGeneration||0,selection:selection||(()=>[from,to,uid]),localAllowed:prcCanReadRecapMaterials,eligible:prcMemberEligibleForRecap,week:prcWeekInfo,payType:prcPayTypeOf,resubmits:prcResubmitTotal,rejectRate:prcRejectRate,finalize:prcFinalizeSalesTotals,sortPeople:joinSort};return module.create(api).capture({from,to,uid:uid||'',meta});}
+// The grant-time TL sales snapshot can predate this month's records. Use the
+// workbook's live, authenticated sales feed only after server-side team, roster
+// and pay-week checks. Never request an unscoped sales path for a TL.
+function prcProjectTeamSales(session,meta,users,sales){
+  const people=new Map(),unique=new Map(),windows=new Map();
+  const norm=value=>String(value||'').replace(/\s/g,'');
+  for(const [key,u] of Object.entries(users||{})){
+    if(!u?.name)continue;
+    const name=norm(u.name),uid=u.uid||key;
+    if(!unique.has(name))unique.set(name,uid);
+    else if(unique.get(name)!==uid)unique.set(name,null);
+  }
+  for(const p of session.people){
+    const weeks=meta.pays.filter(pay=>p.teamPays[pay]===session.teamKey);
+    if(!weeks.length)continue;
+    people.set(p.uid,p);
+    windows.set(p.uid,weeks.map(pay=>prcWeekInfo(pay)));
+  }
+  const result=Object.create(null);
+  for(const entry of Object.values(sales||{})){
+    if(!entry?.date||!entry.name)continue;
+    const name=norm(entry.name),uid=entry.uid||unique.get(name),person=people.get(uid);
+    if(!person||norm(person.name)!==name||entry.teamKey&&entry.teamKey!==session.teamKey)continue;
+    if(!windows.get(uid).some(w=>w.sd<=entry.date&&entry.date<=w.ed))continue;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)||!saleEntryCountsAsWork(entry))continue;
+    const count=Number(entry.count??0);
+    if(!Number.isFinite(count)||count<0)throw Error('필드 기록의 세일즈 건수를 확인해 주세요.');
+    const dates=result[uid]||(result[uid]=Object.create(null));
+    if(dates[entry.date]&&dates[entry.date].count!==count)throw Error('같은 날의 실적이 중복되었습니다.');
+    dates[entry.date]={count,checked:true};
+  }
+  return result;
+}
+async function prcCaptureApprovedSession(module,api,request){
+  const get=api.get;
+  let session;
+  const scoped=async path=>{
+    const value=await get(path);
+    if(!session||session.owner||path!=='tlWorkspaceSales/'+session.teamKey)return value;
+    session.sync();
+    const ready=()=>window.__presenceWorkspaceBaseReady?.sales&&window.__presenceWorkspaceBaseReady?.users;
+    for(let tries=0;!ready()&&!state.teamWeeklySalesError&&tries<60;tries++){
+      await new Promise(resolve=>setTimeout(resolve,100));
+      session.sync();
+    }
+    if(!ready()||state.teamWeeklySalesError)throw Error('팀 실적을 아직 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+    if(!prcCanReadRecapMaterials(me)||recapStudioScopedTeam(me)!==session.teamKey)throw Error('팀 리캡 권한을 다시 확인해 주세요.');
+    return prcProjectTeamSales(session,request.meta,state.users,state.sales);
+  };
+  session=await module.create({...api,get:scoped}).capture(request);
+  return session;
+}
+async function prcCaptureMaterials(from,to,uid,selection){if(!prcCanReadRecapMaterials(me))throw Error('리캡 자료를 열 수 있는 권한이 없습니다.');if(!prcValidMonth(from)||!prcValidMonth(to)||from>to)throw Error('리캡 기간을 확인해 주세요.');const localPeople=prcRangeMonths(from,to).flatMap(prcReadRecapMembers);if(uid&&!localPeople.some(u=>u.uid===uid))throw Error('우리 팀의 승인된 리캡 대상만 선택할 수 있습니다.');const initialSelection=JSON.stringify(selection?selection():[from,to,uid]),actorUid=me.uid,epoch=window.__recapStudioReadGeneration||0,module=await prcMaterialAssets();if(JSON.stringify(selection?selection():[from,to,uid])!==initialSelection||me?.uid!==actorUid||epoch!==(window.__recapStudioReadGeneration||0)||!prcCanReadRecapMaterials(me))throw Error('계정이나 리캡 권한이 변경되었습니다.');const meta=prcReportPeriodMeta(from,to),api={actor:()=>me,get:p=>DB.get(p),generation:()=>window.__recapStudioReadGeneration||0,selection:selection||(()=>[from,to,uid]),localAllowed:prcCanReadRecapMaterials,eligible:prcMemberEligibleForRecap,week:prcWeekInfo,payType:prcPayTypeOf,resubmits:prcResubmitTotal,rejectRate:prcRejectRate,finalize:prcFinalizeSalesTotals,sortPeople:joinSort};return prcCaptureApprovedSession(module,api,{from,to,uid:uid||'',meta});}
 function prcMaterialSlice(data,uid){if(!uid)return data;const rows=data.rows.filter(r=>r.uid===uid),pays=data.pays,records=rows.flatMap(r=>r.records.filter(Boolean)),weeklySales=pays.map((_,i)=>rows.reduce((n,r)=>n+(r.weekly[i]||0),0)),weeklyRejects=pays.map((_,i)=>rows.reduce((n,r)=>{const record=r.records[i];return n+(record?Math.max(0,prcRejectTotal(record)-prcResubmitTotal(record)):0);},0)),weeklyIncome=pays.map((_,i)=>rows.reduce((n,r)=>n+Number(r.records[i]?.netPayment??(r.records[i]?.payType==='hourly'?r.records[i].hourlyPay:0)??0),0));return {...data,rows,records,totals:prcRowTotals(rows,pays),weeklySales,weeklyRejects,weeklyIncome};}
 function prcBondDisplay(row){return row.bondKnown===false?'미확인':'₩'+prcFmt(row.bond);}
 async function presenceOpenRecapMaterials(month){if(!prcCanReadRecapMaterials(me))return;prcAdminFrom=prcAdminTo=prcValidMonth(month)||prcLatestPayMonth(TODAY);prcAdminPreset='month';prcAdminScope='team';goTab('recap');}
@@ -18685,6 +18737,6 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
-<script src="assets/presence-renewal.js?v=20261229-recap1"></script>
+<script src="assets/presence-renewal.js?v=20261229-recap2"></script>
 </body>
 </html>

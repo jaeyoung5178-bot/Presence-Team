@@ -290,7 +290,7 @@
     const selection=()=>managerExportContext().key;
     if(selection()!==context.key)throw Error('선택한 기간이나 팀이 바뀌었습니다. 다시 준비해 주세요.');
     const api={actor,get:path=>DB.get(path),generation:()=>window.__recapStudioReadGeneration||0,selection,localAllowed:u=>managerAllowed()&&prcCanReadRecapMaterials(u),eligible:prcMemberEligibleForRecap,week:prcWeekInfo,payType:prcPayTypeOf,resubmits:prcResubmitTotal,rejectRate:prcRejectRate,finalize:prcFinalizeSalesTotals,sortPeople:joinSort,countsAsWork:saleEntryCountsAsWork};
-    const session=await module.create(api).capture({from,to,uid:context.personUid,meta});
+    const session=await prcCaptureApprovedSession(module,api,{from,to,uid:context.personUid,meta});
     const data=await session.readData(),people=new Map(session.people.map(p=>[p.uid,p]));
     data.rows=data.rows.filter(row=>!context.ids||context.ids.has(row.uid)).map(row=>{
       const allowed=data.pays.map(pay=>!!people.get(row.uid)?.teamPays[pay]&&(!context.teamKey||people.get(row.uid)?.teamPays[pay]===context.teamKey));
