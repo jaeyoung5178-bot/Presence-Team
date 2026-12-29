@@ -24,3 +24,10 @@
 #m-recap .prp-ineligible{border-color:rgba(181,178,151,.32)}
 @media(max-width:1150px){#m-recap .prp-delivery{grid-template-columns:minmax(0,1fr)}#m-recap .prp-card{min-height:132px}}
 @media(max-width:620px){#m-recap .prp-delivery{gap:9px}#m-recap .prp-delivery .pra-controls{grid-template-columns:1fr}#m-recap .prp-card{padding:15px 16px;min-height:130px}#m-recap .prp-card h3{font-size:17px}#m-recap .prp-card p{font-size:12px}#m-recap .prp-name{font-size:13px;min-height:30px}}
+#m-recap .prp-delivery .pra-files{display:grid;grid-column:1/-1;grid-template-columns:repeat(auto-fit,minmax(min(208px,100%),1fr));gap:10px;min-width:0}
+#m-recap .prp-delivery .pra-files .pra-download{grid-column:auto;box-sizing:border-box;padding:10px 9px;min-height:48px;min-width:0;line-height:1.45;font-size:15px;word-break:keep-all;white-space:normal;font-weight:700;border-radius:10px}
+#m-recap .prp-delivery .pra-files .pra-share{background:#185039!important;color:#fff!important;border:1px solid #185039!important}
+#m-recap .prp-delivery .pra-files .pra-private{background:#f6f8f4!important;color:#274538!important;border:1px solid #b5c9ba!important}
+#m-recap .prp-delivery .pra-files button:focus-visible{outline:3px solid #2259c1;outline-offset:2px}
+#m-recap .prp-delivery .pra-files button:disabled{cursor:progress;opacity:.75}
+#m-recap .prp-delivery .pra-file-note{grid-column:1/-1;margin:0;line-height:1.55;font-size:13px;word-break:keep-all;overflow-wrap:anywhere}
