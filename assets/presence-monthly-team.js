@@ -87,7 +87,7 @@ function project(session,data,report,summary,asOf){
    seen.add(x.name);
    const r=recruiter(id),field=x.firstField?.startsWith(month+'-')&&x.firstField>=x.date?x.firstField.slice(5):'';
    r.pr++;if(field)r.field++;if(x.retained===true)r.stay++;
-   starters.push([x.name,p.name,x.date.slice(5),field||'—',x.retained===true?'재직':'—']);
+   starters.push([x.name,p.name,x.date.slice(5),field||'—',x.retained===true?'재직':x.retained===false?'퇴사':'—']);
  }
  const recruits=[...byId.values()].sort((a,b)=>b.pr-a.pr||b.show-a.show);
  if(!rows.length&&!recruits.some(r=>r.booked||r.show||r.pr))throw Error('이 달에는 확인된 팀 실적이 없습니다. 다른 월을 선택해 주세요.');
@@ -107,7 +107,7 @@ function project(session,data,report,summary,asOf){
 }
 
 const M={num:x=>Number.isFinite(x)?x:null,ratio:(n,d)=>n!=null&&d?n*100/d:null,leaderLabel:d=>d.leader,
- financialMemberMetric:(d,m)=>m,financialTotals:d=>d.t,financialScopeNote:()=>'',trainingRanking:(r,v)=>v.board,trainingUpline:g=>g.upper};
+ financialMemberMetric:(d,m)=>m,financialTotals:d=>d.t,financialScopeNote:()=>'',trainingRanking:(r,v)=>v.board};
 function performanceRows(d,rows){return [...(rows||d.rows)]}
 const W=13.333333,H=7.5,FONT='Malgun Gothic';
 const C={ink:'142139',blue:'245AFF',pale:'EAF0FF',muted:'64748B',line:'DCE3ED',paper:'FFFFFF',soft:'F5F7FB',red:'C93232',green:'237E63'};
@@ -248,7 +248,7 @@ function income(slide,d,v,clockData,annual=false) {
 function starterRegister(slide,r,v,rank,pptx){
   const {total:count,leaders,dates,retained,fields}=v.training, cohort=fields.length?{count:fields.length}:null;
   if(rank){
-    const board=M.trainingRanking(r,v.training),linked=v.training.hasUplines;
+    const board=M.trainingRanking(r,v.training);
     const rows=v.items||board.rows;
     const winners=v.part?[]:board.awards;
     winners.forEach((winner,i)=>{
@@ -260,24 +260,23 @@ function starterRegister(slide,r,v,rank,pptx){
     });
     if(count==null){
       const cells=rows.map(a=>[a.name,fmt(a.booking),{text:fmt(a.showup),options:{bold:true,color:C.blue}},pct(M.ratio(a.showup,a.booking))]);
-      table(slide,['담당 리더','부킹','쇼업','쇼업률'],cells,.7,winners.length?2.68:1.55,[3.93,2.6,2.6,2.8],{
+      table(slide,['상위리더','부킹','쇼업','쇼업률'],cells,.7,winners.length?2.68:1.55,[3.93,2.6,2.6,2.8],{
         rowH:Math.min(.52,4.05/(cells.length+2)),fontSize:14,
         footer:['팀 합계',fmt(r.booking),fmt(r.showup),pct(M.ratio(r.showup,r.booking))]});
       return;
     }
-    const columns=[linked?2.12:3.93,...(linked?[1.81]:[]),1.6,1.5,1.55,cohort?1.7:3.35,...(cohort?[1.65]:[])];
-    const body=rows.map(row=>[row.starter==null?row.name:(row.tied?'공동 ':'')+row.rank+'위   '+row.name,...(linked?[row.upper]:[]),
+    const columns=[3.93,1.6,1.5,1.55,cohort?1.7:3.35,...(cohort?[1.65]:[])];
+    const body=rows.map(row=>[row.starter==null?row.name:(row.tied?'공동 ':'')+row.rank+'위   '+row.name,
       {text:fmt(row.starter),options:{bold:true,color:C.blue}},fmt(row.booking),fmt(row.showup),pct(M.ratio(row.showup,row.booking)),...(cohort?[fmt(row.fieldCount)]:[])]);
-    table(slide,[count==null?'담당 리더':'스타터 순위',...(linked?['상위 리더']:[]),'스타터','부킹','쇼업','쇼업률',...(cohort?['첫 필드']:[])],
+    table(slide,[count==null?'상위리더':'스타터 순위','스타터','부킹','쇼업','쇼업률',...(cohort?['첫 필드']:[])],
       body,.7,winners.length?2.68:1.55,columns,{rowH:Math.min(.48,4.05/(body.length+2)),fontSize:13,
-        footer:['팀 합계',...(linked?['']:[]),fmt(count),fmt(r.booking),fmt(r.showup),pct(M.ratio(r.showup,r.booking)),...(cohort?[fmt(cohort.count)]:[])]});
+        footer:['팀 합계',fmt(count),fmt(r.booking),fmt(r.showup),pct(M.ratio(r.showup,r.booking)),...(cohort?[fmt(cohort.count)]:[])]});
     return;
   }
   kpis(slide,[['신입 스타터',fmt(count)+'명','1일차 교육'],...(cohort?[['첫 필드',fmt(cohort.count)+'명']]:[]),...(retained.length?[['현재 잔류',retained.length+'명']]:[]),['부킹',fmt(r.booking)+'건'],['쇼업',fmt(r.showup)+'건'],['쇼업률',pct(M.ratio(r.showup,r.booking))]]);
-  box(slide,'담당 리더 '+leaders.length+'명',.7,2.82,6,.3,16,{bold:true});
+  box(slide,'상위리더 '+leaders.length+'명',.7,2.82,6,.3,16,{bold:true});
   const names=g=>dates.flatMap(d=>(g.byDay[d.date]||[]).map(person=>person+' '+md(d.date).replace('.','/')+(retained.includes(person)?' (잔류)':''))).join('    ');
-  const linked=v.training.hasUplines;
-  table(slide,['담당 리더',...(linked?['상위 리더']:[]),'인원','신입 이름 · 1일차 교육일'],leaders.map(g=>[g.leader,...(linked?[M.trainingUpline(g)]:[]),g.count+'명',{text:names(g),options:{align:'left',fontSize:11.5}}]),.7,3.27,linked?[1.04,1.1,.68,5.62]:[1.21,.81,6.42],{rowH:Math.min(.68,3.42/(leaders.length+1)),fontSize:12});
+  table(slide,['상위리더','인원','신입 이름 · 1일차 교육일'],leaders.map(g=>[g.leader,g.count+'명',{text:names(g),options:{align:'left',fontSize:11.5}}]),.7,3.27,[1.21,.81,6.42],{rowH:Math.min(.68,3.42/(leaders.length+1)),fontSize:12});
   box(slide,'교육일별 스타터',9.54,2.82,3.1,.3,16,{bold:true});
   if(slide.addChart && pptx?.ChartType?.bar){
     slide.addChart(pptx.ChartType.bar,[{name:'스타터',labels:dates.map(day=>day.label),values:dates.map(day=>day.count)}],
@@ -331,7 +330,7 @@ function render(pptx,m,logo){
  }
  chunks(starters,8,items=>add(2,'첫 교육에서 첫 필드까지',s=>{
    kpis(s,[['스타터',starters.length+'명'],['첫 필드',fields.length+'명'],['첫 필드 전환',pct(M.ratio(fields.length,starters.length))],['현재 잔류',retained.length+'명']]);
-   table(s,['신입','담당 리더','첫 교육','첫 필드','재직 확인'],items,.7,2.95,[2.4,2.5,2.33,2.3,2.4],{rowH:Math.min(.6,3.72/(items.length+1)),fontSize:14});
+   table(s,['신입','상위리더','첫 교육','첫 필드','상태'],items,.7,2.95,[2.4,2.5,2.33,2.3,2.4],{rowH:Math.min(.6,3.72/(items.length+1)),fontSize:14});
  }));
  const tree=m.tree||rows;
  const root=tree.find(a=>a.name===m.leader);
@@ -369,7 +368,7 @@ function render(pptx,m,logo){
      if(pending.length&&pending.length<=4&&branches.every(p=>kids(p).length<=2)){
        line(s,.7,6.23,11.93,0);
        box(s,'재직 중인 신입',.7,6.38,1.95,.32,13,{bold:true,color:C.blue});
-       box(s,pending.map(([name,leader])=>name+' (담당 '+leader+')').join('    ·    '),2.72,6.38,9.9,.32,13);
+       box(s,pending.map(([name,leader])=>name+' (상위리더 '+leader+')').join('    ·    '),2.72,6.38,9.9,.32,13);
      }
    });
  }

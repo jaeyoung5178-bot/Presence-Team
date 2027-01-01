@@ -13,6 +13,12 @@ const snapshot={month,recruiting:{rows:[{id:'one',booked:3,showup:2},{id:'foreig
 const m=project(session,data,snapshot);
 assert.deepEqual(m.recruits,[{name:'담당',booked:3,show:2,pr:1,field:0,stay:0}]);
 assert.equal(m.starters.length,1);
+assert.deepEqual(m.starters[0],['신규','담당','01-03','—','—']);
+const resolved=structuredClone(snapshot);
+resolved.sourceNotes.trainingStarters.rows=[{...item,retained:false},{...item,name:'잔류자',retained:true},
+  {...item,name:'외부',leader:'타인',retained:false}];
+assert.deepEqual(project(session,data,resolved).starters,[
+ ['신규','담당','01-03','—','퇴사'],['잔류자','담당','01-03','—','재직']]);
 assert.throws(()=>project(session,data,null),/실적/);
 assert.throws(()=>project(session,{...data,rows:[{uid:'foreign'}]},snapshot),/배정/);
 assert.throws(()=>project(session,data,{...snapshot,month:'2026-12'}),/실적/);
