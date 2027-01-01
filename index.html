@@ -7278,7 +7278,7 @@ async function exportProfitRecapPpt(scope,source,options){
       };
       const {report,summary}=await module.loadRecruiting(session,data,asOf,readArchive,readDays);
       await guard();
-      if(monthly||!summary)model=module.project(session,data,report,summary);
+      if(monthly||!summary)model=module.project(session,data,report,summary,asOf);
       if(shared)interviews=summary?{month:from,teamKey:summary.teamKey,days:summary.days}:
         {month:from,teamKey:session.owner?'presence':session.teamKey,monthly:model.recruits.reduce((s,r)=>({booked:s.booked+(r.booked||0),show:s.show+(r.show||0)}),{booked:0,show:0})};
     }
@@ -16133,7 +16133,7 @@ function spawnKernel(layer,cx,cy){
 })();
 </script>
 <script src="assets/presence-recap-pptx-compat.js?v=20261004-52"></script>
-<script src="assets/presence-recap-team-share.js?v=20270101-2"></script>
+<script src="assets/presence-recap-team-share.js?v=20270101-3"></script>
 <script src="ps-hub.js"></script>
 <script src="assets/territory-2026.js?v=20261025-1"></script>
 <script>
@@ -18831,7 +18831,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
-<script src="assets/presence-monthly-team.js?v=20270101-2"></script>
+<script src="assets/presence-monthly-team.js?v=20270101-3"></script>
 <link rel="stylesheet" href="assets/presence-ic-inbox.css?v=20270101-ic1">
 <script src="assets/presence-ic-inbox.js?v=20270101-ic1"></script>
 <script src="assets/presence-renewal.js?v=20270101-ic1"></script>

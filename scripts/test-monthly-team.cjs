@@ -46,6 +46,21 @@ assert.equal(project(moved,data,null,partial).recruits[0].booked,8);
  const old={...base,from:oldMonth,to:oldMonth,people:[{...person,teamPays:{[oldPay]:'fuse'}}]};
  const oldData={...data,pays:[oldPay]},report={...snapshot,month:oldMonth};
  assert.deepEqual(await loadRecruiting(old,oldData,asOf,async()=>report,fail),{report,summary:null});
+ const archived={...report,recruiting:{rows:[{uid:'one',booked:22,showup:14}]}};
+ const member={...old.people[0],uid:'two',name:'동료',role:'LR',upline:'담당'};
+ const group={...old,people:[...old.people,member,
+   {...member,uid:'left',name:'퇴사',intervals:[{activeTo:'2026-12-20'}]},
+   {...member,uid:'transfer',name:'다른팀',teamPays:{[oldPay]:'youngwave'}},
+   {...member,uid:'later',name:'다음달',intervals:[{activeFrom:'2027-01-01'}]}]};
+ const closed=project(group,oldData,archived,null,'2027-01-01');
+ assert.equal(closed.through,'2026-12-31');
+ assert.deepEqual(closed.tree.map(p=>p.name),['담당','동료']);
+ assert.equal(closed.tree[1].upper,'담당');
+ assert.equal(closed.tree[1].sales,null);
+ assert.equal(closed.rows.length,0);
+ assert.deepEqual(closed.recruits.map(r=>[r.name,r.booked,r.show]),[['담당',22,14]]);
+ assert.equal(project(group,oldData,archived,null,'2026-12-19').through,'2026-12-19');
+ assert.deepEqual(project(group,oldData,archived,null,'2026-12-19').tree.map(p=>p.name),['담당','동료','퇴사']);
  const fallback=await loadRecruiting(old,oldData,asOf,async()=>null,async()=>[{...record,month:oldMonth,day:'2026-12-08'}]);
  assert.equal(fallback.summary.rows[0].show,5);
  console.log('PASS monthly logs, archived precedence, no PR proxy, no future dates, no other teams, transfer boundaries');

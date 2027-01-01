@@ -108,6 +108,10 @@
     text(cover,'PRESENCE     /     '+label,.67,.68,11.9,.45,18,mint,true);
     text(cover,team+' 팀 리캡',.63,1.71,12,.98,48,paper,true);
     text(cover,'필드 기간  '+period+'     ·     '+asOf.replaceAll('-','.')+' 기준'+(monthClosed?'':'     ·     집계 중'),.7,3.09,12,.46,18,pale);
+    if(recruiting.length){
+      const end=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10);
+      text(cover,'리쿠르팅  '+day(month+'-01')+' – '+day(asOf<end?asOf:end),.7,3.64,12,.46,18,pale);
+    }
     [['세일즈',count(t.sales)],['합산 필드일',t.days+'일'],['하루 평균',avg(t.sales,t.days)]].forEach(([key,value],i)=>{
       const x=.72+i*4.15;text(cover,key,x,4.93,3.8,.37,16,pale,true);
       text(cover,value,x,5.45,3.85,.84,40,i===2?mint:paper,true);
@@ -153,10 +157,10 @@
     line(r,!complete?'아직 비어 있는 주차를 확인하고, 리젝 건수와 재접수 내역을 함께 대조해 봐요.':'리젝 사유와 재접수 결과를 함께 확인해 봐요.');
     if(recruiting.length){
       const booked=sum(recruiting.map(g=>g.booked)),show=sum(recruiting.map(g=>g.show));
-      const a=sheet('면접 부킹과 실제 참석',label+'    ·    부킹 '+count(booked)+'    ·    쇼업 '+count(show)+'    ·    쇼업률 '+pct(show,booked),
-        '면접일 기준으로 워크북에 집계된 건수입니다. 면접 기록이 있는 기간만 표시했어요.');
-      text(a,'부킹',.58,1.94,1.4,.42,17,blue,true);text(a,'쇼업',2.05,1.94,1.4,.42,17,teal,true);
       const archived=recruiting.length===1&&recruiting[0].label.endsWith('월');
+      const a=sheet('면접 부킹과 실제 참석',label+'    ·    부킹 '+count(booked)+'    ·    쇼업 '+count(show)+'    ·    쇼업률 '+pct(show,booked),
+        archived?label+' 리쿠르팅 월간 집계':'면접일 기준으로 워크북에 집계된 건수입니다. 면접 기록이 있는 기간만 표시했어요.');
+      text(a,'부킹',.58,1.94,1.4,.42,17,blue,true);text(a,'쇼업',2.05,1.94,1.4,.42,17,teal,true);
       text(a,archived?'월간 집계':'면접일별 집계',6.88,1.94,5.89,.42,18,ink,true);
       const labels=recruiting.map(g=>g.label);
       chart(a,[{name:'부킹',labels,values:recruiting.map(g=>g.booked)},{name:'쇼업',labels,values:recruiting.map(g=>g.show)}],.44,2.51,6.1,3.5);
