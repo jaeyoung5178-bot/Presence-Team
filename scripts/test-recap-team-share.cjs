@@ -34,6 +34,12 @@ function checks(){
       f[0].rows[0].weekly[0]=NaN;assert.throws(()=>share.project(...f));
     }
   }
+  const scoped=fixture('fuse');
+  Object.assign(scoped[4],{month:scoped[1].from,teamKey:'fuse'});
+  assert.equal(share.project(...scoped).recruiting.reduce((a,r)=>a+r.booked,0),130);
+  scoped[4].teamKey='youngwave';assert.equal(share.project(...scoped).recruiting.length,0);
+  scoped[4]={month:scoped[1].from,teamKey:'fuse',monthly:{booked:34,show:20}};
+  assert.deepEqual(share.project(...scoped).recruiting,[{label:'12월',booked:34,show:20}]);
   const broken=fixture('fuse');broken[1].people[0].teamPays[broken[0].pays[0]]='youngwave';
   assert.throws(()=>share.project(...broken));
   const denied=fixture('fuse');denied[1].teamKey='presence';assert.throws(()=>share.project(...denied));

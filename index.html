@@ -5328,7 +5328,7 @@ function recapStudioRefresh(){
   window.PresenceExecutiveRecap?.invalidate?.();
   if(typeof curTab==='undefined')return;
   if(me&&typeof buildRail==='function')buildRail();
-  if(curTab==='home')window.PresenceRenewal?.refresh?.();
+  if(curTab==='home'||curTab==='today')window.PresenceRenewal?.refresh?.();
   if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();
   else if(curTab==='profitrecap')renderProfitRecap();
   else if(curTab==='recaplab')renderPresenceRecapLab();
@@ -5336,6 +5336,7 @@ function recapStudioRefresh(){
   else if(curTab==='profithub')window.PresenceWorkspace?.schedule?.();
 }
 function recapStudioClearSession(){
+  window.PresenceICInbox?.clear();
   window.__recapStudioReadGeneration=(window.__recapStudioReadGeneration||0)+1;
   disposePresenceRecapLab();
   state.recapStudioCanonicalReady=false;
@@ -6596,9 +6597,11 @@ async function prcCaptureApprovedSession(module,api,request){
   const get=api.get;
   let session,approvedWeekly;
   const scoped=async path=>{
-    const value=await get(path);
-    if(session&&!session.owner&&path==='recapStudioTeams/'+session.teamKey)approvedWeekly=value?.weekly;
-    if(!session||session.owner||path!=='tlWorkspaceSales/'+session.teamKey)return value;
+    if(!session||session.owner||path!=='tlWorkspaceSales/'+session.teamKey){
+      const value=await get(path);
+      if(session&&!session.owner&&path==='recapStudioTeams/'+session.teamKey)approvedWeekly=value?.weekly;
+      return value;
+    }
     session.sync();
     const ready=()=>window.__presenceWorkspaceBaseReady?.sales&&window.__presenceWorkspaceBaseReady?.users;
     for(let tries=0;!ready()&&!state.teamWeeklySalesError&&tries<60;tries++){
@@ -7252,16 +7255,32 @@ async function exportProfitRecapPpt(scope,source,options){
     const session=await prcCaptureMaterials(from,to,uid,selected),data=await session.readData();
     const guard=async()=>{await session.assertFresh();session.sync();};
     const monthly=scope==='team'&&from===to;
-    let model;
-    if(monthly){
-      // Only consume the selected month's structured counts. Never fetch the
-      // owner's full presentation, income history, narrative or annual plan.
-      const base='recaps/keynote/'+from;
-      const [rows,trainingStarters]=await Promise.all([DB.get(base+'/recruiting/rows'),DB.get(base+'/sourceNotes/trainingStarters')]);
-      const snapshot={month:from,recruiting:{rows},sourceNotes:{trainingStarters},members:state.recaps?.keynote?.[from]?.members};
+    let model,interviews;
+    if(monthly||shared){
+      const module=window.PresenceMonthlyTeam,asOf=window.PresenceWorkspaceCore?.dateKey?.()||TODAY;
+      const readArchive=async month=>{
+        const base='recaps/keynote/'+month;
+        const [rows,trainingStarters]=await Promise.all([DB.get(base+'/recruiting/rows'),
+          monthly?DB.get(base+'/sourceNotes/trainingStarters'):null]);
+        return {month,recruiting:{rows},sourceNotes:{trainingStarters},members:state.recaps?.keynote?.[month]?.members};
+      };
+      const readDays=async()=>{
+        await guard();
+        try{
+          if(!session.owner)return await DB.teamInterviewDays(session.teamKey);
+          if(!canReadInterviews(me))throw Error();
+          const log=await DB.get('interviewActivity/summary');
+          if(!log||log.failed!==false||log.sourceSchema!==2||!(log.success>0))throw Error();
+          return log.days||{};
+        }catch{
+          await guard();throw Error('팀 부킹·쇼업 자료를 불러오지 못했어요. 연결과 권한을 확인한 뒤 다시 선택해 주세요.');
+        }
+      };
+      const {report,summary}=await module.loadRecruiting(session,data,asOf,readArchive,readDays);
       await guard();
-      const summary=session.owner&&canReadInterviews(me)?globalThis.InterviewBoard?.summary?.({from,to,allowed:session.people.map(p=>p.uid)}):null;
-      model=window.PresenceMonthlyTeam.project(session,data,snapshot,summary);
+      if(monthly||!summary)model=module.project(session,data,report,summary);
+      if(shared)interviews=summary?{month:from,teamKey:summary.teamKey,days:summary.days}:
+        {month:from,teamKey:session.owner?'presence':session.teamKey,monthly:model.recruits.reduce((s,r)=>({booked:s.booked+(r.booked||0),show:s.show+(r.show||0)}),{booked:0,show:0})};
     }
     await guard();if(!monthly&&!data.rows.length){if(options?.prepareOnly){const empty=Error('선택한 기간에 확인된 팀원 자료가 없습니다.');empty.code='recap/export-empty';throw empty;}toast('선택한 기간에 확인된 팀원 자료가 없습니다.');return false;}
     await prcPreparePptBrandLogo();await guard();
@@ -7269,7 +7288,6 @@ async function exportProfitRecapPpt(scope,source,options){
     const pptx=new PptxGenJS(),person=uid?session.people.find(u=>u.uid===uid):null,scopeName=person?(person.name+' '+(person.role||'')):session.label,rangeLabel=prcRangeLabel(from,to);
     pptx.layout='LAYOUT_WIDE';pptx.author='Presence';pptx.subject='팀 주간 리캡';pptx.title='Presence '+rangeLabel+' Recap';pptx.company='Presence';pptx.lang='ko-KR';pptx.theme={headFontFace:'Noto Sans KR',bodyFontFace:'Noto Sans KR',lang:'ko-KR'};
     if(shared){
-      const interviews=session.owner&&canReadInterviews(me)?globalThis.InterviewBoard?.summary?.({from,to,allowed:session.people.map(p=>p.uid)}):null;
       const share=window.PresenceRecapTeamShare,model=share.project(data,session,prcWeekInfo,window.PresenceWorkspaceCore?.dateKey?.()||TODAY,interviews);
       pptx.subject='팀 공유용 월간 리캡';
       share.render(pptx,model,PRC_BRAND_LOGO_NAVY_DATA);
@@ -7776,7 +7794,7 @@ const TABMETA={
   admin:{e:'⚙️',l:'관리',c:'pend',g:()=>isFounder(me)}
 };
 let curGroup='home',curTab='home';
-function groupTitle(g,compact){if(g&&g.k==='admin'&&!compact&&typeof me!=='undefined'&&me&&me.name)return me.name+' Admin';return g&&g.l||'';}
+function groupTitle(g,compact){if(compact&&g?.k==='tlmanager')return 'TL 관리';if(g&&g.k==='admin'&&!compact&&typeof me!=='undefined'&&me&&me.name)return me.name+' Admin';return g&&g.l||'';}
 function tabVisible(k){const t=TABMETA[k];return !!t&&(!t.g||t.g());}
 function groupFor(tab){if(tab==='recaplab')return 'profit';if(tab==='home'||tab==='tlhome'||tab==='teamweeklyrecap')return 'home';if(tab==='peoplehub'||tab==='corevalues')return 'people';const g=NAV.find(x=>x.tabs.includes(tab));return g?g.k:(NAV[0]?NAV[0].k:'today');}
 function syncTopOffset(){
@@ -7860,6 +7878,7 @@ function selectGroup(gk){
   else if(tabs.length)goTab(tabs[0]);
 }
 function goTab(name){
+  if(name!==curTab)window.PresenceICInbox?.clear();
   activateServiceMode(me);
   if(name==='recruiting')name='recruitdaily';
   if(name==='calling')name='recruitdaily';
@@ -11323,6 +11342,15 @@ async function initFirebase(generation){
     }
     return within(profileRequest,8000,'user profile');};
   DB.push=(p,v)=>fb.push(fb.ref(db,p),v);DB.set=(p,v)=>rawSet(p,v);DB.get=p=>rawGet(p);DB.update=(p,v)=>fb.update(p?fb.ref(db,p):fb.ref(db),v);DB.remove=p=>fb.remove(fb.ref(db,p));
+  DB.teamInterviewDays=async teamKey=>{
+    const user=me,generation=loginGeneration;
+    const valid=()=>unlocked&&generation===loginGeneration&&me?.uid===user?.uid&&prcCanReadRecapMaterials(me)&&prcTLRecapGrant(me)&&recapStudioScopedTeam(me)===teamKey;
+    if(!valid())throw Error('팀 리캡 권한을 확인해 주세요.');
+    const query=fb.query(fb.ref(db,'interviewActivity/summary/days'),fb.orderByChild('team'),fb.equalTo(teamKey));
+    const records=await within(fb.get(query),11000,'team interview log');
+    if(!valid())throw Error('팀 배정이 변경되었어요.');
+    return records.val();
+  };
   DB.getUsageDays=async(from,to)=>{if(!presenceUsageOwner(me))throw Error('이용 통계는 관리자만 볼 수 있습니다.');if(!/^\d{1,8}$/.test(String(from))||!/^\d{1,8}$/.test(String(to))||Number(to)<Number(from)||Number(to)-Number(from)>89)throw Error('이용 현황 조회 범위가 올바르지 않습니다.');return (await fb.get(fb.query(fb.ref(db,'presenceUsageDays'),fb.orderByKey(),fb.startAt(String(from)),fb.endAt(String(to))))).val();};
   DB.tx=(p,fn,options)=>fb.runTransaction(fb.ref(db,p),fn,options).then(r=>({committed:r.committed,snapshot:r.snapshot&&r.snapshot.val()}));DB.clearProfitRecapSession=clearProfitRecapSession;
   DB.on=(p,cb,onError)=>{if(p==='.info/connected'||unlocked)return rawOn(p,cb,onError);const q={path:p,callback:cb,error:onError,cancelled:false,off:null};queued.push(q);return ()=>{q.cancelled=true;if(q.off)q.off();};};
@@ -11403,9 +11431,9 @@ async function initFirebase(generation){
   DB.on('rewards',v=>{state.rewards=Array.isArray(v)?v:(v?Object.values(v):[]);if(me&&isFounder(me))renderRewardAdmin();});
   DB.on('comp',v=>{state.comp=v||{};});
   DB.on('extraMembers',v=>{state.extraMembers=Array.isArray(v)?v:(v?Object.values(v):[]);if(me){renderMemberAdmin();if(document.getElementById('dailyList'))renderDaily();}});
-  DB.on('removedMembers',v=>{state.removedMembers=Array.isArray(v)?v:(v?Object.values(v):[]);presenceScheduleTLMemberProjection();if(me){renderMemberAdmin();if(document.getElementById('dailyList'))renderDaily();}});
-  DB.on('memberInfo',v=>{state.memberInfo=v||{};presenceScheduleTLMemberProjection();if(me){renderSales();renderPerfGauge();if(document.getElementById('dailyList'))renderDaily();renderDaisoCompetition();}if(me&&isFounder(me))renderMemberAdmin();});
-  DB.on('dossier',v=>{state.dossier=v||{};(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).dossier=true;presenceScheduleTLMemberProjection();if(me){if(typeof orgRefreshTree==='function'&&document.getElementById('orgTreeBox'))orgRefreshTree();if(mbName&&document.getElementById('memberModal')&&document.getElementById('memberModal').classList.contains('on'))renderMember();if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();window.PresenceWorkspace?.schedule?.();}});
+  DB.on('removedMembers',v=>{state.removedMembers=Array.isArray(v)?v:(v?Object.values(v):[]);presenceScheduleTLMemberProjection();window.PresenceICInbox?.refresh();if(me){renderMemberAdmin();if(document.getElementById('dailyList'))renderDaily();}});
+  DB.on('memberInfo',v=>{state.memberInfo=v||{};presenceScheduleTLMemberProjection();window.PresenceICInbox?.refresh();if(me){renderSales();renderPerfGauge();if(document.getElementById('dailyList'))renderDaily();renderDaisoCompetition();}if(me&&isFounder(me))renderMemberAdmin();});
+  DB.on('dossier',v=>{state.dossier=v||{};(window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).dossier=true;presenceScheduleTLMemberProjection();window.PresenceICInbox?.refresh();if(me){if(typeof orgRefreshTree==='function'&&document.getElementById('orgTreeBox'))orgRefreshTree();if(mbName&&document.getElementById('memberModal')&&document.getElementById('memberModal').classList.contains('on'))renderMember();if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();window.PresenceWorkspace?.schedule?.();}});
   DB.on('customRooms',v=>{state.customRooms=Array.isArray(v)?v:(v?Object.values(v):[]);if(me)renderKakao();});
   DB.on('settings',v=>{state.settings=v||{};renderSheetConn();renderWeb2Conn();});
   DB.on('popupAnnounce',v=>{state.popupAnnounce=v||null;if(me)showAnnounceIfNew();if(me&&isFounder(me))renderAnnounceAdmin();});
@@ -11426,7 +11454,8 @@ async function initFirebase(generation){
     state.users=v?{...v}:{};
     (window.__presenceWorkspaceBaseReady||(window.__presenceWorkspaceBaseReady={})).users=true;
     if(me)me=state.users[me.uid]||me;
-    if(me&&curTab==='home')window.dispatchEvent(new Event('presence:team-records'));
+    if(me&&(curTab==='home'||curTab==='today'))window.dispatchEvent(new Event('presence:team-records'));
+    window.PresenceICInbox?.refresh();
     if(presenceUsageActor&&!presenceUsageTrackable(me))presenceUsageDispose();
     if(me&&isFounder(me))renderAdmin();updateCounts();if(me){renderSales();renderPerfGauge();if(document.getElementById('dailyList'))renderDaily();renderBell();renderRecruitDaily();renderDaisoCompetition();if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();if(canManageTeamRecords(me)&&typeof curTab!=='undefined'&&curTab==='contacts')renderTeamContacts();if(document.getElementById('notifModal')&&document.getElementById('notifModal').classList.contains('on'))renderNotifList();}
     if(me&&isFounder(me)){syncHubDirectory();presenceScheduleTLMemberProjection();}
@@ -16104,7 +16133,7 @@ function spawnKernel(layer,cx,cy){
 })();
 </script>
 <script src="assets/presence-recap-pptx-compat.js?v=20261004-52"></script>
-<script src="assets/presence-recap-team-share.js?v=20261230-share1"></script>
+<script src="assets/presence-recap-team-share.js?v=20270101-2"></script>
 <script src="ps-hub.js"></script>
 <script src="assets/territory-2026.js?v=20261025-1"></script>
 <script>
@@ -18802,7 +18831,9 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
-<script src="assets/presence-monthly-team.js?v=20270101-1"></script>
-<script src="assets/presence-renewal.js?v=20270101-month1"></script>
+<script src="assets/presence-monthly-team.js?v=20270101-2"></script>
+<link rel="stylesheet" href="assets/presence-ic-inbox.css?v=20270101-ic1">
+<script src="assets/presence-ic-inbox.js?v=20270101-ic1"></script>
+<script src="assets/presence-renewal.js?v=20270101-ic1"></script>
 </body>
 </html>

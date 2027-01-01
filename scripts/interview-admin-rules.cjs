@@ -33,12 +33,15 @@ function restrict(doc){
  for(const [name,keys] of [['interviewActivity',['.read','.write','summary','audit','schedule']],['interviewAliases',['.read','.write']]]){
   if(Object.keys(rules[name]||{}).some(k=>!keys.includes(k)))throw Error('Review custom rules in '+name);
  }
+ const days=rules.interviewActivity?.summary?.days;
+ if(days!==undefined&&!require('node:util').isDeepStrictEqual(days,require('./monthly-interview-rules.cjs').scopedDays))throw Error('Review current day rules first');
  for(const k of ['summary','audit','schedule']){
-  if(Object.keys(rules.interviewActivity?.[k]||{}).some(c=>!['.read','.write'].includes(c)))throw Error('Review custom rules in '+k);
+  if(Object.keys(rules.interviewActivity?.[k]||{}).some(c=>!['.read','.write'].includes(c)&&!(k==='summary'&&c==='days')))throw Error('Review custom rules in '+k);
  }
  if(rules.interviewStarters&&JSON.stringify(rules.interviewStarters)!==JSON.stringify(starterChecks))throw Error('Review existing starter permissions');
  const activity={'.read':false,'.write':false};
  for(const k of ['summary','schedule','audit'])activity[k]={'.read':access,'.write':false};
+ if(days)activity.summary.days=days;
  return {...doc,rules:{...rules,interviewStarters:starterChecks,interviewActivity:activity,interviewAliases:{'.read':false,'.write':false}}};
 }
 module.exports={restrict};

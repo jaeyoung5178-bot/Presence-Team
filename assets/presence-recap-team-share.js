@@ -43,7 +43,11 @@
     const totals=Object.fromEntries(['sales','days','saved','assigned'].map(k=>[k,sum(weeks.map(w=>w[k]))]));
     for(const k of ['rejects','resubmits','performance'])totals[k]=sum(rows.map(r=>r[k]));
     const recruiting=[];
-    if(session.owner&&interviews&&!interviews.partial){
+    const scoped=interviews?.month===month&&interviews.teamKey===key;
+    if(scoped&&interviews.monthly&&!interviews.partial){
+      const {booked,show}=interviews.monthly;
+      if(num(booked)>0&&num(show)<=booked)recruiting.push({label:Number(month.slice(-2))+'월',booked,show});
+    }else if((session.owner||scoped)&&interviews&&!interviews.partial){
       const groups=new Map();
       for(const [date,record] of Object.entries(interviews.days||{}).sort()){
         if(!validDate(date)||date.slice(0,7)!==month||date>asOf)continue;
@@ -152,11 +156,12 @@
       const a=sheet('면접 부킹과 실제 참석',label+'    ·    부킹 '+count(booked)+'    ·    쇼업 '+count(show)+'    ·    쇼업률 '+pct(show,booked),
         '면접일 기준으로 워크북에 집계된 건수입니다. 면접 기록이 있는 기간만 표시했어요.');
       text(a,'부킹',.58,1.94,1.4,.42,17,blue,true);text(a,'쇼업',2.05,1.94,1.4,.42,17,teal,true);
-      text(a,'면접일별 집계',6.88,1.94,5.89,.42,18,ink,true);
+      const archived=recruiting.length===1&&recruiting[0].label.endsWith('월');
+      text(a,archived?'월간 집계':'면접일별 집계',6.88,1.94,5.89,.42,18,ink,true);
       const labels=recruiting.map(g=>g.label);
       chart(a,[{name:'부킹',labels,values:recruiting.map(g=>g.booked)},{name:'쇼업',labels,values:recruiting.map(g=>g.show)}],.44,2.51,6.1,3.5);
-      table(a,[['면접일','부킹','쇼업','쇼업률'],...recruiting.map(g=>[g.label,count(g.booked),count(g.show),pct(g.show,g.booked)]),
-        ['누계',count(booked),count(show),pct(show,booked)]],6.88,2.53,[1.62,1.31,1.31,1.63],Math.min(.58,3.44/(recruiting.length+2)),13.8);
+      table(a,[[archived?'기간':'면접일','부킹','쇼업','쇼업률'],...recruiting.map(g=>[g.label,count(g.booked),count(g.show),pct(g.show,g.booked)]),
+        ...(archived?[]:[['누계',count(booked),count(show),pct(show,booked)]])],6.88,2.53,[1.62,1.31,1.31,1.63],Math.min(.58,3.44/(recruiting.length+2)),13.8);
       line(a,'면접에 참석한 분들에게 언제, 어떻게 안내했는지 함께 비교해 봐요.');
     }
   }

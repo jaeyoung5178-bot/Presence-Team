@@ -18,3 +18,35 @@ assert.throws(()=>project(session,{...data,rows:[{uid:'foreign'}]},snapshot),/�
 assert.throws(()=>project(session,data,{...snapshot,month:'2026-12'}),/실적/);
 assert.throws(()=>project({...session,people:[{...person,teamPays:{...teamPays,[pays[0]]:'youngwave'}}]},data,snapshot),/실적/);
 console.log('PASS monthly scope, transfers, five Fridays, PR only, duplicates and empty month');
+const {loadRecruiting,interviewSummary}=window.PresenceMonthlyTeam;
+const asOf='2027-01-23';
+const record={uid:'one',month,day:'2027-01-11',team:'fuse',booked:11,show:5,pr:10,starter:99};
+const records={1:record,4:{...record,day:'2027-01-14',booked:8,show:2},
+  7:{...record,uid:'unknown'},11:{...record,team:'youngwave'},
+  20:{...record,month:'2026-12',day:'2026-12-22'},23:{...record,day:'2027-01-28'}};
+const base={...session,sync:()=>{}};
+const summary=interviewSummary(base,data,records,asOf);
+assert.deepEqual(summary.rows,[{uid:'one',name:'담당',booked:19,show:7}]);
+assert.deepEqual(summary.days['2027-01-14'],{booked:8,show:2});
+assert.equal(Object.keys(summary.days).length,2);
+assert.deepEqual(project(base,data,null,summary).recruits,[{name:'담당',booked:19,show:7,pr:null,stay:null,field:null}]);
+assert.throws(()=>project(base,data,{month,recruiting:{rows:[{id:'one',starter:10,starters:10}]}}),/실적/);
+assert.throws(()=>interviewSummary(base,data,[{...record,show:90}],asOf),/인터뷰로그/);
+assert.throws(()=>project(base,data,null,{...summary,teamKey:'youngwave'}),/실적/);
+assert.throws(()=>project(base,data,null,{...summary,month:'2026-12'}),/실적/);
+const moved={...base,people:[{...person,teamPays:{[pays[2]]:'fuse'},intervals:[{activeFrom:'2027-01-12',activeTo:'2027-01-16'}]}]};
+const partial=interviewSummary(moved,data,records,asOf);
+assert.equal(project(moved,data,null,partial).recruits[0].booked,8);
+(async()=>{
+ const fail=async()=>{throw Error('wrong source')};
+ const live=await loadRecruiting(base,data,asOf,fail,async()=>records);
+ assert.deepEqual(live,{report:null,summary});
+ await assert.rejects(loadRecruiting(base,data,asOf,fail,fail),/wrong source/);
+ const oldMonth='2026-12',oldPay='2026-12-04';
+ const old={...base,from:oldMonth,to:oldMonth,people:[{...person,teamPays:{[oldPay]:'fuse'}}]};
+ const oldData={...data,pays:[oldPay]},report={...snapshot,month:oldMonth};
+ assert.deepEqual(await loadRecruiting(old,oldData,asOf,async()=>report,fail),{report,summary:null});
+ const fallback=await loadRecruiting(old,oldData,asOf,async()=>null,async()=>[{...record,month:oldMonth,day:'2026-12-08'}]);
+ assert.equal(fallback.summary.rows[0].show,5);
+ console.log('PASS monthly logs, archived precedence, no PR proxy, no future dates, no other teams, transfer boundaries');
+})().catch(e=>{console.error(e);process.exitCode=1});

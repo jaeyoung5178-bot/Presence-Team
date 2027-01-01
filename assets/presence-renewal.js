@@ -121,7 +121,8 @@
       ['사이트 찾기','sites','site'], ['오늘의 결과등록','sale','result'],
       [trainer()?'한줄 트레이닝 후기':'한줄 필드후기','journal','note'],
       [trainer()?'트레이닝 연구':role()==='LR'?'COD 연구하기':'COD 기초 배우기',trainer()||role()==='LR'?'research':'learnhub','book'],
-      ['주간리캡 작성하기','recaplab','calendar'],...downloads
+      ['주간리캡 작성하기','recaplab','calendar'],
+      ...(window.PresenceICInbox?.allowed()?[['신입 설문자료 열람','ic-survey','note']]:[]),...downloads
     ];
   }
   function tasksHTML() {
@@ -213,6 +214,7 @@
     }
   }
   function openTask(key) {
+    if(key==='ic-survey')return window.PresenceICInbox?.open();
     if(key==='recap-download'){
       if(!canDownloadRecap()){toast('팀 리캡 권한을 다시 확인해 주세요.');queue();return;}
       return openMonthlyDownload();
@@ -527,21 +529,25 @@
     if(typeof SEARCH_ALIASES!=='undefined')SEARCH_ALIASES.dailyfeedback=['데일리 피드백','일일 피드백','필드 후기','트레이닝 후기'];
   }
   function monthlyEntry(){
-    for(const host of [$('todaySec'),document.querySelector('#m-home.pah-admin-active .pah-actions')]){
-      if(!host)continue;
-      const existing=host.querySelector('[data-value="recap-download"]');
-      if(!canDownloadRecap()){existing?.remove();continue;}
-      if(existing)continue;
-      const node=document.createElement('button');
-      node.type='button';node.dataset.rn='task';node.dataset.value='recap-download';
-      node.className=host.id==='todaySec'?'rn-primary':'pah-action';
-      node.style.cssText='min-height:46px;padding:10px 16px;margin:8px 0;border-radius:12px;color:#fff;background:#174738;font-weight:700';
-      node.textContent='리캡 다운로드';
-      if(host.id==='todaySec')host.querySelector('.sec-head')?.after(node);else host.append(node);
+    const todayHost=$('todaySec');
+    if(todayHost){
+      let group=todayHost.querySelector('.ic-today-actions');
+      if(!group){
+        group=document.createElement('div');group.className='ic-today-actions';
+        todayHost.querySelector('.sec-head')?.after(group);
+      }
+      markup(group,(canDownloadRecap()?button('리캡 다운로드','task','recap-download'):'')+
+        (window.PresenceICInbox?.allowed()?button('신입 설문자료 열람','task','ic-survey'):''));
     }
+    const host=document.querySelector('#m-home.pah-admin-active .pah-actions');
+    if(!host)return;
+    const existing=host.querySelector('[data-value="recap-download"]');
+    if(!canDownloadRecap()){existing?.remove();return;}
+    if(!existing)host.insertAdjacentHTML('beforeend',button('리캡 다운로드','task','recap-download','pah-action'));
   }
   function route() {
     monthlyEntry();
+    window.PresenceICInbox?.refresh();
     const tab=typeof curTab==='string'?curTab:'',generalHome=tab==='home'&&!$('m-home')?.classList.contains('pah-admin-active');document.body.classList.toggle('rn-home-active',generalHome);document.body.classList.toggle('rn-recap-active',tab==='recaplab');document.body.classList.toggle('rn-feedback-active',tab==='dailyfeedback'&&feedbackAllowed());
     if(tab!=='tlmanager'&&managerDownload)clearManagerDownload();
     if(!feedbackAllowed()&&feedback.owner)stopFeedback(true);
@@ -574,7 +580,7 @@
       if(b.classList.contains('active'))b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
     }
   }
-  function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){clearPendingAccess();clearManagerDownload();stopFeedback(true);if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){clearPendingAccess();clearManagerDownload();stopFeedback(true);session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
+  function queue() { if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const u=actor();if(!u){window.PresenceICInbox?.clear();clearPendingAccess();clearManagerDownload();stopFeedback(true);if(session){session='';homeDate='';analyticsDate='';managerDate='';$('rnDialog')?.close();document.body.classList.remove('rn-home-active');}return;}if(session!==u.uid){window.PresenceICInbox?.clear();clearPendingAccess();clearManagerDownload();stopFeedback(true);session=u.uid;homeDate='';analyticsDate='';managerDate='';moreOpen=false;$('rnDialog')?.close();}route();}); }
   function handleClick(e) {
     const b=e.target.closest('[data-rn]');if(!b)return;const action=b.dataset.rn,value=b.dataset.value;
     if(action==='manager-save'){

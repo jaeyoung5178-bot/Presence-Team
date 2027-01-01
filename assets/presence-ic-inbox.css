@@ -1,0 +1,61 @@
+body:has(#icSurveyReader[open]){overflow:hidden}
+#icSurveyReader{margin:auto;padding:0;border:1px solid #ded3c2;border-radius:20px;background:#fffdfa;color:#17392f;box-shadow:0 24px 88px #11291f36;width:min(884px,calc(100vw - 36px));height:min(660px,calc(100dvh - 52px));font-family:inherit;overflow:hidden}
+#icSurveyReader[open]{display:flex;flex-direction:column}
+#icSurveyReader::backdrop{background:rgba(13,33,28,.48);backdrop-filter:blur(3px)}
+#icSurveyReader *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere;word-break:keep-all}
+#icSurveyReader :is(h2,h3,dl,dd,dt,p){margin:0;line-height:1.5}
+#icSurveyReader .ic-head{position:static;display:flex;justify-content:space-between;align-items:center;gap:14px;flex:none;padding:21px 26px;border-bottom:1px solid #e8dfd2;background:#fffdfa}
+#icSurveyReader .ic-head p{color:#557366;font-size:13px;font-weight:700}
+#icSurveyReader h2{font-size:23px;letter-spacing:-.04em;font-weight:800}
+#icSurveyReader button{margin:0;min-height:46px;padding:9px 14px;color:#194637;font:inherit;font-size:16px;font-weight:650;border:1px solid #dfd9cc;background:#fff;border-radius:12px;cursor:pointer;line-height:1.45}
+#icSurveyReader .ic-close{flex:0 0 46px;min-width:46px;height:46px;font-size:28px;font-weight:400;padding:0}
+#icSurveyReader button:focus-visible,#icSurveyReader h3:focus-visible{outline:3px solid #3677ba;outline-offset:2px}
+#icSurveyReader button:hover{background:#f1f5ed}
+#icSurveyReader .ic-body{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1}
+#icSurveyReader .ic-layout{display:grid;grid-template-columns:minmax(210px,30%) minmax(0,1fr);min-height:100%}
+#icSurveyReader .ic-list{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:#f8f5ef;padding:22px 16px;border-right:1px solid #efe5da}
+#icSurveyReader .ic-person{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 15px}
+#icSurveyReader .ic-list-label{color:#49685a;font-size:14px;font-weight:650;padding:0 3px 3px}
+#icSurveyReader .ic-person time{color:#58695e;font-size:13px;font-weight:500}
+#icSurveyReader .ic-person[aria-current=true]{color:#fff;background:#12543d;border-color:#12543d}
+#icSurveyReader .ic-person[aria-current=true] time{color:#e3f4e7}
+#icSurveyReader .ic-detail{padding:26px 32px 32px}
+#icSurveyReader .ic-time{font-size:14px;color:#5a7167;margin:2px 0 18px}
+#icSurveyReader h3{font-size:24px;font-weight:800;color:#14372b}
+#icSurveyReader dt{font-weight:700;color:#416557;font-size:14px;padding-top:16px;border-top:1px solid #e9e4da}
+#icSurveyReader dd{white-space:pre-wrap;font-size:16px;line-height:1.68;margin:5px 0 17px;color:#1c3029}
+#icSurveyReader .ic-message{min-height:230px;padding:32px 22px;display:flex;flex-direction:column;justify-content:center;gap:20px;align-items:center;font-size:16px;text-align:center}
+#todaySec .ic-today-actions{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 16px}
+#todaySec .ic-today-actions:empty{display:none}
+#todaySec .ic-today-actions button{min-height:48px;min-width:0;flex:1 1 180px;padding:11px 14px;border-radius:12px;font-size:16px;line-height:1.5;font-weight:700;color:#fff;border:1px solid #174738;background:#174738;cursor:pointer}
+#todaySec .ic-today-actions button[data-value=ic-survey]{background:#f3f7ef;color:#174738;border-color:#bad0bd}
+#todaySec .ic-today-actions button:focus-visible{outline:3px solid #3677ba;outline-offset:2px}
+/* Home and Today share a 196px rail and touch controls. */
+@media(min-width:980px){
+  body.presence-renewal #app:has(:is(#m-home,#m-today).active) nav.rail{width:196px!important;background:#faf7f0}
+  body.presence-renewal #app:has(:is(#m-home,#m-today).active) #rail button.mtab{width:100%;min-width:0;box-sizing:border-box;padding-inline:12px!important}
+}
+@media(max-width:650px){
+  body.presence-renewal #app:has(:is(#m-home,#m-today).active) :is(header.top .bar,#botbar){gap:8px!important}
+}
+#m-today #todaySec .td-empty,#m-today #todaySec input::placeholder{color:#516658;opacity:1}
+#todaySec .today-add{gap:8px!important}
+#todaySec .today-add input{min-width:0;font-size:16px!important}
+#todaySec .td-chips{gap:8px}
+#todaySec :is(.td-chip,.today-add .btn){min-height:44px;min-width:44px}
+#icSurveyReader:has(.ic-message){height:auto;max-height:calc(100dvh - 52px)}
+#icSurveyReader:has(.ic-message) .ic-body{flex:0 1 auto}
+@media(max-width:680px){
+  #icSurveyReader{width:calc(100vw - 24px);height:auto;max-height:calc(100dvh - 38px - env(safe-area-inset-bottom));border-radius:16px}
+  #icSurveyReader .ic-body{flex:0 1 auto}
+  #icSurveyReader .ic-head{padding:15px 16px}
+  #icSurveyReader h2{font-size:20px}
+  #icSurveyReader .ic-layout{display:block;min-height:0}
+  #icSurveyReader .ic-list{padding:18px 14px;border-right:none;min-height:0}
+  #icSurveyReader:not(:has(.ic-detail)){height:fit-content}
+  #icSurveyReader .ic-person{flex-direction:row;align-items:center;justify-content:space-between;gap:10px;padding:16px 13px}
+  #icSurveyReader .ic-person time{flex:none}
+  #icSurveyReader .ic-detail{padding:14px 18px 32px}
+  #icSurveyReader .ic-back{margin:0 0 16px}
+  #icSurveyReader h3{font-size:22px}
+}
