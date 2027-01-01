@@ -176,10 +176,46 @@
   }
   function fieldsHTML(labels,values={}) { return labels.map(([key,label])=>'<label>'+E(label)+'<textarea name="'+key+'" maxlength="1000" required rows="2" placeholder="한 줄로 편하게 남겨주세요.">'+E(values[key]||'')+'</textarea></label>').join(''); }
   function formFooter() { return '<p class="rn-hint">본인과 기존에 지정된 리더·관리자의 열람 범위를 따릅니다.</p><p class="rn-save-status" role="status" aria-live="polite"></p><button type="submit" class="rn-primary">저장하기</button>'; }
+  function openMonthlyDownload(year){
+    const current=today().slice(0,7),last=prcMonthShift(current,-1);
+    year=year||Number(last.slice(0,4));
+    const tab=curTab,uid=actor().uid,tag=workspaceAdmin(actor())?'Presence 전체':tlHomeConfig(actor()).teamName;
+    const months=Array.from({length:12},(_,i)=>year+'-'+String(i+1).padStart(2,'0'));
+    const d=dialog('리캡 다운로드','<p style="margin:0 0 16px">'+E(tag)+' · 관리용 PPT</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;align-items:center"><button type="button" data-year="-1" aria-label="이전 해">‹</button><strong>'+year+'년</strong><button type="button" data-year="1" aria-label="다음 해" '+(year>=Number(current.slice(0,4))?'disabled':'')+'>›</button>'+
+      months.map((m,i)=>'<button type="button" data-month="'+m+'" '+(m>current?'disabled':'')+'>'+(i+1)+'월</button>').join('')+'</div><p style="min-height:44px;margin-top:16px" role="status">월을 누르면 바로 다운로드합니다.</p>');
+    d.style.margin='auto';
+    const status=d.querySelector('[role=status]');
+    const controls=d.querySelectorAll('[data-year],[data-month]');
+    for(const el of controls){
+      el.style.cssText='min-height:48px;border-radius:12px;font-size:16px;font-weight:700;border:1px solid #d1dcd4;background:#fff;color:#204839;cursor:pointer';
+      if(el.disabled)el.style.opacity='.36';
+      if(el.dataset.month===last)el.style.cssText+=';background:#184938;color:white';
+      el.onclick=async()=>{
+        if(!canDownloadRecap()||actor().uid!==uid){d.close();return;}
+        if(el.dataset.year)return openMonthlyDownload(year+Number(el.dataset.year));
+        const month=el.dataset.month;
+        const selected=()=>d.open&&el.isConnected&&uid===actor()?.uid&&curTab===tab&&canDownloadRecap()?month:'';
+        if(!selected())return;
+        const active=[...controls].filter(b=>!b.disabled);
+        active.forEach(b=>b.disabled=true);
+        status.textContent=prcMonthLabel(month)+' 팀 기록을 확인하고 있어요…';
+        try{
+          const artifact=await exportProfitRecapPpt('team','lab',{month,selection:selected,prepareOnly:true});
+          await artifact.validate();artifact.sync();
+          if(!selected()||!artifact.blob?.size)throw Error('팀과 월을 다시 선택해 주세요.');
+          const url=URL.createObjectURL(artifact.blob),link=document.createElement('a');
+          link.href=url;link.download=artifact.fileName;d.appendChild(link);link.click();link.remove();
+          setTimeout(()=>URL.revokeObjectURL(url),60000);
+          status.textContent=prcMonthLabel(month)+' PPT 다운로드를 시작했어요.';
+        }catch(e){status.textContent=/[가-힣]/.test(e.message)?e.message:'기록을 불러오지 못했어요. 다시 선택해 주세요.';}
+        finally{active.forEach(b=>b.disabled=false);}
+      };
+    }
+  }
   function openTask(key) {
     if(key==='recap-download'){
       if(!canDownloadRecap()){toast('팀 리캡 권한을 다시 확인해 주세요.');queue();return;}
-      return presenceOpenRecapMaterials(latestRecapMonth());
+      return openMonthlyDownload();
     }
     if(['supplies','journal','plan','research'].includes(key)&&W.data.learning[actor()?.uid]===undefined){dialog('기록을 연결하고 있어요',message('기존 기록을 확인한 뒤 작성할 수 있습니다. 잠시 후 다시 열어 주세요.')+button('다시 확인','task',key,'rn-primary'));return;}
     const date=today(),id=key+'-'+date,old=readNote(id);
@@ -490,7 +526,22 @@
     if(typeof SEARCH_ALIASES!=='undefined')SEARCH_ALIASES.adminusage=['이용 통계','이용통계','이용 현황','접속 통계','방문자','사용 시간대','방문 횟수'];
     if(typeof SEARCH_ALIASES!=='undefined')SEARCH_ALIASES.dailyfeedback=['데일리 피드백','일일 피드백','필드 후기','트레이닝 후기'];
   }
+  function monthlyEntry(){
+    for(const host of [$('todaySec'),document.querySelector('#m-home.pah-admin-active .pah-actions')]){
+      if(!host)continue;
+      const existing=host.querySelector('[data-value="recap-download"]');
+      if(!canDownloadRecap()){existing?.remove();continue;}
+      if(existing)continue;
+      const node=document.createElement('button');
+      node.type='button';node.dataset.rn='task';node.dataset.value='recap-download';
+      node.className=host.id==='todaySec'?'rn-primary':'pah-action';
+      node.style.cssText='min-height:46px;padding:10px 16px;margin:8px 0;border-radius:12px;color:#fff;background:#174738;font-weight:700';
+      node.textContent='리캡 다운로드';
+      if(host.id==='todaySec')host.querySelector('.sec-head')?.after(node);else host.append(node);
+    }
+  }
   function route() {
+    monthlyEntry();
     const tab=typeof curTab==='string'?curTab:'',generalHome=tab==='home'&&!$('m-home')?.classList.contains('pah-admin-active');document.body.classList.toggle('rn-home-active',generalHome);document.body.classList.toggle('rn-recap-active',tab==='recaplab');document.body.classList.toggle('rn-feedback-active',tab==='dailyfeedback'&&feedbackAllowed());
     if(tab!=='tlmanager'&&managerDownload)clearManagerDownload();
     if(!feedbackAllowed()&&feedback.owner)stopFeedback(true);

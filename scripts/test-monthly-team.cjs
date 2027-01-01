@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict');
+global.window={};
+require('../assets/presence-monthly-team.js');
+const {project}=window.PresenceMonthlyTeam;
+const month='2027-01',pays=['2027-01-01','2027-01-08','2027-01-15','2027-01-22','2027-01-29'];
+const teamPays=Object.fromEntries(pays.map(p=>[p,'fuse']));
+const person={uid:'one',name:'담당',teamPays,intervals:[{activeFrom:'2026-01-01'}]};
+const session={teamKey:'fuse',label:'FUSE',actorUid:'one',people:[person],from:month,to:month};
+const data={pays,rows:[]};
+const item={kind:'PR',name:'신규',date:'2027-01-03',leader:person.name};
+const snapshot={month,recruiting:{rows:[{id:'one',booked:3,showup:2},{id:'foreign',booked:500,showup:400}]},
+ sourceNotes:{trainingStarters:{month,rows:[item,item,{...item,name:'다른팀',leader:'타인'},{...item,kind:'OR',name:'제외'},{...item,name:'전월',date:'2026-12-28'}]}}};
+const m=project(session,data,snapshot);
+assert.deepEqual(m.recruits,[{name:'담당',booked:3,show:2,pr:1,field:0,stay:0}]);
+assert.equal(m.starters.length,1);
+assert.throws(()=>project(session,data,null),/실적/);
+assert.throws(()=>project(session,{...data,rows:[{uid:'foreign'}]},snapshot),/배정/);
+assert.throws(()=>project(session,data,{...snapshot,month:'2026-12'}),/실적/);
+assert.throws(()=>project({...session,people:[{...person,teamPays:{...teamPays,[pays[0]]:'youngwave'}}]},data,snapshot),/실적/);
+console.log('PASS monthly scope, transfers, five Fridays, PR only, duplicates and empty month');

@@ -5328,6 +5328,7 @@ function recapStudioRefresh(){
   window.PresenceExecutiveRecap?.invalidate?.();
   if(typeof curTab==='undefined')return;
   if(me&&typeof buildRail==='function')buildRail();
+  if(curTab==='home')window.PresenceRenewal?.refresh?.();
   if(curTab==='tlhome')renderTLHome();if(curTab==='teamweeklyrecap')renderTeamWeeklyRecap();
   else if(curTab==='profitrecap')renderProfitRecap();
   else if(curTab==='recaplab')renderPresenceRecapLab();
@@ -6548,7 +6549,7 @@ function prcCanReadRecapMaterials(u){return !!u&&u.status==='active'&&!window.__
 function presenceRecapMaterialAccessChanged(){if(presenceRecapMaterialsResume())return;if(me&&typeof buildRail==='function')buildRail();presenceTLWorkspaceUpdateRecap();if(curTab==='tlhome')renderTLHome();if(curTab==='recap')renderRecap();if(curTab==='recaplab'){disposePresenceRecapLab();renderPresenceRecapLab();}}
 function prcReadRecapMembers(month){if(!prcCanReadRecapMaterials(me))return [];const pays=prcPayDates(month,month),keys=isWorkspaceAdmin(me)?['presence','fuse','youngwave']:[recapStudioScopedTeam(me)],byUid={};keys.forEach(function(key){Object.entries((recapStudioTeamSnapshot(key)||{}).roster||{}).forEach(function([uid,entry]){if(pays.some(pay=>recapStudioRosterActive(entry,pay)&&prcMemberEligibleForRecap(entry,pay)))byUid[uid]={...entry,uid,status:'active'};});});return Object.values(byUid).sort(joinSort);}
 let prcMaterialAssetsPromise=null,prcMaterialPreviewGeneration=0;
-function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.resolve(window.PresenceRecapExportScope);if(!prcMaterialAssetsPromise)prcMaterialAssetsPromise=new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-recap-export-scope.js?v=20261213-service-admin1';script.onload=()=>resolve(window.PresenceRecapExportScope);script.onerror=()=>{prcMaterialAssetsPromise=null;reject(Error('리캡 자료 도구를 불러오지 못했습니다.'));};document.head.appendChild(script);});return prcMaterialAssetsPromise;}
+function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.resolve(window.PresenceRecapExportScope);if(!prcMaterialAssetsPromise)prcMaterialAssetsPromise=new Promise(function(resolve,reject){const script=document.createElement('script');script.src='assets/presence-recap-export-scope.js?v=20270101-month1';script.onload=()=>resolve(window.PresenceRecapExportScope);script.onerror=()=>{prcMaterialAssetsPromise=null;reject(Error('리캡 자료 도구를 불러오지 못했습니다.'));};document.head.appendChild(script);});return prcMaterialAssetsPromise;}
 // The grant-time TL sales snapshot can predate this month's records. Use the
 // workbook's live, authenticated sales feed only after server-side team, roster
 // and pay-week checks. Never request an unscoped sales path for a TL.
@@ -6863,7 +6864,7 @@ function prcExportHTML(month){
   const selection=prcExportSelection();month=prcValidMonth(selection.month)||month;
   requestAnimationFrame(function(){prcExportUpdateAvailability();const select=document.getElementById('prcExportUid');if(select)select.onchange=function(){prcExportSelection().uid=this.value;prcExportUpdateAvailability();};});
   const leaders=prcReadRecapMembers(month).sort(joinSort);
-  return '<div class="prc-export"><div class="prc-side-title"><b>📊 샘플 양식 PPT</b><span>모든 도형·표·차트 수정 가능</span></div><div class="prc-export-grid"><div class="prc-export-month"><button type="button" onclick="prcExportShiftMonth(-1)" aria-label="PPT 이전 달">‹</button><input id="prcExportMonth" type="month" value="'+month+'" onchange="prcExportMonthChanged(this.value)" aria-label="PPT 리캡 월"><button type="button" onclick="prcExportShiftMonth(1)" aria-label="PPT 다음 달">›</button></div><select id="prcExportUid" aria-label="개인 리캡 대상" onchange="prcExportSelection().uid=this.value"'+(leaders.length?'':' disabled')+'>'+leaders.map(function(u){return '<option value="'+esc(u.uid)+'"'+(u.uid===selection.uid?' selected':'')+'>'+esc(u.name)+' · '+esc(u.role)+'</option>';}).join('')+'</select><div class="prc-export-actions"><button onclick="exportProfitRecapPpt(\'team\',\'weekly\')">팀 전체자료 PPT</button><button data-prc-person-export onclick="exportProfitRecapPpt(\'person\',\'weekly\')"'+(leaders.length?'':' disabled')+'>개인자료 PPT</button></div></div></div>';
+  return '<div class="prc-export"><div class="prc-side-title"><b>📊 실적 리캡 PPT</b><span>모든 도형·표·차트 수정 가능</span></div><div class="prc-export-grid"><div class="prc-export-month"><button type="button" onclick="prcExportShiftMonth(-1)" aria-label="PPT 이전 달">‹</button><input id="prcExportMonth" type="month" value="'+month+'" onchange="prcExportMonthChanged(this.value)" aria-label="PPT 리캡 월"><button type="button" onclick="prcExportShiftMonth(1)" aria-label="PPT 다음 달">›</button></div><select id="prcExportUid" aria-label="개인 리캡 대상" onchange="prcExportSelection().uid=this.value"'+(leaders.length?'':' disabled')+'>'+leaders.map(function(u){return '<option value="'+esc(u.uid)+'"'+(u.uid===selection.uid?' selected':'')+'>'+esc(u.name)+' · '+esc(u.role)+'</option>';}).join('')+'</select><div class="prc-export-actions"><button onclick="exportProfitRecapPpt(\'team\',\'weekly\')">팀 전체자료 PPT</button><button data-prc-person-export onclick="exportProfitRecapPpt(\'person\',\'weekly\')"'+(leaders.length?'':' disabled')+'>개인자료 PPT</button></div></div></div>';
 }
 function prcExportMonthChanged(month){
   if(!prcValidMonth(month))return;const selection=prcExportSelection();selection.month=month;const input=document.getElementById('prcExportMonth');if(input)input.value=month;
@@ -7240,7 +7241,19 @@ async function exportProfitRecapPpt(scope,source,options){
   try{
     const session=await prcCaptureMaterials(from,to,uid,selected),data=await session.readData();
     const guard=async()=>{await session.assertFresh();session.sync();};
-    await guard();if(!data.rows.length){if(options?.prepareOnly){const empty=Error('선택한 기간에 확인된 팀원 자료가 없습니다.');empty.code='recap/export-empty';throw empty;}toast('선택한 기간에 확인된 팀원 자료가 없습니다.');return false;}
+    const monthly=scope==='team'&&from===to;
+    let model;
+    if(monthly){
+      // Only consume the selected month's structured counts. Never fetch the
+      // owner's full presentation, income history, narrative or annual plan.
+      const base='recaps/keynote/'+from;
+      const [rows,trainingStarters]=await Promise.all([DB.get(base+'/recruiting/rows'),DB.get(base+'/sourceNotes/trainingStarters')]);
+      const snapshot={month:from,recruiting:{rows},sourceNotes:{trainingStarters},members:state.recaps?.keynote?.[from]?.members};
+      await guard();
+      const summary=session.owner&&canReadInterviews(me)?globalThis.InterviewBoard?.summary?.({from,to,allowed:session.people.map(p=>p.uid)}):null;
+      model=window.PresenceMonthlyTeam.project(session,data,snapshot,summary);
+    }
+    await guard();if(!monthly&&!data.rows.length){if(options?.prepareOnly){const empty=Error('선택한 기간에 확인된 팀원 자료가 없습니다.');empty.code='recap/export-empty';throw empty;}toast('선택한 기간에 확인된 팀원 자료가 없습니다.');return false;}
     await prcPreparePptBrandLogo();await guard();
     const PptxGenJS=await prcPptLoad();await guard();
     const pptx=new PptxGenJS(),person=uid?session.people.find(u=>u.uid===uid):null,scopeName=person?(person.name+' '+(person.role||'')):session.label,rangeLabel=prcRangeLabel(from,to);
@@ -7250,16 +7263,19 @@ async function exportProfitRecapPpt(scope,source,options){
       const share=window.PresenceRecapTeamShare,model=share.project(data,session,prcWeekInfo,window.PresenceWorkspaceCore?.dateKey?.()||TODAY,interviews);
       pptx.subject='팀 공유용 월간 리캡';
       share.render(pptx,model,PRC_BRAND_LOGO_NAVY_DATA);
+    }else if(monthly){
+      pptx.subject='월간 팀 리캡';
+      window.PresenceMonthlyTeam.render(pptx,model,PRC_BRAND_LOGO_NAVY_DATA);
     }else{
       prcPptCover(pptx,data,from,to,scopeName);prcPptSummary(pptx,data,2);prcPptProductivity(pptx,data,3);
       const rowPages=Math.max(1,Math.ceil(data.rows.length/5));let page=4;
       for(let start=0;start<data.rows.length;start+=5){const rows=data.rows.slice(start,start+5),rowPage=Math.floor(start/5)+1;for(let ws=0;ws<data.pays.length;ws+=5)prcPptDetail(pptx,data,rows,start,rowPage,rowPages,ws,Math.min(ws+5,data.pays.length),page++,rangeLabel);}
       if(session.owner){try{const bondRanking=await presenceRecapBondRanking(to,uid);await guard();presenceRecapBondPpt(pptx,bondRanking,page);}catch(bondError){await guard();toast('주간 자료를 내려받습니다. 확인 본드 현황은 연결 후 추가됩니다.');}}
     }
+    if(!monthly&&!shared&&canReadInterviews(me))globalThis.InterviewBoard?.slides(pptx,{from,to,allowed:session.people.map(u=>u.uid),uid:scope==='person'?(uid||'__none'):''});
     if(!window.PresenceRecapPptx)throw Error('PPT compatibility validator unavailable');
     const bytes=await pptx.write({outputType:'arraybuffer'});await guard();
     const blob=await PresenceRecapPptx.prepare(bytes);await guard();
-    if(!shared&&canReadInterviews(me))globalThis.InterviewBoard?.slides(pptx,{from,to,allowed:session.people.map(u=>u.uid),uid:scope==='person'?(uid||'__none'):''});
     session.sync();const fileName=shared?'Presence_'+from+'_'+(session.owner?'전체':session.teamKey==='fuse'?'FUSE':'YOUNG_WAVE')+'_팀원공유용.pptx':'Presence_'+from+'_'+to+'_'+scopeName.replace(/\s/g,'_')+'_팀리캡.pptx';
     if(options?.prepareOnly)return {blob:blob,fileName:fileName,sync:function(){session.sync();},validate:guard};
     const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=fileName;document.body.appendChild(link);
@@ -18776,6 +18792,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
-<script src="assets/presence-renewal.js?v=20261230-pending1"></script>
+<script src="assets/presence-monthly-team.js?v=20270101-1"></script>
+<script src="assets/presence-renewal.js?v=20270101-month1"></script>
 </body>
 </html>
