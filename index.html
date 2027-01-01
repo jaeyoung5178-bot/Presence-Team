@@ -6553,7 +6553,7 @@ function prcMaterialAssets(){if(window.PresenceRecapExportScope)return Promise.r
 // The grant-time TL sales snapshot can predate this month's records. Use the
 // workbook's live, authenticated sales feed only after server-side team, roster
 // and pay-week checks. Never request an unscoped sales path for a TL.
-function prcProjectTeamSales(session,meta,users,sales){
+function prcProjectTeamSales(session,meta,users,sales,approvedWeekly={}){
   const people=new Map(),unique=new Map(),windows=new Map();
   const norm=value=>String(value||'').replace(/\s/g,'');
   for(const [key,u] of Object.entries(users||{})){
@@ -6573,8 +6573,17 @@ function prcProjectTeamSales(session,meta,users,sales){
     if(!entry?.date||!entry.name)continue;
     const name=norm(entry.name),uid=entry.uid||unique.get(name),person=people.get(uid);
     if(!person||norm(person.name)!==name||entry.teamKey&&entry.teamKey!==session.teamKey)continue;
-    if(!windows.get(uid).some(w=>w.sd<=entry.date&&entry.date<=w.ed))continue;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(entry.date)||!saleEntryCountsAsWork(entry))continue;
+    const week=windows.get(uid).find(w=>w.sd<=entry.date&&entry.date<=w.ed);
+    if(!week||!/^\d{4}-\d{2}-\d{2}$/.test(entry.date))continue;
+    if(!saleEntryCountsAsWork(entry)){
+      // A confirmed payroll week can contain field records earlier than the
+      // onboarding survey. Only restore actual records inside the team interval.
+      const record=approvedWeekly[week.pay]?.[uid];
+      if(!record||record.uid!==uid||record.teamKey!==session.teamKey||record.payDate!==week.pay||
+        !person.intervals?.some(i=>(i.activeFrom||i.from||'')<=entry.date&&entry.date<=(i.activeTo||i.to||'9999-12-31'))||
+        !saleBeforeFirstField(entry.name,entry.date)||entry.cleared||entry.na||entry.rally||entry.serviceAccount||entry.excludeFromRoster||
+        !(entry.checked===true||Number(entry.count)>0))continue;
+    }
     const count=Number(entry.count??0);
     if(!Number.isFinite(count)||count<0)throw Error('필드 기록의 세일즈 건수를 확인해 주세요.');
     const dates=result[uid]||(result[uid]=Object.create(null));
@@ -6585,9 +6594,10 @@ function prcProjectTeamSales(session,meta,users,sales){
 }
 async function prcCaptureApprovedSession(module,api,request){
   const get=api.get;
-  let session;
+  let session,approvedWeekly;
   const scoped=async path=>{
     const value=await get(path);
+    if(session&&!session.owner&&path==='recapStudioTeams/'+session.teamKey)approvedWeekly=value?.weekly;
     if(!session||session.owner||path!=='tlWorkspaceSales/'+session.teamKey)return value;
     session.sync();
     const ready=()=>window.__presenceWorkspaceBaseReady?.sales&&window.__presenceWorkspaceBaseReady?.users;
@@ -6597,7 +6607,7 @@ async function prcCaptureApprovedSession(module,api,request){
     }
     if(!ready()||state.teamWeeklySalesError)throw Error('팀 실적을 아직 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.');
     if(!prcCanReadRecapMaterials(me)||recapStudioScopedTeam(me)!==session.teamKey)throw Error('팀 리캡 권한을 다시 확인해 주세요.');
-    return prcProjectTeamSales(session,request.meta,state.users,state.sales);
+    return prcProjectTeamSales(session,request.meta,state.users,state.sales,approvedWeekly);
   };
   session=await module.create({...api,get:scoped}).capture(request);
   return session;
