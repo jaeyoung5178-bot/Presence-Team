@@ -7260,9 +7260,11 @@ async function exportProfitRecapPpt(scope,source,options){
       const module=window.PresenceMonthlyTeam,asOf=window.PresenceWorkspaceCore?.dateKey?.()||TODAY;
       const readArchive=async month=>{
         const base='recaps/keynote/'+month;
-        const [rows,trainingStarters]=await Promise.all([DB.get(base+'/recruiting/rows'),
-          monthly?DB.get(base+'/sourceNotes/trainingStarters'):null]);
-        return {month,recruiting:{rows},sourceNotes:{trainingStarters},members:state.recaps?.keynote?.[month]?.members};
+        const key=session.owner?'':String(session.teamKey||'');
+        const [rows,trainingStarters,treeRoles]=await Promise.all([DB.get(base+'/recruiting/rows'),
+          monthly?DB.get(base+'/sourceNotes/trainingStarters'):null,
+          monthly&&/^[a-zA-Z0-9_-]{1,80}$/.test(key)?DB.get(base+'/sourceNotes/teamTreeRoles/'+key):null]);
+        return {month,recruiting:{rows},sourceNotes:{trainingStarters},treeRoles,members:state.recaps?.keynote?.[month]?.members};
       };
       const readDays=async()=>{
         await guard();
@@ -18831,7 +18833,7 @@ window.__pj={ooRender:ooRender,jRender:jRender,boot:boot,D:D,
 <link rel="stylesheet" href="assets/presence-ui-system.css?v=20261121-campfire3">
 <link rel="stylesheet" href="assets/presence-secondary-ui.css?v=20261121-gutters-month2">
 <script src="assets/presence-ui-system.js?v=20261213-iv2"></script>
-<script src="assets/presence-monthly-team.js?v=20270101-4"></script>
+<script src="assets/presence-monthly-team.js?v=20270101-5"></script>
 <link rel="stylesheet" href="assets/presence-ic-inbox.css?v=20270101-ic1">
 <script src="assets/presence-ic-inbox.js?v=20270101-ic1"></script>
 <script src="assets/presence-renewal.js?v=20270101-ic1"></script>

@@ -101,7 +101,10 @@ function project(session,data,report,summary,asOf){
    if((p.status&&p.status!=='active')||!p.name||names.get(p.name)!==p.uid)continue;
    const performance=byIdForSales.get(p.uid);
    const upper=performance?.upper||(names.get(p.upline)?p.upline:'');
-   tree.push({name:p.name,role:p.role,upper,sales:performance?.sales??null});
+   // A confirmed promotion changes the month-end chart only. Payroll still uses each week's recorded pay type.
+   const confirmed=through===monthEnd&&d?.treeRoles?.[p.uid];
+   const role=['IC','LR','TL','AOP','OP','Owner'].includes(confirmed)?confirmed:p.role;
+   tree.push({name:p.name,role,upper,sales:performance?.sales??null});
  }
  return {month,through,tree,leader:people.get(session.actorUid)?.name||session.label,team:session.label.replace(" 우리 팀",""),period:data.period,rows,recruits,starters,pays:data.pays};
 }
